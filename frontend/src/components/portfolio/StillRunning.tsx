@@ -99,7 +99,7 @@ export default function StillRunning({
                     />
                   </span>
 
-                  <span className="shrink-0 text-[15px] font-semibold text-fg sm:text-sm">{item.name}</span>
+                  <span className="shrink-0 text-body font-semibold text-fg sm:text-sm">{item.name}</span>
 
                   {/* Dot leader — same grammar as the Avocado boot sequence */}
                   <span
@@ -109,19 +109,19 @@ export default function StillRunning({
                     ····································································
                   </span>
 
-                  <span className="hidden shrink-0 text-[13px] text-fg-subtle lg:block">
+                  <span className="hidden shrink-0 text-fine text-fg-subtle lg:block">
                     {item.what}
                   </span>
                 </div>
 
                 <p className="mt-1 pl-4 text-sm text-fg-subtle lg:hidden">{item.what}</p>
-                <p className="mt-1 pl-4 text-[11.5px] text-fg-faint sm:text-[11px]">{item.who}</p>
+                <p className="mt-1 pl-4 text-micro text-fg-faint sm:text-micro">{item.who}</p>
               </div>
 
               {/* ── Right: the counter ── */}
               <div className="flex items-baseline gap-3 pl-4 sm:pl-0">
                 <span
-                  className="font-mono text-[12.5px] tabular-nums sm:text-[13px]"
+                  className="font-mono text-mini tabular-nums sm:text-fine"
                   style={{ fontVariantNumeric: "tabular-nums" }}
                   aria-hidden
                 >
@@ -155,7 +155,7 @@ export default function StillRunning({
                 </span>
 
                 <span
-                  className={`shrink-0 text-[11px] transition-colors ${
+                  className={`shrink-0 text-micro transition-colors ${
                     isLive
                       ? "text-fg-faint group-hover:text-accent"
                       : "text-fg-faint/70 group-hover:text-fg-subtle"
@@ -171,7 +171,7 @@ export default function StillRunning({
 
       {note && (
         <ScrollReveal delay={items.length * 110}>
-          <p className="hanging-quote voice-serif mt-8 max-w-[62ch] border-l border-border-strong pl-5 text-[15px] leading-relaxed text-fg-subtle">
+          <p className="hanging-quote voice-serif mt-8 max-w-[62ch] border-l border-border-strong pl-5 text-body leading-relaxed text-fg-subtle">
             {note}
           </p>
         </ScrollReveal>

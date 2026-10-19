@@ -28,11 +28,11 @@ export default function AppsPage() {
   const liveCount = apps.filter((a) => a.status === "live").length;
 
   return (
-    <div className="mx-auto w-full max-w-6xl xl:max-w-7xl 2xl:max-w-[90rem] px-4 sm:px-6 xl:px-8 py-12 sm:py-16">
+    <div className="mx-auto w-full max-w-6xl xl:max-w-7xl 2xl:max-w-[90rem] px-gutter xl:px-8 py-section">
 
       {/* Header */}
       <header className="mb-10 sm:mb-12">
-        <p className="text-[11px] font-medium tracking-wide text-fg-subtle mb-3">Work · Hosted</p>
+        <p className="text-micro font-medium tracking-wide text-fg-subtle mb-3">Work · Hosted</p>
 
         <div className="flex items-baseline gap-3 mb-2">
           <h1 className="display-serif display-md text-fg">Apps</h1>
@@ -44,11 +44,11 @@ export default function AppsPage() {
         </p>
 
         <div className="flex flex-wrap gap-2 mt-4">
-          <span className="inline-flex items-center text-[11px] font-medium text-fg-muted bg-surface border border-border rounded-full px-3 py-1">
+          <span className="inline-flex items-center text-micro font-medium text-fg-muted bg-surface border border-border rounded-full px-3 py-1">
             {apps.length} {apps.length === 1 ? "app" : "apps"}
           </span>
           {liveCount > 0 && (
-            <span className="inline-flex items-center gap-1.5 text-[11px] font-medium text-fg-muted bg-surface border border-border rounded-full px-3 py-1">
+            <span className="inline-flex items-center gap-1.5 text-micro font-medium text-fg-muted bg-surface border border-border rounded-full px-3 py-1">
               <span className="w-1.5 h-1.5 rounded-full bg-accent" />
               {liveCount} live
             </span>
@@ -75,14 +75,14 @@ export default function AppsPage() {
                   <h2 className="text-base font-bold text-fg leading-snug group-hover:text-accent transition-colors">
                     {app.name}
                   </h2>
-                  <span className={`inline-flex items-center gap-1.5 shrink-0 text-[10px] font-semibold ${s.text}`}>
+                  <span className={`inline-flex items-center gap-1.5 shrink-0 text-nano font-semibold ${s.text}`}>
                     <span className={`w-1.5 h-1.5 rounded-full ${s.dot} ${app.status === "live" ? "animate-pulse" : ""}`} />
                     {s.label}
                   </span>
                 </div>
 
                 {app.tagline && (
-                  <p className="text-[13px] text-fg-subtle leading-relaxed mb-1">{app.tagline}</p>
+                  <p className="text-fine text-fg-subtle leading-relaxed mb-1">{app.tagline}</p>
                 )}
                 {app.description && (
                   <p className="text-xs text-fg-faint leading-relaxed mb-3 line-clamp-4">{app.description}</p>
@@ -92,17 +92,17 @@ export default function AppsPage() {
                   {app.tech.length > 0 && (
                     <div className="flex flex-wrap gap-1.5">
                       {app.tech.slice(0, 6).map((t) => (
-                        <span key={t} className="rounded-sm bg-surface-raised border border-border px-2 py-0.5 text-[10px] font-mono font-medium text-fg-muted">
+                        <span key={t} className="rounded-sm bg-surface-raised border border-border px-2 py-0.5 text-nano font-mono font-medium text-fg-muted">
                           {t}
                         </span>
                       ))}
                     </div>
                   )}
                   <div className="flex items-center justify-between pt-1">
-                    <span className="inline-flex items-center gap-1 text-[11px] font-mono text-fg-faint">
+                    <span className="inline-flex items-center gap-1 text-micro font-mono text-fg-faint">
                       {hostOf(app.url)}
                     </span>
-                    <span className="inline-flex items-center gap-1 text-[11px] font-medium text-accent">
+                    <span className="inline-flex items-center gap-1 text-micro font-medium text-accent">
                       Visit
                       <svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5">
                         <path d="M7 17L17 7M17 7H7M17 7v10" />

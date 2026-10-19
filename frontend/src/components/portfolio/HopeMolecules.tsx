@@ -215,7 +215,7 @@ export default function HopeMolecules({
 
         <div className="min-w-0">
           {data.eyebrow && !isChapter && (
-            <p className="text-[10px] font-bold uppercase tracking-[0.2em] text-fg-faint mb-1.5 lg:mb-2.5">
+            <p className="text-nano font-bold uppercase tracking-[0.2em] text-fg-faint mb-1.5 lg:mb-2.5">
               {data.eyebrow}
             </p>
           )}
@@ -244,10 +244,10 @@ export default function HopeMolecules({
             : "hidden lg:block space-y-3.5 max-w-[34ch] mt-5"
         }
       >
-        <p className="voice-serif text-[15px] leading-[1.7] text-fg-muted sm:text-base">
+        <p className="voice-serif text-body leading-[1.7] text-fg-muted sm:text-base">
           {data.definition}
         </p>
-        <p className="voice-serif text-[15px] leading-[1.7] text-fg-muted sm:text-base">
+        <p className="voice-serif text-body leading-[1.7] text-fg-muted sm:text-base">
           {data.belief}
         </p>
       </div>
@@ -256,8 +256,8 @@ export default function HopeMolecules({
         <p
           className={
             isChapter
-              ? "mt-7 text-[15px] font-medium text-fg lg:mt-9"
-              : "mt-3.5 text-[13px] font-medium text-fg lg:mt-5"
+              ? "mt-7 text-body font-medium text-fg lg:mt-9"
+              : "mt-3.5 text-fine font-medium text-fg lg:mt-5"
           }
         >
           {data.closing}
@@ -268,8 +268,8 @@ export default function HopeMolecules({
         <p
           className={
             isChapter
-              ? "mt-6 max-w-[52ch] border-t border-border/60 pt-4 text-[12px] leading-relaxed text-fg-faint"
-              : "hidden lg:block mt-5 pt-4 border-t border-border/60 text-[11px] leading-relaxed text-fg-faint max-w-[34ch]"
+              ? "mt-6 max-w-[52ch] border-t border-border/60 pt-4 text-mini leading-relaxed text-fg-faint"
+              : "hidden lg:block mt-5 pt-4 border-t border-border/60 text-micro leading-relaxed text-fg-faint max-w-[34ch]"
           }
         >
           {data.footnote}

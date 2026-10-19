@@ -2,7 +2,8 @@ import { notFound } from "next/navigation";
 import { MDXRemote } from "next-mdx-remote/rsc";
 import Link from "next/link";
 import rehypeSlug from "rehype-slug";
-import { getAllLabEntries, getAllLabSlugs, getLabEntryBySlug, LabStatus } from "@/lib/content/lab";
+import { getAllLabSlugs, getLabEntryBySlug, LabStatus } from "@/lib/content/lab";
+import { getMergedLabEntries } from "@/lib/content/merged";
 import type { LabMeta } from "@/lib/content/lab";
 import { labMDXComponents } from "@/components/lab/LabMDXComponents";
 import { TableOfContents, MobileTOC } from "@/components/blog/TableOfContents";
@@ -11,7 +12,6 @@ import FontSizeControl from "@/components/blog/FontSizeControl";
 import BlogSwitcher from "@/components/blog/BlogSwitcher";
 import ProseReveal from "@/components/blog/ProseReveal";
 import { LiveBody, LiveText } from "@/components/blog/LivePost";
-import { normalizeLabEntry } from "@/lib/api/content";
 import type { ApiLabEntry } from "@/lib/api/content";
 
 type Props = { params: Promise<{ slug: string }> };
@@ -30,24 +30,6 @@ function extractHeadings(markdown: string): Heading[] {
   }));
 }
 
-async function getMergedAllLabEntries(): Promise<LabMeta[]> {
-  const mdxEntries = getAllLabEntries();
-  const mdxSlugs = new Set(mdxEntries.map((e) => e.slug));
-  try {
-    const apiUrl = process.env.NEXT_PUBLIC_API_BASE_URL ?? "http://localhost:8000";
-    const res = await fetch(`${apiUrl}/content/lab`, { signal: AbortSignal.timeout(5000) });
-    if (res.ok) {
-      const apiEntries: ApiLabEntry[] = await res.json();
-      const extras = apiEntries.filter((e) => !mdxSlugs.has(e.slug)).map(normalizeLabEntry);
-      const STATUS_ORDER: Record<LabStatus, number> = { active: 0, paused: 1, shipped: 2 };
-      return [...mdxEntries, ...extras].sort(
-        (a, b) => STATUS_ORDER[a.status] - STATUS_ORDER[b.status] || (a.updatedAt < b.updatedAt ? 1 : -1)
-      );
-    }
-  } catch { /* API not available at build time — use MDX only */ }
-  return mdxEntries;
-}
-
 /** Full-featured view for admin-created lab entries (no MDX file, plain markdown content). */
 function LabEntryApiView({ entry, allEntries }: { entry: ApiLabEntry; allEntries: LabMeta[] }) {
   const s = STATUS_STYLES[entry.status as LabStatus] ?? STATUS_STYLES.active;
@@ -59,7 +41,7 @@ function LabEntryApiView({ entry, allEntries }: { entry: ApiLabEntry; allEntries
 
   return (
     <>
-    <div className="mx-auto w-full max-w-3xl lg:max-w-[68rem] px-4 sm:px-6 py-12 sm:py-16">
+    <div className="mx-auto w-full max-w-3xl lg:max-w-[68rem] px-gutter py-section">
       <div className="flex items-center justify-between mb-10">
         <Link
           href="/lab"
@@ -81,13 +63,13 @@ function LabEntryApiView({ entry, allEntries }: { entry: ApiLabEntry; allEntries
             <header className="mb-10 pb-8 border-b border-border">
               <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2 mb-3">
                 <div className="flex flex-wrap items-center gap-3">
-                  <span className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-sm border text-[10px] font-semibold ${s.bg} ${s.text}`}>
+                  <span className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-sm border text-nano font-semibold ${s.bg} ${s.text}`}>
                     <span className={`w-1.5 h-1.5 rounded-full ${s.dot}`} />
                     {s.label}
                   </span>
-                  <span className="text-[11px] text-fg-faint">started {entry.started_at}</span>
+                  <span className="text-micro text-fg-faint">started {entry.started_at}</span>
                   <span className="text-fg-faint/40 select-none" aria-hidden>·</span>
-                  <span className="text-[11px] text-fg-faint">updated {entry.updated_at}</span>
+                  <span className="text-micro text-fg-faint">updated {entry.updated_at}</span>
                 </div>
                 <FontSizeControl />
               </div>
@@ -95,20 +77,20 @@ function LabEntryApiView({ entry, allEntries }: { entry: ApiLabEntry; allEntries
               <h1 className="display-serif display-lg text-fg leading-[1.05] text-balance mb-4">
                 <LiveText kind="lab" slug={entry.slug} field="title" initial={entry.title} />
               </h1>
-              <p className="voice-serif mb-5 max-w-[56ch] text-[1.125rem] leading-relaxed text-fg-muted sm:text-[1.25rem]"><LiveText kind="lab" slug={entry.slug} field="description" initial={entry.description} /></p>
+              <p className="voice-serif mb-5 max-w-[56ch] text-lg leading-relaxed text-fg-muted sm:text-xl"><LiveText kind="lab" slug={entry.slug} field="description" initial={entry.description} /></p>
 
               {/* Eight tags up front; the rest wait behind "+N more" so a long
                   stack never pushes the article below the fold on a phone. */}
               <div className="flex flex-wrap gap-1.5">
                 {entry.tech.length > 8 && (
                   <details className="group order-last w-full">
-                    <summary className="inline-flex cursor-pointer list-none items-center rounded-sm border border-dashed border-border-strong px-2.5 py-1 font-mono text-[11px] text-fg-subtle transition-colors hover:text-fg [&::-webkit-details-marker]:hidden">
+                    <summary className="inline-flex cursor-pointer list-none items-center rounded-sm border border-dashed border-border-strong px-2.5 py-1 font-mono text-micro text-fg-subtle transition-colors hover:text-fg [&::-webkit-details-marker]:hidden">
                       <span className="group-open:hidden">+{entry.tech.length - 8} more</span>
                       <span className="hidden group-open:inline">Show fewer</span>
                     </summary>
                     <div className="mt-1.5 flex flex-wrap gap-1.5">
                       {entry.tech.slice(8).map((t) => (
-                        <span key={t} className="rounded-sm bg-surface-raised px-2.5 py-1 text-[11px] font-mono font-medium text-fg-muted border border-border">
+                        <span key={t} className="rounded-sm bg-surface-raised px-2.5 py-1 text-micro font-mono font-medium text-fg-muted border border-border">
                           {t}
                         </span>
                       ))}
@@ -116,7 +98,7 @@ function LabEntryApiView({ entry, allEntries }: { entry: ApiLabEntry; allEntries
                   </details>
                 )}
                 {entry.tech.slice(0, 8).map((t) => (
-                  <span key={t} className="rounded-sm bg-surface-raised px-2.5 py-1 text-[11px] font-mono font-medium text-fg-muted border border-border">
+                  <span key={t} className="rounded-sm bg-surface-raised px-2.5 py-1 text-micro font-mono font-medium text-fg-muted border border-border">
                     {t}
                   </span>
                 ))}
@@ -126,7 +108,7 @@ function LabEntryApiView({ entry, allEntries }: { entry: ApiLabEntry; allEntries
                     href={link.url}
                     target="_blank"
                     rel="noopener noreferrer"
-                    className="rounded-sm bg-accent-light border border-accent/30 px-2.5 py-1 text-[11px] font-medium text-accent hover:border-accent/60 transition-colors inline-flex items-center gap-1"
+                    className="rounded-sm bg-accent-light border border-accent/30 px-2.5 py-1 text-micro font-medium text-accent hover:border-accent/60 transition-colors inline-flex items-center gap-1"
                   >
                     {link.label}
                     <svg width="9" height="9" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5">
@@ -145,7 +127,7 @@ function LabEntryApiView({ entry, allEntries }: { entry: ApiLabEntry; allEntries
 
             <ProseReveal
               className="prose max-w-none font-[family-name:var(--font-blog)] leading-[1.85]"
-              style={{ fontSize: "var(--blog-font-size, 1.0rem)" }}
+              style={{ fontSize: "var(--blog-font-size, var(--text-base))" }}
             >
               <LiveBody kind="lab" slug={entry.slug} initial={entry.content} />
             </ProseReveal>
@@ -158,14 +140,14 @@ function LabEntryApiView({ entry, allEntries }: { entry: ApiLabEntry; allEntries
                   href={`/lab/${prev.slug}`}
                   className="group flex flex-col gap-1 p-4 rounded-xl border border-border hover:border-border-strong bg-surface hover:bg-surface-raised transition-all"
                 >
-                  <span className="inline-flex items-center gap-1 text-[10px] font-semibold uppercase tracking-widest text-fg-faint group-hover:text-fg-subtle transition-colors">
+                  <span className="inline-flex items-center gap-1 text-nano font-semibold uppercase tracking-widest text-fg-faint group-hover:text-fg-subtle transition-colors">
                     <svg width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5">
                       <path d="M19 12H5M12 19l-7-7 7-7"/>
                     </svg>
                     Previous
                   </span>
                   <span className="text-sm font-medium text-fg-muted group-hover:text-fg transition-colors leading-snug line-clamp-2">{prev.title}</span>
-                  <span className="text-[10px] text-fg-faint">updated {prev.updatedAt}</span>
+                  <span className="text-nano text-fg-faint">updated {prev.updatedAt}</span>
                 </Link>
               ) : <div />}
               {next ? (
@@ -173,14 +155,14 @@ function LabEntryApiView({ entry, allEntries }: { entry: ApiLabEntry; allEntries
                   href={`/lab/${next.slug}`}
                   className="group flex flex-col gap-1 p-4 rounded-xl border border-border hover:border-border-strong bg-surface hover:bg-surface-raised transition-all text-right"
                 >
-                  <span className="inline-flex items-center justify-end gap-1 text-[10px] font-semibold uppercase tracking-widest text-fg-faint group-hover:text-fg-subtle transition-colors">
+                  <span className="inline-flex items-center justify-end gap-1 text-nano font-semibold uppercase tracking-widest text-fg-faint group-hover:text-fg-subtle transition-colors">
                     Next
                     <svg width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5">
                       <path d="M5 12h14M12 5l7 7-7 7"/>
                     </svg>
                   </span>
                   <span className="text-sm font-medium text-fg-muted group-hover:text-fg transition-colors leading-snug line-clamp-2">{next.title}</span>
-                  <span className="text-[10px] text-fg-faint">updated {next.updatedAt}</span>
+                  <span className="text-nano text-fg-faint">updated {next.updatedAt}</span>
                 </Link>
               ) : <div />}
             </div>
@@ -245,7 +227,7 @@ export default async function LabEntryPage({ params }: Props) {
   const entry = getLabEntryBySlug(slug);
 
   // Build merged entry list once — used for switcher and prev/next in both views
-  const allEntries = await getMergedAllLabEntries();
+  const allEntries = await getMergedLabEntries();
 
   // If not an MDX entry, try the content API (admin-created entry)
   if (!entry) {
@@ -275,7 +257,7 @@ export default async function LabEntryPage({ params }: Props) {
 
   return (
     <>
-    <div className="mx-auto w-full max-w-3xl lg:max-w-[68rem] px-4 sm:px-6 py-12 sm:py-16">
+    <div className="mx-auto w-full max-w-3xl lg:max-w-[68rem] px-gutter py-section">
       <div className="flex items-center justify-between mb-10">
         <Link
           href="/lab"
@@ -304,13 +286,13 @@ export default async function LabEntryPage({ params }: Props) {
             <header className="mb-10 pb-8 border-b border-border">
               <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2 mb-3">
                 <div className="flex flex-wrap items-center gap-3">
-                  <span className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-sm border text-[10px] font-semibold ${s.bg} ${s.text}`}>
+                  <span className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-sm border text-nano font-semibold ${s.bg} ${s.text}`}>
                     <span className={`w-1.5 h-1.5 rounded-full ${s.dot}`} />
                     {s.label}
                   </span>
-                  <span className="text-[11px] text-fg-faint">started {entry.startedAt}</span>
+                  <span className="text-micro text-fg-faint">started {entry.startedAt}</span>
                   <span className="text-fg-faint/40 select-none" aria-hidden>·</span>
-                  <span className="text-[11px] text-fg-faint">updated {entry.updatedAt}</span>
+                  <span className="text-micro text-fg-faint">updated {entry.updatedAt}</span>
                 </div>
                 <FontSizeControl />
               </div>
@@ -318,20 +300,20 @@ export default async function LabEntryPage({ params }: Props) {
               <h1 className="display-serif display-lg text-fg leading-[1.05] text-balance mb-4">
                 {entry.title}
               </h1>
-              <p className="voice-serif mb-5 max-w-[56ch] text-[1.125rem] leading-relaxed text-fg-muted sm:text-[1.25rem]">{entry.description}</p>
+              <p className="voice-serif mb-5 max-w-[56ch] text-lg leading-relaxed text-fg-muted sm:text-xl">{entry.description}</p>
 
               {/* Eight tags up front; the rest wait behind "+N more" so a long
                   stack never pushes the article below the fold on a phone. */}
               <div className="flex flex-wrap gap-1.5">
                 {entry.tech.length > 8 && (
                   <details className="group order-last w-full">
-                    <summary className="inline-flex cursor-pointer list-none items-center rounded-sm border border-dashed border-border-strong px-2.5 py-1 font-mono text-[11px] text-fg-subtle transition-colors hover:text-fg [&::-webkit-details-marker]:hidden">
+                    <summary className="inline-flex cursor-pointer list-none items-center rounded-sm border border-dashed border-border-strong px-2.5 py-1 font-mono text-micro text-fg-subtle transition-colors hover:text-fg [&::-webkit-details-marker]:hidden">
                       <span className="group-open:hidden">+{entry.tech.length - 8} more</span>
                       <span className="hidden group-open:inline">Show fewer</span>
                     </summary>
                     <div className="mt-1.5 flex flex-wrap gap-1.5">
                       {entry.tech.slice(8).map((t) => (
-                        <span key={t} className="rounded-sm bg-surface-raised px-2.5 py-1 text-[11px] font-mono font-medium text-fg-muted border border-border">
+                        <span key={t} className="rounded-sm bg-surface-raised px-2.5 py-1 text-micro font-mono font-medium text-fg-muted border border-border">
                           {t}
                         </span>
                       ))}
@@ -339,7 +321,7 @@ export default async function LabEntryPage({ params }: Props) {
                   </details>
                 )}
                 {entry.tech.slice(0, 8).map((t) => (
-                  <span key={t} className="rounded-sm bg-surface-raised px-2.5 py-1 text-[11px] font-mono font-medium text-fg-muted border border-border">
+                  <span key={t} className="rounded-sm bg-surface-raised px-2.5 py-1 text-micro font-mono font-medium text-fg-muted border border-border">
                     {t}
                   </span>
                 ))}
@@ -349,7 +331,7 @@ export default async function LabEntryPage({ params }: Props) {
                     href={link.url}
                     target="_blank"
                     rel="noopener noreferrer"
-                    className="rounded-sm bg-accent-light border border-accent/30 px-2.5 py-1 text-[11px] font-medium text-accent hover:border-accent/60 transition-colors inline-flex items-center gap-1"
+                    className="rounded-sm bg-accent-light border border-accent/30 px-2.5 py-1 text-micro font-medium text-accent hover:border-accent/60 transition-colors inline-flex items-center gap-1"
                   >
                     {link.label}
                     <svg width="9" height="9" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5">
@@ -376,7 +358,7 @@ export default async function LabEntryPage({ params }: Props) {
 
             <ProseReveal
               className="prose max-w-none font-[family-name:var(--font-blog)] leading-[1.85]"
-              style={{ fontSize: "var(--blog-font-size, 1.0rem)" }}
+              style={{ fontSize: "var(--blog-font-size, var(--text-base))" }}
             >
               <MDXRemote
                 source={entry.content}
@@ -393,7 +375,7 @@ export default async function LabEntryPage({ params }: Props) {
                   href={`/lab/${prev.slug}`}
                   className="group flex flex-col gap-1 p-4 rounded-xl border border-border hover:border-border-strong bg-surface hover:bg-surface-raised transition-all"
                 >
-                  <span className="inline-flex items-center gap-1 text-[10px] font-semibold uppercase tracking-widest text-fg-faint group-hover:text-fg-subtle transition-colors">
+                  <span className="inline-flex items-center gap-1 text-nano font-semibold uppercase tracking-widest text-fg-faint group-hover:text-fg-subtle transition-colors">
                     <svg width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5">
                       <path d="M19 12H5M12 19l-7-7 7-7"/>
                     </svg>
@@ -402,7 +384,7 @@ export default async function LabEntryPage({ params }: Props) {
                   <span className="text-sm font-medium text-fg-muted group-hover:text-fg transition-colors leading-snug line-clamp-2">
                     {prev.title}
                   </span>
-                  <span className="text-[10px] text-fg-faint">updated {prev.updatedAt}</span>
+                  <span className="text-nano text-fg-faint">updated {prev.updatedAt}</span>
                 </Link>
               ) : <div />}
 
@@ -411,7 +393,7 @@ export default async function LabEntryPage({ params }: Props) {
                   href={`/lab/${next.slug}`}
                   className="group flex flex-col gap-1 p-4 rounded-xl border border-border hover:border-border-strong bg-surface hover:bg-surface-raised transition-all text-right"
                 >
-                  <span className="inline-flex items-center justify-end gap-1 text-[10px] font-semibold uppercase tracking-widest text-fg-faint group-hover:text-fg-subtle transition-colors">
+                  <span className="inline-flex items-center justify-end gap-1 text-nano font-semibold uppercase tracking-widest text-fg-faint group-hover:text-fg-subtle transition-colors">
                     Next
                     <svg width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5">
                       <path d="M5 12h14M12 5l7 7-7 7"/>
@@ -420,7 +402,7 @@ export default async function LabEntryPage({ params }: Props) {
                   <span className="text-sm font-medium text-fg-muted group-hover:text-fg transition-colors leading-snug line-clamp-2">
                     {next.title}
                   </span>
-                  <span className="text-[10px] text-fg-faint">updated {next.updatedAt}</span>
+                  <span className="text-nano text-fg-faint">updated {next.updatedAt}</span>
                 </Link>
               ) : <div />}
             </div>

@@ -26,13 +26,13 @@ export default function LatencyPanel({ data }: { data: SystemData }) {
       {stages.length > 0 && (
         <section>
           <SectionTitle>RAG pipeline, per-stage p50 / p95</SectionTitle>
-          <p className="text-[11px] text-fg-faint mb-3">{data.retrieval.method}</p>
+          <p className="text-micro text-fg-faint mb-3">{data.retrieval.method}</p>
           <div className="rounded-xl border border-border bg-surface p-4 space-y-3">
             {stages.map((s) => (
               <div key={s.stage}>
                 <div className="flex items-baseline justify-between">
-                  <span className="text-[12px] text-fg-muted">{STAGE_LABEL[s.stage] ?? s.stage}</span>
-                  <span className="font-mono tabular-nums text-[11px] text-fg-faint">
+                  <span className="text-mini text-fg-muted">{STAGE_LABEL[s.stage] ?? s.stage}</span>
+                  <span className="font-mono tabular-nums text-micro text-fg-faint">
                     p50 {s.p50}ms · p95 {s.p95}ms
                   </span>
                 </div>

@@ -15,6 +15,39 @@ export function getPat(): string {
   return typeof window !== "undefined" ? localStorage.getItem(PAT_KEY) ?? "" : "";
 }
 
+export type RebuildResult = "started" | "no-token" | "failed";
+
+/**
+ * Rebuild the static site (frontend only) after a live save, so the post gets
+ * a real page, sitemap and feed entry, and search and the home page list it.
+ * The build reads posts from the content API, so nothing is committed.
+ *
+ * Needs a token that may run workflows (fine-grained: Actions read/write;
+ * classic: `workflow`). Saves in quick succession collapse: the workflow's
+ * concurrency group keeps at most one run waiting, so the last save wins.
+ */
+export async function triggerSiteRebuild(): Promise<RebuildResult> {
+  const pat = getPat().trim();
+  if (!pat) return "no-token";
+  try {
+    const res = await fetch(`${API}/actions/workflows/deploy.yml/dispatches`, {
+      method: "POST",
+      headers: { Authorization: `Bearer ${pat}`, Accept: "application/vnd.github+json", "Content-Type": "application/json" },
+      body: JSON.stringify({ ref: "main", inputs: { target: "frontend" } }),
+    });
+    return res.status === 204 ? "started" : "failed";
+  } catch {
+    return "failed";
+  }
+}
+
+/** The save message's second sentence, saying what the site rebuild did. */
+export function rebuildNote(r: RebuildResult): string {
+  if (r === "started") return " Site rebuilding, its page is up in about 3 min.";
+  if (r === "no-token") return " Add a GitHub token (with Actions access) so the site rebuilds; until then it shows in lists only.";
+  return " The site rebuild could not start (check the token has Actions access); it shows in lists until the next deploy.";
+}
+
 /**
  * A staged file is either a whole replacement (`patch` false — list files like
  * experience.json) or a set of top-level keys to change (`patch` true — the

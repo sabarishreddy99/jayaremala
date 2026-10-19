@@ -65,7 +65,7 @@ export default function BlogSwitcher({ posts, currentSlug, label = "Browse", lis
           className="absolute right-0 top-full mt-1.5 w-72 sm:w-80 bg-surface border border-border rounded-xl shadow-xl z-50 overflow-hidden"
         >
           <div className="px-3 py-2 border-b border-border">
-            <p className="text-[10px] font-semibold uppercase tracking-widest text-fg-subtle">{listTitle}</p>
+            <p className="text-nano font-semibold uppercase tracking-widest text-fg-subtle">{listTitle}</p>
           </div>
           <ul className="max-h-64 overflow-y-auto overscroll-contain py-1">
             {posts.map((post) => {
@@ -82,7 +82,7 @@ export default function BlogSwitcher({ posts, currentSlug, label = "Browse", lis
                       <p className={`text-sm leading-snug truncate ${isCurrent ? "text-accent font-medium" : "text-fg-muted group-hover:text-fg"} transition-colors`}>
                         {post.title}
                       </p>
-                      <p className="text-[10px] text-fg-faint mt-0.5">{post.date}</p>
+                      <p className="text-nano text-fg-faint mt-0.5">{post.date}</p>
                     </div>
                   </Link>
                 </li>

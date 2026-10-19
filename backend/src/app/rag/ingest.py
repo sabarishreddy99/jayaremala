@@ -10,13 +10,16 @@ documents removed from the source are deleted from ChromaDB. This keeps
 startup fast as blog/lab content grows — adding one post embeds one document.
 """
 
+import fcntl
 import gc
 import hashlib
 import json
 import logging
+import os
 import re
 import threading
 import time
+from contextlib import contextmanager
 from pathlib import Path
 
 from app.rag.store import EMBED_MODEL, build_bm25_index, clear_query_cache, get_collection, reset_collection
@@ -53,9 +56,32 @@ def _load_doc_hashes() -> dict[str, str]:
 
 
 def _save_doc_hashes(hashes: dict[str, str]) -> None:
+    """Atomic replace. The file is on the shared /data volume, and a torn read
+    parses as {} (no embedding model recorded), which would make the reader
+    drop and rebuild the whole collection."""
     p = _doc_hashes_path()
     p.parent.mkdir(parents=True, exist_ok=True)
-    p.write_text(json.dumps(hashes, indent=2))
+    tmp = p.with_name(f"{p.name}.{os.getpid()}.{threading.get_ident()}.tmp")
+    tmp.write_text(json.dumps(hashes, indent=2))
+    os.replace(tmp, p)
+
+
+_KB_VERSION: str | None = None
+
+
+def _version_of(hashes: dict[str, str]) -> str:
+    return hashlib.sha256(json.dumps(hashes, sort_keys=True).encode()).hexdigest()[:16]
+
+
+def knowledge_version() -> str:
+    """One hash for the whole indexed corpus. Changes whenever any document is
+    added, edited or removed — the answer cache keys on it, so editing content
+    retires every cached answer at once. Read from disk when this process has
+    not ingested yet (e.g. the second container during a blue-green deploy)."""
+    global _KB_VERSION
+    if _KB_VERSION is None:
+        _KB_VERSION = _version_of(_load_doc_hashes())
+    return _KB_VERSION
 
 
 # ── Entity type helper ────────────────────────────────────────────────────────
@@ -1234,6 +1260,24 @@ def _build_documents() -> list[tuple[str, str, str]]:
 # not match the index. A later caller waits, then sees the newest data.
 _INGEST_LOCK = threading.Lock()
 
+
+@contextmanager
+def _ingest_guard():
+    """Serialise every write to the index and its hash file — across threads
+    (the thread lock) and across processes (an flock beside the index). During
+    a blue-green deploy two containers share /data; without the file lock their
+    ingests could interleave upserts into one Chroma directory."""
+    from app.core.settings import settings
+    with _INGEST_LOCK:
+        lock_path = Path(settings.chroma_db_path) / ".ingest.lock"
+        lock_path.parent.mkdir(parents=True, exist_ok=True)
+        with open(lock_path, "a+") as fh:
+            fcntl.flock(fh, fcntl.LOCK_EX)
+            try:
+                yield
+            finally:
+                fcntl.flock(fh, fcntl.LOCK_UN)
+
 # The most recent ingest, whoever started it — shown in the admin.
 LAST_INGEST: dict = {"at": None, "result": None, "error": None, "trigger": None}
 
@@ -1249,7 +1293,7 @@ def run_ingest(force: bool = False, trigger: str = "manual") -> dict:
 
     Returns {added, updated, deleted, unchanged, total, by_type}.
     """
-    with _INGEST_LOCK:
+    with _ingest_guard():
         try:
             result = _run_ingest_locked(force)
         except Exception as exc:
@@ -1336,6 +1380,8 @@ def _run_ingest_locked(force: bool) -> dict:
         new_hashes.pop(doc_id, None)
     new_hashes["__embed_model__"] = EMBED_MODEL
     _save_doc_hashes(new_hashes)
+    global _KB_VERSION
+    _KB_VERSION = _version_of(new_hashes)
 
     unchanged = len(docs) - len(to_upsert)
     total = collection.count()
@@ -1367,6 +1413,11 @@ def remove_docs_by_id(doc_ids: list[str]) -> None:
     """
     if not doc_ids:
         return
+    with _ingest_guard():
+        _remove_docs_locked(doc_ids)
+
+
+def _remove_docs_locked(doc_ids: list[str]) -> None:
     try:
         collection = get_collection()
         existing = collection.get(ids=doc_ids, include=[])["ids"]
@@ -1390,8 +1441,9 @@ def remove_entity_docs(doc_id: str) -> None:
     Used when a blog post or lab entry is deleted, so its body stops being
     retrievable immediately rather than after the background ingest.
     """
-    ids = {doc_id} | {k for k in _load_doc_hashes() if k.startswith(f"{doc_id}_part_")}
-    remove_docs_by_id(sorted(ids))
+    with _ingest_guard():
+        ids = {doc_id} | {k for k in _load_doc_hashes() if k.startswith(f"{doc_id}_part_")}
+        _remove_docs_locked(sorted(ids))
 
 
 if __name__ == "__main__":

@@ -195,7 +195,7 @@ export default function SearchModal({ items }: Props) {
               <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round"><path d="M18 6L6 18M6 6l12 12"/></svg>
             </button>
           )}
-          <kbd className="hidden sm:inline-flex items-center rounded-md border border-border px-1.5 py-0.5 text-[10px] font-medium text-fg-faint">esc</kbd>
+          <kbd className="hidden sm:inline-flex items-center rounded-md border border-border px-1.5 py-0.5 text-nano font-medium text-fg-faint">esc</kbd>
         </div>
 
         {/* Body */}
@@ -208,7 +208,7 @@ export default function SearchModal({ items }: Props) {
                 const meta = typeMeta(groupKey);
                 return (
                   <li key={groupKey}>
-                    <p className="px-4 pt-3 pb-1 text-[9px] font-bold uppercase tracking-widest text-fg-faint select-none">
+                    <p className="px-4 pt-3 pb-1 text-pico font-bold uppercase tracking-widest text-fg-faint select-none">
                       {meta.label}
                     </p>
                     {groupItems.map((r) => {
@@ -221,13 +221,13 @@ export default function SearchModal({ items }: Props) {
                           onMouseEnter={() => setSelected(idx)}
                           className={`w-full text-left flex items-center gap-3 px-4 py-2 transition-colors ${isActive ? "bg-surface-raised" : "hover:bg-surface-raised"}`}
                         >
-                          <span className={`shrink-0 rounded px-1.5 py-0.5 text-[9px] font-bold uppercase tracking-widest ${meta.bg} ${meta.text}`}>
+                          <span className={`shrink-0 rounded px-1.5 py-0.5 text-pico font-bold uppercase tracking-widest ${meta.bg} ${meta.text}`}>
                             {meta.label}
                           </span>
                           <div className="min-w-0 flex-1">
                             <p className="text-sm font-medium text-fg truncate">{r.title}</p>
                             {r.description && (
-                              <p className="text-[11px] text-fg-faint truncate mt-0.5">{r.description}</p>
+                              <p className="text-micro text-fg-faint truncate mt-0.5">{r.description}</p>
                             )}
                           </div>
                           <svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"
@@ -247,14 +247,14 @@ export default function SearchModal({ items }: Props) {
           {query.trim() && results.length === 0 && (
             <div className="px-4 py-12 text-center">
               <p className="text-sm text-fg-faint">No results for <strong className="text-fg">&ldquo;{query}&rdquo;</strong></p>
-              <p className="text-[11px] text-fg-faint mt-1.5">Try a role, company, technology, post title, or tag</p>
+              <p className="text-micro text-fg-faint mt-1.5">Try a role, company, technology, post title, or tag</p>
             </div>
           )}
 
           {/* ── Idle: quick actions ── */}
           {!query.trim() && (
             <div className="px-2 py-2 space-y-1">
-              <p className="px-2 pb-0.5 text-[9px] font-bold uppercase tracking-widest text-fg-faint select-none">Quick actions</p>
+              <p className="px-2 pb-0.5 text-pico font-bold uppercase tracking-widest text-fg-faint select-none">Quick actions</p>
               <ul ref={listRef}>
                 {actions.map((r, i) => {
                   const meta = typeMeta(r.type);
@@ -265,12 +265,12 @@ export default function SearchModal({ items }: Props) {
                         onMouseEnter={() => setSelected(i)}
                         className={`w-full text-left flex items-center gap-3 px-2 py-2 rounded-lg transition-colors ${i === selected ? "bg-surface-raised" : "hover:bg-surface-raised"}`}
                       >
-                        <span className={`shrink-0 rounded px-1.5 py-0.5 text-[9px] font-bold uppercase tracking-widest ${meta.bg} ${meta.text}`}>
+                        <span className={`shrink-0 rounded px-1.5 py-0.5 text-pico font-bold uppercase tracking-widest ${meta.bg} ${meta.text}`}>
                           {meta.label}
                         </span>
                         <div className="min-w-0 flex-1">
                           <p className="text-sm font-medium text-fg truncate">{r.title}</p>
-                          {r.description && <p className="text-[11px] text-fg-faint truncate">{r.description}</p>}
+                          {r.description && <p className="text-micro text-fg-faint truncate">{r.description}</p>}
                         </div>
                       </button>
                     </li>
@@ -280,7 +280,7 @@ export default function SearchModal({ items }: Props) {
 
               {/* Dynamic hint — shows actual content types in the index */}
               <div className="mx-2 px-3 py-2 rounded-lg bg-surface-raised border border-border">
-                <p className="text-[10px] text-fg-faint leading-relaxed">
+                <p className="text-nano text-fg-faint leading-relaxed">
                   <span className="text-fg-muted font-medium">Search across </span>
                   {indexTypes.map((t) => typeMeta(t).label).join(" · ")}
                 </p>
@@ -290,11 +290,11 @@ export default function SearchModal({ items }: Props) {
         </div>
 
         {/* Footer */}
-        <div className="border-t border-border px-4 py-2 flex items-center gap-4 text-[10px] text-fg-faint">
-          <span className="flex items-center gap-1"><kbd className="rounded border border-border px-1 py-0.5 font-mono text-[9px]">↑↓</kbd> navigate</span>
-          <span className="flex items-center gap-1"><kbd className="rounded border border-border px-1 py-0.5 font-mono text-[9px]">↵</kbd> open</span>
-          <span className="flex items-center gap-1"><kbd className="rounded border border-border px-1 py-0.5 font-mono text-[9px]">esc</kbd> close</span>
-          <span className="ml-auto flex items-center gap-1"><kbd className="rounded border border-border px-1 py-0.5 font-mono text-[9px]">⌘K</kbd></span>
+        <div className="border-t border-border px-4 py-2 flex items-center gap-4 text-nano text-fg-faint">
+          <span className="flex items-center gap-1"><kbd className="rounded border border-border px-1 py-0.5 font-mono text-pico">↑↓</kbd> navigate</span>
+          <span className="flex items-center gap-1"><kbd className="rounded border border-border px-1 py-0.5 font-mono text-pico">↵</kbd> open</span>
+          <span className="flex items-center gap-1"><kbd className="rounded border border-border px-1 py-0.5 font-mono text-pico">esc</kbd> close</span>
+          <span className="ml-auto flex items-center gap-1"><kbd className="rounded border border-border px-1 py-0.5 font-mono text-pico">⌘K</kbd></span>
         </div>
       </div>
     </div>

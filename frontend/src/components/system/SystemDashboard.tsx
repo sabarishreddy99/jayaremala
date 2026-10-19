@@ -62,7 +62,7 @@ export default function SystemDashboard() {
     <div className="space-y-10">
       {/* Period toggle */}
       <div className="flex items-center justify-between gap-3">
-        <p className="text-[11px] text-fg-faint">
+        <p className="text-micro text-fg-faint">
           Showing <span className="font-medium text-fg-muted">{periodLabel(period)}</span> · auto-refreshes
         </p>
         <PeriodToggle value={period} onChange={setPeriod} />
@@ -89,7 +89,7 @@ export default function SystemDashboard() {
                 />
               ))}
             </div>
-            <div className="mt-2 flex justify-between text-[10px] text-fg-faint">
+            <div className="mt-2 flex justify-between text-nano text-fg-faint">
               <span>30d ago</span>
               <span>today</span>
             </div>
@@ -99,12 +99,12 @@ export default function SystemDashboard() {
         <section>
           <SectionTitle>Top pages</SectionTitle>
           <div className="rounded-xl border border-border bg-surface p-4 space-y-2">
-            {data.pages.length === 0 && <p className="text-[12px] text-fg-faint">No traffic yet.</p>}
+            {data.pages.length === 0 && <p className="text-mini text-fg-faint">No traffic yet.</p>}
             {data.pages.slice(0, 6).map((p) => (
               <div key={p.page}>
                 <div className="flex items-baseline justify-between gap-2">
-                  <span className="font-mono text-[11px] text-fg-muted truncate">{p.page}</span>
-                  <span className="font-mono tabular-nums text-[10px] text-fg-faint shrink-0">
+                  <span className="font-mono text-micro text-fg-muted truncate">{p.page}</span>
+                  <span className="font-mono tabular-nums text-nano text-fg-faint shrink-0">
                     {p.sessions}
                   </span>
                 </div>

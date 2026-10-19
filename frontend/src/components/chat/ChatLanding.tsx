@@ -62,9 +62,9 @@ export default function ChatLanding({
       <div className="mb-8 flex flex-col items-center text-center animate-fade-up sm:mb-10">
         <SeedRing text="Ask Avocado · answers from Jaya's own knowledge base · " size={104} />
         <h1 className="display-serif display-lg mt-5 text-fg">Ask me anything about Jaya</h1>
-        <p className="mt-2 text-[0.9375rem] text-fg-subtle">{greeting}! I&apos;m Avocado, his AI assistant.</p>
+        <p className="mt-2 text-body text-fg-subtle">{greeting}! I&apos;m Avocado, his AI assistant.</p>
 
-        <div className="mt-4 flex flex-wrap items-center justify-center gap-x-2 gap-y-1 font-mono text-[0.6875rem] text-fg-subtle">
+        <div className="mt-4 flex flex-wrap items-center justify-center gap-x-2 gap-y-1 font-mono text-micro text-fg-subtle">
           <span
             className={`h-1.5 w-1.5 shrink-0 rounded-full ${backendStatus === "warming" ? "bg-fg-faint animate-pulse" : "bg-accent"}`}
             aria-hidden
@@ -88,7 +88,7 @@ export default function ChatLanding({
                 onClick={() => onChoosePersona(p.id)}
                 title={p.hint}
                 aria-pressed={selected}
-                className={`rounded-full px-4 py-2 text-[0.8125rem] font-medium transition-colors duration-200 ${
+                className={`rounded-full px-4 py-2 text-fine font-medium transition-colors duration-200 ${
                   selected ? "bg-accent text-accent-fg" : "text-fg-muted hover:text-fg"
                 }`}
               >
@@ -115,7 +115,7 @@ export default function ChatLanding({
               className="prompt-card group flex h-full min-h-[7.5rem] w-full flex-col justify-between rounded-card p-5 text-left"
             >
               {p.category && (
-                <span className="font-mono text-[0.6875rem] uppercase tracking-[0.16em] opacity-70">{p.category}</span>
+                <span className="font-mono text-micro uppercase tracking-[0.16em] opacity-70">{p.category}</span>
               )}
               <span className="mt-4 flex items-end justify-between gap-3">
                 <span className="display-serif text-[1.35rem] leading-tight">{p.label}</span>
@@ -138,7 +138,7 @@ export default function ChatLanding({
           style={delay(9)}
         >
           <span>
-            <span className="block text-[0.9375rem] font-semibold text-fg">Rather talk to Jaya?</span>
+            <span className="block text-body font-semibold text-fg">Rather talk to Jaya?</span>
             <span className="mt-0.5 block text-sm text-fg-subtle">See open 30-minute slots and book one.</span>
           </span>
           <span className="inline-flex shrink-0 items-center gap-1.5 rounded-full bg-accent px-4 py-2 text-sm font-medium text-accent-fg transition-transform duration-200 group-hover:translate-x-0.5">

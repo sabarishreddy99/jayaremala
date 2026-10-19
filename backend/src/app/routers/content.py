@@ -9,14 +9,16 @@ from __future__ import annotations
 
 import logging
 import re
-from typing import Any, Literal
+from typing import Literal
 
 from fastapi import APIRouter, BackgroundTasks, Depends, HTTPException
+from fastapi.security import HTTPAuthorizationCredentials
 from pydantic import BaseModel, field_validator
 
+from app.core import admin_auth
 from app.db import content as content_db
 from app.rag.ingest import remove_docs_by_id, remove_entity_docs, run_ingest
-from app.routers.admin import _require_token
+from app.routers.admin import _bearer, _require_token
 
 logger = logging.getLogger(__name__)
 
@@ -173,11 +175,8 @@ def _refuse_if_mdx(entry: dict | None, kind: str) -> None:
 # ── Blog endpoints ─────────────────────────────────────────────────────────────
 
 @router.get("/blog")
-def list_blog_posts(
-    include_drafts: bool = False,
-    _token: Any = Depends(_require_token) if False else None,
-) -> list[dict]:
-    # include_drafts requires auth — checked below to avoid coupling to Depends
+def list_blog_posts() -> list[dict]:
+    """Published posts only. Drafts are listed by the admin-only /blog/drafts."""
     return content_db.list_blog_posts(include_drafts=False)
 
 
@@ -187,9 +186,14 @@ def list_blog_drafts() -> list[dict]:
 
 
 @router.get("/blog/{slug}")
-def get_blog_post(slug: str) -> dict:
+def get_blog_post(
+    slug: str, creds: HTTPAuthorizationCredentials | None = Depends(_bearer),
+) -> dict:
+    """A draft is visible only to an admin credential; to everyone else it does
+    not exist (404, not 403, so a draft's slug is not confirmed either)."""
     post = content_db.get_blog_post(slug)
-    if not post:
+    is_admin = creds is not None and admin_auth.is_valid_admin_credential(creds.credentials)
+    if not post or (not post.get("published") and not is_admin):
         raise HTTPException(status_code=404, detail="Post not found")
     return post
 

@@ -97,10 +97,10 @@ export default function AvocadoPreview({ items }: { items: AvocadoPreviewQA[] })
         <div className="flex items-center gap-2.5">
           <SeedAvatar size={26} />
           <p className="display-serif text-lg leading-none text-fg">Avocado</p>
-          <span className="rounded-chip bg-accent-light px-1.5 py-px font-mono text-[0.625rem] uppercase tracking-[0.14em] text-accent">
+          <span className="rounded-chip bg-accent-light px-1.5 py-px font-mono text-nano uppercase tracking-[0.14em] text-accent">
             Preview
           </span>
-          <span className="ml-auto font-mono text-[0.6875rem] tabular-nums text-fg-faint">
+          <span className="ml-auto font-mono text-micro tabular-nums text-fg-faint">
             {idx + 1}/{items.length}
           </span>
         </div>
@@ -108,18 +108,18 @@ export default function AvocadoPreview({ items }: { items: AvocadoPreviewQA[] })
         {/* min-h keeps the card from jumping as answers of different
             lengths type in. */}
         <div className="mt-5 min-h-[11.5rem]" key={idx}>
-          <p className="animate-fade-up ml-auto w-fit max-w-[90%] rounded-2xl rounded-tr-md bg-accent px-3.5 py-2 text-[0.9375rem] leading-snug text-accent-fg">
+          <p className="animate-fade-up ml-auto w-fit max-w-[90%] rounded-2xl rounded-tr-md bg-accent px-3.5 py-2 text-body leading-snug text-accent-fg">
             {item.q}
           </p>
 
           <p className="sr-only" aria-live="polite">{done || reduced ? item.a : ""}</p>
-          <p aria-hidden className="mt-4 text-[0.9375rem] leading-relaxed text-fg-muted">
+          <p aria-hidden className="mt-4 text-body leading-relaxed text-fg-muted">
             {shown}
             {!reduced && !done && <span className="avo-caret ml-px inline-block h-[1.05em] w-[2px] translate-y-[3px] bg-accent" />}
           </p>
 
           {item.source && (done || reduced) && (
-            <p className="animate-fade-up mt-3 inline-flex items-center gap-1.5 font-mono text-[0.6875rem] text-fg-subtle">
+            <p className="animate-fade-up mt-3 inline-flex items-center gap-1.5 font-mono text-micro text-fg-subtle">
               <span aria-hidden className="h-1.5 w-1.5 rounded-full bg-[var(--pit)] dark:bg-[var(--flesh)]" />
               {item.source}
             </p>

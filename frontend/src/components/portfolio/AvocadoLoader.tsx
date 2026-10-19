@@ -23,7 +23,7 @@ export default function AvocadoLoader({ fullScreen = false }: { fullScreen?: boo
       </div>
 
       {/* Terminal boot sequence */}
-      <div className="w-64 space-y-2 font-mono text-[11px] sm:text-xs">
+      <div className="w-64 space-y-2 font-mono text-micro sm:text-xs">
         {BOOT_LINES.map((line, i) => (
           <div
             key={line.tag}

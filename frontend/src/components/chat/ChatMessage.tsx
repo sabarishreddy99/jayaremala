@@ -33,7 +33,7 @@ function inline(text: string, keyPrefix: string): React.ReactNode[] {
     } else if (match[3] !== undefined) {
       nodes.push(<em key={key}>{match[3]}</em>);
     } else if (match[4] !== undefined) {
-      nodes.push(<code key={key} className="rounded bg-surface-raised px-1 py-0.5 text-[11px] font-mono text-fg-muted">{match[4]}</code>);
+      nodes.push(<code key={key} className="rounded bg-surface-raised px-1 py-0.5 text-micro font-mono text-fg-muted">{match[4]}</code>);
     } else if (match[5] !== undefined) {
       nodes.push(<a key={key} href={match[6]} target="_blank" rel="noopener noreferrer" className="underline underline-offset-2 text-accent hover:text-accent-hover transition-colors">{match[5]}</a>);
     } else if (match[7] !== undefined) {
@@ -61,7 +61,7 @@ function renderMarkdown(text: string): React.ReactNode {
 
     if (line.startsWith("### ")) {
       elements.push(
-        <p key={k++} className="font-semibold text-fg mt-2 mb-0.5 text-[13px]">
+        <p key={k++} className="font-semibold text-fg mt-2 mb-0.5 text-fine">
           {inline(line.slice(4), String(k))}
         </p>
       );
@@ -99,7 +99,7 @@ function renderMarkdown(text: string): React.ReactNode {
         const idx = i;
         items.push(
           <li key={idx} className="flex gap-2">
-            <span className="shrink-0 text-fg-faint text-[11px] font-mono mt-px">{num++}.</span>
+            <span className="shrink-0 text-fg-faint text-micro font-mono mt-px">{num++}.</span>
             <span>{inline(lines[i].replace(/^\d+\.\s/, ""), `ol-${idx}`)}</span>
           </li>
         );
@@ -170,7 +170,7 @@ export default function ChatMessage({ message, streaming }: Props) {
   if (isUser) {
     return (
       <div className="flex justify-end">
-        <div className="max-w-[85%] sm:max-w-[75%] rounded-2xl rounded-tr-md bg-accent px-4 py-2.5 text-[15px] leading-relaxed text-accent-fg">
+        <div className="max-w-[85%] sm:max-w-[75%] rounded-2xl rounded-tr-md bg-accent px-4 py-2.5 text-body leading-relaxed text-accent-fg">
           {message.content}
         </div>
       </div>
@@ -187,7 +187,7 @@ export default function ChatMessage({ message, streaming }: Props) {
           className="absolute left-0 top-1 bottom-1 w-[2px] rounded-full bg-gradient-to-b from-accent to-accent/20 opacity-60"
         />
         {/* Plain text — no card, no border, no shadow (minimalist) */}
-        <div className="text-[15px] leading-[1.7] text-fg pt-0.5">
+        <div className="text-body leading-[1.7] text-fg pt-0.5">
           {streaming && !message.content ? (
             <span className="inline-flex gap-1 items-center h-4">
               <span className="w-1.5 h-1.5 rounded-full bg-fg-faint animate-think-wave [animation-delay:0ms]" />
@@ -210,7 +210,7 @@ export default function ChatMessage({ message, streaming }: Props) {
                 disabled={rated !== null}
                 aria-label="Good response"
                 title="Good response"
-                className={`flex items-center rounded-full border px-1.5 py-0.5 text-[10px] shadow-sm transition-colors ${
+                className={`flex items-center rounded-full border px-1.5 py-0.5 text-nano shadow-sm transition-colors ${
                   rated === 1
                     ? "border-accent bg-accent-light text-accent"
                     : "border-border bg-surface text-fg-faint hover:border-accent hover:text-accent"
@@ -229,7 +229,7 @@ export default function ChatMessage({ message, streaming }: Props) {
                 disabled={rated !== null}
                 aria-label="Bad response"
                 title="Bad response"
-                className={`flex items-center rounded-full border px-1.5 py-0.5 text-[10px] shadow-sm transition-colors ${
+                className={`flex items-center rounded-full border px-1.5 py-0.5 text-nano shadow-sm transition-colors ${
                   rated === -1
                     ? "border-rose-400 bg-rose-50 dark:bg-rose-950 text-rose-600 dark:text-rose-400"
                     : "border-border bg-surface text-fg-faint hover:border-rose-400 hover:text-rose-600 dark:hover:text-rose-400"
@@ -247,7 +247,7 @@ export default function ChatMessage({ message, streaming }: Props) {
             <button
               onClick={handleCopy}
               aria-label="Copy response"
-              className="flex items-center gap-1 rounded-full border border-border bg-surface px-2 py-0.5 text-[10px] text-fg-faint hover:text-fg-muted hover:border-fg-faint shadow-sm transition-colors"
+              className="flex items-center gap-1 rounded-full border border-border bg-surface px-2 py-0.5 text-nano text-fg-faint hover:text-fg-muted hover:border-fg-faint shadow-sm transition-colors"
             >
               {copied ? (
                 <>

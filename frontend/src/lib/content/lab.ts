@@ -1,6 +1,7 @@
 import fs from "fs";
 import path from "path";
 import matter from "gray-matter";
+import { sortLabEntries } from "./sort";
 
 const CONTENT_DIR = path.join(process.cwd(), "src", "content", "lab");
 
@@ -29,11 +30,9 @@ export interface LabEntry extends LabMeta {
   content: string;
 }
 
-const STATUS_ORDER: Record<LabStatus, number> = { active: 0, paused: 1, shipped: 2 };
-
 export function getAllLabEntries(): LabMeta[] {
   if (!fs.existsSync(CONTENT_DIR)) return [];
-  return fs
+  return sortLabEntries(fs
     .readdirSync(CONTENT_DIR)
     .filter((f) => f.endsWith(".mdx"))
     .map((file) => {
@@ -50,8 +49,7 @@ export function getAllLabEntries(): LabMeta[] {
         tech: data.tech ?? [],
         links: data.links ?? undefined,
       } as LabMeta;
-    })
-    .sort((a, b) => STATUS_ORDER[a.status] - STATUS_ORDER[b.status] || a.updatedAt < b.updatedAt ? 1 : -1);
+    }));
 }
 
 export function getLabEntryBySlug(slug: string): LabEntry | null {

@@ -27,7 +27,7 @@ export default function TraceWaterfall({ refreshKey }: { refreshKey: number }) {
   return (
     <section>
       <SectionTitle>Live request traces</SectionTitle>
-      <p className="text-[11px] text-fg-faint mb-3">
+      <p className="text-micro text-fg-faint mb-3">
         The last answers Avocado generated, broken down by pipeline stage. No question text or visitor
         data, just timing.
       </p>
@@ -40,7 +40,7 @@ export default function TraceWaterfall({ refreshKey }: { refreshKey: number }) {
           </div>
         )}
         {traces && traces.length === 0 && (
-          <p className="p-4 text-[12px] text-fg-faint">No traces yet, ask Avocado a question.</p>
+          <p className="p-4 text-mini text-fg-faint">No traces yet, ask Avocado a question.</p>
         )}
         {traces?.map((t, idx) => {
           const total = t.stages.reduce((s, st) => s + st.ms, 0) || t.latency_ms || 1;
@@ -53,9 +53,9 @@ export default function TraceWaterfall({ refreshKey }: { refreshKey: number }) {
                       t.status === "ok" ? "bg-accent" : "bg-rose-500"
                     }`}
                   />
-                  <span className="font-mono text-[11px] text-fg-muted truncate">{t.model}</span>
+                  <span className="font-mono text-micro text-fg-muted truncate">{t.model}</span>
                 </span>
-                <span className="font-mono tabular-nums text-[11px] text-fg-faint shrink-0">
+                <span className="font-mono tabular-nums text-micro text-fg-faint shrink-0">
                   {fmtDuration(t.latency_ms)} · {fmtRelative(t.created_at)}
                 </span>
               </div>
@@ -77,7 +77,7 @@ export default function TraceWaterfall({ refreshKey }: { refreshKey: number }) {
       {/* Legend */}
       <div className="mt-3 flex flex-wrap gap-x-4 gap-y-1">
         {Object.entries(STAGE_LABEL).map(([key, label]) => (
-          <span key={key} className="inline-flex items-center gap-1.5 text-[10px] text-fg-faint">
+          <span key={key} className="inline-flex items-center gap-1.5 text-nano text-fg-faint">
             <span className={`w-2 h-2 rounded-sm ${STAGE_COLOR[key] ?? "bg-fg-faint"}`} />
             {label}
           </span>

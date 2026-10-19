@@ -6,8 +6,8 @@
  *
  * Adding new content is zero-touch:
  *   • New page route   → auto-discovered by getAllPages() (filesystem scan)
- *   • New blog post    → auto-discovered by getAllPosts()  (MDX scan)
- *   • New lab entry    → auto-discovered by getAllLabEntries() (MDX scan)
+ *   • New blog post    → auto-discovered by getMergedPosts()  (MDX + admin posts)
+ *   • New lab entry    → auto-discovered by getMergedLabEntries() (MDX + admin entries)
  *   • New knowledge JSON → auto-read if it lands in src/data/knowledge/
  *     Known files use the typed strategy in FILE_STRATEGIES.
  *     Unknown future files fall back to the generic strategy
@@ -17,8 +17,7 @@
 import fs   from "fs";
 import path from "path";
 import { getAllPages }      from "./pages";
-import { getAllPosts }      from "../content/blog";
-import { getAllLabEntries } from "../content/lab";
+import { getMergedLabEntries, getMergedPosts } from "../content/merged";
 
 // ── Public types ──────────────────────────────────────────────────────────────
 
@@ -167,7 +166,7 @@ function genericMap(filename: string, item: RawRecord): SearchItem | null {
 
 // ── Main export ───────────────────────────────────────────────────────────────
 
-export function getSearchIndex(): SearchItem[] {
+export async function getSearchIndex(): Promise<SearchItem[]> {
   const items: SearchItem[] = [];
 
   // ── 1. App pages (filesystem scan — auto-picks up new routes) ────────────
@@ -175,8 +174,8 @@ export function getSearchIndex(): SearchItem[] {
     items.push({ type: "page", title: p.title, description: p.description, href: p.href });
   }
 
-  // ── 2. Blog posts + per-tag navigation (MDX scan) ────────────────────────
-  const posts = getAllPosts();
+  // ── 2. Blog posts + per-tag navigation (MDX + admin) ─────────────────────
+  const posts = await getMergedPosts();
   for (const p of posts) {
     items.push({ type: "blog", title: p.title, description: p.description, href: `/blog/${p.slug}`, tags: p.tags });
   }
@@ -191,8 +190,8 @@ export function getSearchIndex(): SearchItem[] {
     });
   }
 
-  // ── 3. Lab entries (MDX scan) ─────────────────────────────────────────────
-  for (const l of getAllLabEntries()) {
+  // ── 3. Lab entries (MDX + admin) ──────────────────────────────────────────
+  for (const l of await getMergedLabEntries()) {
     items.push({ type: "lab", title: l.title, description: l.description, href: `/lab/${l.slug}`, tags: l.tech });
   }
 

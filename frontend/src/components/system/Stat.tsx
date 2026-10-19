@@ -20,15 +20,15 @@ export default function Stat({
           : "text-fg";
   return (
     <div className="rounded-xl border border-border bg-surface p-4">
-      <p className="text-[10px] font-semibold uppercase tracking-[0.14em] text-fg-faint">{label}</p>
+      <p className="text-nano font-semibold uppercase tracking-[0.14em] text-fg-faint">{label}</p>
       <p className={`mt-1.5 font-mono text-2xl font-semibold tabular-nums ${valueTone}`}>{value}</p>
-      {sub && <p className="mt-0.5 text-[11px] text-fg-faint">{sub}</p>}
+      {sub && <p className="mt-0.5 text-micro text-fg-faint">{sub}</p>}
     </div>
   );
 }
 
 export function SectionTitle({ children }: { children: React.ReactNode }) {
   return (
-    <h2 className="text-[11px] font-bold uppercase tracking-[0.16em] text-fg-faint mb-3">{children}</h2>
+    <h2 className="text-micro font-bold uppercase tracking-[0.16em] text-fg-faint mb-3">{children}</h2>
   );
 }

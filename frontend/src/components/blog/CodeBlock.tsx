@@ -36,7 +36,7 @@ export default function CodeBlock({
         className="absolute top-3 right-3 opacity-0 group-hover/code:opacity-100 focus-visible:opacity-100
                    transition-opacity flex items-center gap-1.5 rounded-lg
                    bg-zinc-900/10 dark:bg-white/10 hover:bg-zinc-900/20 dark:hover:bg-white/20
-                   px-2.5 py-1 text-[10px] font-medium
+                   px-2.5 py-1 text-nano font-medium
                    text-zinc-600 dark:text-zinc-300 backdrop-blur-sm"
       >
         {copied ? (

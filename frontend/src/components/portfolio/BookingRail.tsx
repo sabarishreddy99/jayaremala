@@ -85,7 +85,7 @@ export default function BookingRail() {
           natural height — an empty week is a short answer, not a tall void. */}
       <div className={`mt-5 ${resolved ? "" : "min-h-[11rem]"}`}>
         {!resolved && (
-          <p className="flex items-center gap-2 text-[13px] text-fg-faint">
+          <p className="flex items-center gap-2 text-fine text-fg-faint">
             <span aria-hidden className="inline-block h-1 w-1 shrink-0 rounded-full bg-fg-faint" />
             Checking the calendar…
           </p>
@@ -108,7 +108,7 @@ export default function BookingRail() {
                     className="group flex items-baseline justify-between gap-4 border-b border-border-subtle py-2.5 transition-colors duration-150 hover:border-accent"
                   >
                     <span
-                      className={`text-[13px] transition-colors ${
+                      className={`text-fine transition-colors ${
                         newDay
                           ? "font-medium text-fg-muted group-hover:text-fg"
                           : "text-fg-faint group-hover:text-fg-subtle"
@@ -116,21 +116,21 @@ export default function BookingRail() {
                     >
                       {newDay ? s.date : " "}
                     </span>
-                    <span className="shrink-0 text-[12px] tabular-nums text-fg-faint transition-colors group-hover:text-accent">
+                    <span className="shrink-0 text-mini tabular-nums text-fg-faint transition-colors group-hover:text-accent">
                       {s.start} – {s.end}
                     </span>
                   </a>
                 </li>
               );
             })}
-            <li className="pt-2 text-[11px] text-fg-faint">
+            <li className="pt-2 text-micro text-fg-faint">
               Times shown in {tzLabel(slots[0].tz)}.
             </li>
           </ul>
         )}
 
         {resolved && !hasSlots && (
-          <p className="text-[13px] leading-relaxed text-fg-faint">
+          <p className="text-fine leading-relaxed text-fg-faint">
             Nothing open in the next seven days — my calendar has everything
             beyond that, and it books instantly.
           </p>
@@ -160,7 +160,7 @@ export default function BookingRail() {
       )}
 
       {data?.open === false && (
-        <p className="mt-3 text-[11px] text-fg-faint">
+        <p className="mt-3 text-micro text-fg-faint">
           Availability is limited right now, but the calendar is accurate.
         </p>
       )}

@@ -185,7 +185,7 @@ export default function BlogImage({ src, alt, caption }: Props) {
         </div>
 
         {caption && (
-          <figcaption className="mt-3 text-center text-[11px] text-fg-faint italic leading-relaxed max-w-md">
+          <figcaption className="mt-3 text-center text-micro text-fg-faint italic leading-relaxed max-w-md">
             {caption}
           </figcaption>
         )}

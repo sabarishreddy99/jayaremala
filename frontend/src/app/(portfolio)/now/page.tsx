@@ -86,7 +86,7 @@ export default function NowPage() {
   };
 
   return (
-    <div className="mx-auto w-full max-w-2xl px-4 sm:px-6 py-16 sm:py-20">
+    <div className="mx-auto w-full max-w-2xl px-gutter py-16 sm:py-20">
       <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(jsonLd) }} />
 
       {/* Header */}
@@ -110,7 +110,7 @@ export default function NowPage() {
 
         {updatedLabel && (
           <div className="mt-3 flex items-center gap-2 flex-wrap">
-            <span className={`inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 text-[11px] font-medium border ${
+            <span className={`inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 text-micro font-medium border ${
               isStale
                 ? "text-fg bg-surface-raised border-border"
                 : "text-fg-subtle bg-surface-raised border-border"
@@ -120,7 +120,7 @@ export default function NowPage() {
               {isStale && " · may be stale"}
             </span>
             {now?.location && (
-              <span className="inline-flex items-center gap-1 text-[11px] text-fg-faint">
+              <span className="inline-flex items-center gap-1 text-micro text-fg-faint">
                 <svg width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
                   <path d="M21 10c0 7-9 13-9 13s-9-6-9-13a9 9 0 0 1 18 0z"/><circle cx="12" cy="10" r="3"/>
                 </svg>
@@ -148,11 +148,11 @@ export default function NowPage() {
                 <span className="shrink-0 text-fg-faint transition-colors group-hover:text-accent">
                   {item.icon}
                 </span>
-                <span className="font-mono text-[11px] uppercase tracking-[0.14em] text-fg-subtle">
+                <span className="font-mono text-micro uppercase tracking-[0.14em] text-fg-subtle">
                   {item.label}
                 </span>
               </dt>
-              <dd className="max-w-[62ch] text-[15px] leading-relaxed text-fg">
+              <dd className="max-w-[62ch] text-body leading-relaxed text-fg">
                 {now[item.key]}
               </dd>
             </div>

@@ -26,6 +26,19 @@ class Settings(BaseSettings):
     analytics_db_path: str = "./chroma_db/analytics.db"
     content_db_path: str = "./chroma_db/content.db"
     chroma_db_path: str = "./chroma_db"
+    # Avocado answer cache — first-turn answers reused until the knowledge base
+    # changes, so repeat questions (and the starter prompts) cost no LLM call.
+    # Empty = beside the vector store (CHROMA_DB_PATH/answer_cache.db), so prod
+    # lands on the /data volume without a new env var and survives deploys.
+    answer_cache_db_path: str = ""
+    # Cosine floor for reusing an answer to a *differently worded* question.
+    # bge-base scores unrelated questions ~0.6–0.8, so 0.95 means "same question".
+    answer_cache_threshold: float = 0.95
+    # Upper bound on an answer's age; covers the weekly recruiter market signals.
+    answer_cache_ttl_days: int = 7
+    answer_cache_max_entries: int = 500
+    # Generate the starter-prompt answers after each ingest that changes content.
+    answer_cache_prewarm: bool = True
     # gradeVITian student-tools app (gradevitian.jayaremala.com)
     gv_db_path: str = "./chroma_db/gradevitian.db"
     # Secret for signing gradeVITian auth tokens. Set GV_JWT_SECRET in prod;

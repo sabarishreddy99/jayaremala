@@ -60,7 +60,7 @@ export default function AgentSteps({ steps }: { steps: StepEvent[] }) {
         return (
           <div
             key={`${s.tool}-${i}`}
-            className="inline-flex items-center gap-2 self-start rounded-full border border-border bg-surface px-2.5 py-1 text-[11px] animate-[fadeUp_0.25s_ease_forwards]"
+            className="inline-flex items-center gap-2 self-start rounded-full border border-border bg-surface px-2.5 py-1 text-micro animate-[fadeUp_0.25s_ease_forwards]"
           >
             <span aria-hidden className="text-accent [&>svg]:h-3.5 [&>svg]:w-3.5">{m.icon}</span>
             <span className={running ? "text-fg-muted" : "text-fg-faint"}>{m.label}</span>

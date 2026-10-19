@@ -4,7 +4,8 @@ import rehypePrettyCode from "rehype-pretty-code";
 import type { Options as PrettyCodeOptions } from "rehype-pretty-code";
 import rehypeSlug from "rehype-slug";
 import remarkGfm from "remark-gfm";
-import { getAllPosts, getAllSlugs, getPostBySlug } from "@/lib/content/blog";
+import { getAllSlugs, getPostBySlug } from "@/lib/content/blog";
+import { getMergedPosts } from "@/lib/content/merged";
 import type { PostMeta } from "@/lib/content/blog";
 import Link from "next/link";
 import { mdxComponents } from "@/components/blog/MDXComponents";
@@ -39,23 +40,6 @@ function extractHeadings(markdown: string): Heading[] {
   }));
 }
 
-async function getMergedAllPosts(): Promise<PostMeta[]> {
-  const mdxPosts = getAllPosts();
-  const mdxSlugs = new Set(mdxPosts.map((p) => p.slug));
-  try {
-    const apiUrl = process.env.NEXT_PUBLIC_API_BASE_URL ?? "http://localhost:8000";
-    const res = await fetch(`${apiUrl}/content/blog`, { signal: AbortSignal.timeout(5000) });
-    if (res.ok) {
-      const apiPosts: ApiBlogPost[] = await res.json();
-      const extras = apiPosts.filter((p) => !mdxSlugs.has(p.slug)).map(normalizeBlogPost);
-      return [...mdxPosts, ...extras].sort(
-        (a, b) => ((a.publishedAt ?? a.date) < (b.publishedAt ?? b.date) ? 1 : -1)
-      );
-    }
-  } catch { /* API not available at build time — use MDX only */ }
-  return mdxPosts;
-}
-
 /** Full-featured view for admin-created posts (no MDX file, plain markdown content). */
 function BlogPostApiView({ post, allPosts }: { post: ApiBlogPost; allPosts: PostMeta[] }) {
   const normalized = normalizeBlogPost(post);
@@ -71,7 +55,7 @@ function BlogPostApiView({ post, allPosts }: { post: ApiBlogPost; allPosts: Post
   const headings = extractHeadings(post.content);
 
   return (
-    <div className="mx-auto w-full max-w-3xl lg:max-w-[68rem] px-4 sm:px-6 py-12 sm:py-16">
+    <div className="mx-auto w-full max-w-3xl lg:max-w-[68rem] px-gutter py-section">
       <div className="flex items-center justify-between mb-10">
         <Link
           href="/blog"
@@ -100,7 +84,7 @@ function BlogPostApiView({ post, allPosts }: { post: ApiBlogPost; allPosts: Post
               {/* The standfirst: the post's own description, in the author's
                   voice, so the reader knows what they are settling into. */}
               {post.description && (
-                <p className="voice-serif mb-5 max-w-[56ch] text-[1.125rem] leading-relaxed text-fg-muted sm:text-[1.25rem]">
+                <p className="voice-serif mb-5 max-w-[56ch] text-lg leading-relaxed text-fg-muted sm:text-xl">
                   <LiveText kind="blog" slug={post.slug} field="description" initial={post.description} />
                 </p>
               )}
@@ -123,7 +107,7 @@ function BlogPostApiView({ post, allPosts }: { post: ApiBlogPost; allPosts: Post
                     <Link
                       key={t}
                       href={`/blog/tag/${encodeURIComponent(t)}`}
-                      className="rounded-sm bg-surface-raised border border-border px-2 py-0.5 text-[10px] font-medium text-fg-subtle hover:text-accent transition-colors"
+                      className="rounded-sm bg-surface-raised border border-border px-2 py-0.5 text-nano font-medium text-fg-subtle hover:text-accent transition-colors"
                     >
                       #{t}
                     </Link>
@@ -142,7 +126,7 @@ function BlogPostApiView({ post, allPosts }: { post: ApiBlogPost; allPosts: Post
 
             <ProseReveal
               className="prose font-[family-name:var(--font-blog)] leading-[1.85]"
-              style={{ fontSize: "var(--blog-font-size, 1.0625rem)" }}
+              style={{ fontSize: "var(--blog-font-size, var(--text-prose))" }}
             >
               <LiveBody kind="blog" slug={post.slug} initial={post.content} />
             </ProseReveal>
@@ -156,7 +140,7 @@ function BlogPostApiView({ post, allPosts }: { post: ApiBlogPost; allPosts: Post
 
           {related.length > 0 && (
             <div className="mt-12 pt-8 border-t border-border">
-              <p className="text-[10px] font-bold uppercase tracking-widest text-fg-faint mb-4">You might also like</p>
+              <p className="text-nano font-bold uppercase tracking-widest text-fg-faint mb-4">You might also like</p>
               <div className="grid gap-4 sm:grid-cols-2">
                 {related.map((p) => (
                   <Link
@@ -167,10 +151,10 @@ function BlogPostApiView({ post, allPosts }: { post: ApiBlogPost; allPosts: Post
                     <h3 className="text-sm font-semibold text-fg group-hover:text-accent transition-colors leading-snug mb-1.5">
                       {p.title}
                     </h3>
-                    <p className="text-[11px] text-fg-faint mb-2">{p.date}</p>
+                    <p className="text-micro text-fg-faint mb-2">{p.date}</p>
                     <div className="flex flex-wrap gap-1">
                       {p.tags.slice(0, 3).map((t) => (
-                        <span key={t} className="rounded-sm bg-surface-raised border border-border px-2 py-0.5 text-[10px] font-medium text-fg-subtle">
+                        <span key={t} className="rounded-sm bg-surface-raised border border-border px-2 py-0.5 text-nano font-medium text-fg-subtle">
                           #{t}
                         </span>
                       ))}
@@ -188,7 +172,7 @@ function BlogPostApiView({ post, allPosts }: { post: ApiBlogPost; allPosts: Post
                   href={`/blog/${prevPost.slug}`}
                   className="group flex flex-col gap-1 p-4 rounded-card border border-border hover:border-border-strong bg-surface hover:bg-surface-raised transition-all"
                 >
-                  <span className="inline-flex items-center gap-1 text-[10px] font-semibold uppercase tracking-widest text-fg-faint group-hover:text-fg-subtle transition-colors">
+                  <span className="inline-flex items-center gap-1 text-nano font-semibold uppercase tracking-widest text-fg-faint group-hover:text-fg-subtle transition-colors">
                     <svg width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5">
                       <path d="M19 12H5M12 19l-7-7 7-7"/>
                     </svg>
@@ -197,7 +181,7 @@ function BlogPostApiView({ post, allPosts }: { post: ApiBlogPost; allPosts: Post
                   <span className="text-sm font-medium text-fg-muted group-hover:text-fg transition-colors leading-snug line-clamp-2">
                     {prevPost.title}
                   </span>
-                  <span className="text-[10px] text-fg-faint">{prevPost.date}</span>
+                  <span className="text-nano text-fg-faint">{prevPost.date}</span>
                 </Link>
               ) : (
                 <div className="hidden sm:block" />
@@ -207,7 +191,7 @@ function BlogPostApiView({ post, allPosts }: { post: ApiBlogPost; allPosts: Post
                   href={`/blog/${nextPost.slug}`}
                   className="group flex flex-col gap-1 p-4 rounded-card border border-border hover:border-border-strong bg-surface hover:bg-surface-raised transition-all sm:text-right"
                 >
-                  <span className="inline-flex items-center sm:justify-end gap-1 text-[10px] font-semibold uppercase tracking-widest text-fg-faint group-hover:text-fg-subtle transition-colors">
+                  <span className="inline-flex items-center sm:justify-end gap-1 text-nano font-semibold uppercase tracking-widest text-fg-faint group-hover:text-fg-subtle transition-colors">
                     Next
                     <svg width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5">
                       <path d="M5 12h14M12 5l7 7-7 7"/>
@@ -216,7 +200,7 @@ function BlogPostApiView({ post, allPosts }: { post: ApiBlogPost; allPosts: Post
                   <span className="text-sm font-medium text-fg-muted group-hover:text-fg transition-colors leading-snug line-clamp-2">
                     {nextPost.title}
                   </span>
-                  <span className="text-[10px] text-fg-faint">{nextPost.date}</span>
+                  <span className="text-nano text-fg-faint">{nextPost.date}</span>
                 </Link>
               ) : (
                 <div className="hidden sm:block" />
@@ -330,7 +314,7 @@ export default async function BlogPostPage({ params }: Props) {
   const post = getPostBySlug(slug);
 
   // Build merged post list once — used for switcher, prev/next, related in both views
-  const allPosts = await getMergedAllPosts();
+  const allPosts = await getMergedPosts();
 
   // If not an MDX post, try the content API (admin-published post)
   if (!post) {
@@ -374,7 +358,7 @@ export default async function BlogPostPage({ params }: Props) {
   };
 
   return (
-    <div className="mx-auto w-full max-w-3xl lg:max-w-[68rem] px-4 sm:px-6 py-12 sm:py-16">
+    <div className="mx-auto w-full max-w-3xl lg:max-w-[68rem] px-gutter py-section">
       <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(jsonLd) }} />
       <div className="flex items-center justify-between mb-10">
         <Link
@@ -405,7 +389,7 @@ export default async function BlogPostPage({ params }: Props) {
               {/* The standfirst: the post's own description, in the author's
                   voice, so the reader knows what they are settling into. */}
               {post.description && (
-                <p className="voice-serif mb-5 max-w-[56ch] text-[1.125rem] leading-relaxed text-fg-muted sm:text-[1.25rem]">
+                <p className="voice-serif mb-5 max-w-[56ch] text-lg leading-relaxed text-fg-muted sm:text-xl">
                   {post.description}
                 </p>
               )}
@@ -436,7 +420,7 @@ export default async function BlogPostPage({ params }: Props) {
                     <Link
                       key={t}
                       href={`/blog/tag/${encodeURIComponent(t)}`}
-                      className="rounded-sm bg-surface-raised border border-border px-2 py-0.5 text-[10px] font-medium text-fg-subtle hover:text-accent transition-colors"
+                      className="rounded-sm bg-surface-raised border border-border px-2 py-0.5 text-nano font-medium text-fg-subtle hover:text-accent transition-colors"
                     >
                       #{t}
                     </Link>
@@ -457,7 +441,7 @@ export default async function BlogPostPage({ params }: Props) {
 
             <ProseReveal
               className="prose font-[family-name:var(--font-blog)] leading-[1.85]"
-              style={{ fontSize: "var(--blog-font-size, 1.0625rem)" }}
+              style={{ fontSize: "var(--blog-font-size, var(--text-prose))" }}
             >
               <MDXRemote
                 source={post.content}
@@ -476,7 +460,7 @@ export default async function BlogPostPage({ params }: Props) {
           {/* Related posts */}
           {related.length > 0 && (
             <div className="mt-12 pt-8 border-t border-border">
-              <p className="text-[10px] font-bold uppercase tracking-widest text-fg-faint mb-4">You might also like</p>
+              <p className="text-nano font-bold uppercase tracking-widest text-fg-faint mb-4">You might also like</p>
               <div className="grid gap-4 sm:grid-cols-2">
                 {related.map((p) => (
                   <Link
@@ -487,10 +471,10 @@ export default async function BlogPostPage({ params }: Props) {
                     <h3 className="text-sm font-semibold text-fg group-hover:text-accent transition-colors leading-snug mb-1.5">
                       {p.title}
                     </h3>
-                    <p className="text-[11px] text-fg-faint mb-2">{p.date}</p>
+                    <p className="text-micro text-fg-faint mb-2">{p.date}</p>
                     <div className="flex flex-wrap gap-1">
                       {p.tags.slice(0, 3).map((t) => (
-                        <span key={t} className="rounded-sm bg-surface-raised border border-border px-2 py-0.5 text-[10px] font-medium text-fg-subtle">
+                        <span key={t} className="rounded-sm bg-surface-raised border border-border px-2 py-0.5 text-nano font-medium text-fg-subtle">
                           #{t}
                         </span>
                       ))}
@@ -510,7 +494,7 @@ export default async function BlogPostPage({ params }: Props) {
                   href={`/blog/${prevPost.slug}`}
                   className="group flex flex-col gap-1 p-4 rounded-card border border-border hover:border-border-strong bg-surface hover:bg-surface-raised transition-all"
                 >
-                  <span className="inline-flex items-center gap-1 text-[10px] font-semibold uppercase tracking-widest text-fg-faint group-hover:text-fg-subtle transition-colors">
+                  <span className="inline-flex items-center gap-1 text-nano font-semibold uppercase tracking-widest text-fg-faint group-hover:text-fg-subtle transition-colors">
                     <svg width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5">
                       <path d="M19 12H5M12 19l-7-7 7-7"/>
                     </svg>
@@ -519,7 +503,7 @@ export default async function BlogPostPage({ params }: Props) {
                   <span className="text-sm font-medium text-fg-muted group-hover:text-fg transition-colors leading-snug line-clamp-2">
                     {prevPost.title}
                   </span>
-                  <span className="text-[10px] text-fg-faint">{prevPost.date}</span>
+                  <span className="text-nano text-fg-faint">{prevPost.date}</span>
                 </Link>
               ) : (
                 <div className="hidden sm:block" />
@@ -531,7 +515,7 @@ export default async function BlogPostPage({ params }: Props) {
                   href={`/blog/${nextPost.slug}`}
                   className="group flex flex-col gap-1 p-4 rounded-card border border-border hover:border-border-strong bg-surface hover:bg-surface-raised transition-all sm:text-right"
                 >
-                  <span className="inline-flex items-center sm:justify-end gap-1 text-[10px] font-semibold uppercase tracking-widest text-fg-faint group-hover:text-fg-subtle transition-colors">
+                  <span className="inline-flex items-center sm:justify-end gap-1 text-nano font-semibold uppercase tracking-widest text-fg-faint group-hover:text-fg-subtle transition-colors">
                     Next
                     <svg width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5">
                       <path d="M5 12h14M12 5l7 7-7 7"/>
@@ -540,7 +524,7 @@ export default async function BlogPostPage({ params }: Props) {
                   <span className="text-sm font-medium text-fg-muted group-hover:text-fg transition-colors leading-snug line-clamp-2">
                     {nextPost.title}
                   </span>
-                  <span className="text-[10px] text-fg-faint">{nextPost.date}</span>
+                  <span className="text-nano text-fg-faint">{nextPost.date}</span>
                 </Link>
               ) : (
                 <div className="hidden sm:block" />

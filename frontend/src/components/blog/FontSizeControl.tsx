@@ -3,11 +3,14 @@
 import { useEffect } from "react";
 import { useStoredState } from "@/lib/hooks";
 
+// `value` is only the saved key (kept as the old rem strings so existing
+// choices survive); `css` scales the fluid --text-prose so every step still
+// grows with the viewport.
 const SIZES = [
-  { label: "Small",   value: "0.9375rem", display: 11 },
-  { label: "Medium",  value: "1.0625rem", display: 13 },
-  { label: "Large",   value: "1.1875rem", display: 15 },
-  { label: "X-Large", value: "1.3125rem", display: 18 },
+  { label: "Small",   value: "0.9375rem", css: "calc(var(--text-prose) * 0.88)", display: 11 },
+  { label: "Medium",  value: "1.0625rem", css: "var(--text-prose)",              display: 13 },
+  { label: "Large",   value: "1.1875rem", css: "calc(var(--text-prose) * 1.12)", display: 15 },
+  { label: "X-Large", value: "1.3125rem", css: "calc(var(--text-prose) * 1.24)", display: 18 },
 ];
 const DEFAULT = 1;
 const LS_KEY  = "blog-font-size";
@@ -23,7 +26,7 @@ export default function FontSizeControl() {
   const apply = (i: number) => setSaved(SIZES[i].value);
 
   useEffect(() => {
-    document.documentElement.style.setProperty(CSS_VAR, SIZES[idx].value);
+    document.documentElement.style.setProperty(CSS_VAR, SIZES[idx].css);
   }, [idx]);
 
   return (

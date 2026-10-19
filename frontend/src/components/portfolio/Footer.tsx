@@ -98,7 +98,7 @@ export default function Footer() {
         {/* ── The closing ask ── */}
         <div className="grid gap-10 lg:grid-cols-[minmax(0,1fr)_auto] lg:items-end lg:gap-16">
           <div>
-            <p className="font-mono text-[0.6875rem] uppercase tracking-[0.16em] text-bg/55">
+            <p className="font-mono text-micro uppercase tracking-[0.16em] text-bg/55">
               {profile.availability?.open === false ? "Currently heads-down" : "Open to full-time · remote or hybrid"}
             </p>
             <h2 className="display-serif display-lg mt-3 max-w-[18ch] text-bg">Have a hard problem worth solving?</h2>
@@ -126,7 +126,7 @@ export default function Footer() {
             </div>
             <a
               href={`mailto:${profile.email}`}
-              className="w-fit text-[0.9375rem] text-bg/75 underline decoration-bg/25 underline-offset-4 transition-colors hover:text-bg hover:decoration-bg"
+              className="w-fit text-body text-bg/75 underline decoration-bg/25 underline-offset-4 transition-colors hover:text-bg hover:decoration-bg"
             >
               {profile.email}
             </a>
@@ -176,13 +176,13 @@ export default function Footer() {
           <nav aria-label="Site index" className="grid grid-cols-2 gap-x-6 gap-y-8 sm:grid-cols-3">
             {COLUMNS.map((col) => (
               <div key={col.title}>
-                <p className="mb-3.5 font-mono text-[0.6875rem] uppercase tracking-[0.16em] text-bg/50">{col.title}</p>
+                <p className="mb-3.5 font-mono text-micro uppercase tracking-[0.16em] text-bg/50">{col.title}</p>
                 <ul className="space-y-2.5">
                   {col.links.map((l) => (
                     <li key={l.href}>
                       <Link
                         href={l.href}
-                        className="text-[0.9375rem] text-bg/75 underline decoration-transparent underline-offset-4 transition-colors hover:text-bg hover:decoration-bg/40"
+                        className="text-body text-bg/75 underline decoration-transparent underline-offset-4 transition-colors hover:text-bg hover:decoration-bg/40"
                       >
                         {l.label}
                       </Link>
@@ -195,7 +195,7 @@ export default function Footer() {
         </div>
 
         {/* ── Colophon ── */}
-        <div className="mt-16 flex flex-col gap-4 border-t border-bg/15 pt-6 font-mono text-[0.6875rem] tracking-[0.06em] text-bg/60 sm:flex-row sm:flex-wrap sm:items-center sm:justify-between">
+        <div className="mt-16 flex flex-col gap-4 border-t border-bg/15 pt-6 font-mono text-micro tracking-[0.06em] text-bg/60 sm:flex-row sm:flex-wrap sm:items-center sm:justify-between">
           <p className="flex flex-wrap items-center gap-x-5 gap-y-1">
             <span>© {BUILD_YEAR} {profile.name}</span>
             {edition && <span className="uppercase">Edition of {edition}</span>}

@@ -53,7 +53,7 @@ function SpotlightCard({ s, hideEyebrow = false }: { s: Spotlight; hideEyebrow?:
           Suppressed on the home page, where the chapter header already
           names the section and a second label would just be noise. */}
       <div className={`flex items-center gap-3 mb-8 ${hideEyebrow ? "hidden" : ""}`}>
-        <span className="inline-flex items-center gap-1.5 text-[10px] font-bold uppercase tracking-[0.2em] text-accent shrink-0">
+        <span className="inline-flex items-center gap-1.5 text-nano font-bold uppercase tracking-[0.2em] text-accent shrink-0">
           <span className="relative flex h-1.5 w-1.5">
             <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-accent opacity-60" />
             <span className="relative inline-flex h-1.5 w-1.5 rounded-full bg-accent" />
@@ -101,7 +101,7 @@ function SpotlightCard({ s, hideEyebrow = false }: { s: Spotlight; hideEyebrow?:
                     <h2 className="text-xl font-bold tracking-tight text-fg sm:text-2xl">{s.name}</h2>
                   )}
                   {s.subtitle && !hideEyebrow && (
-                    <p className="text-[11px] font-medium uppercase tracking-[0.16em] text-fg-subtle">{s.subtitle}</p>
+                    <p className="text-micro font-medium uppercase tracking-[0.16em] text-fg-subtle">{s.subtitle}</p>
                   )}
                 </div>
               </div>
@@ -124,7 +124,7 @@ function SpotlightCard({ s, hideEyebrow = false }: { s: Spotlight; hideEyebrow?:
                 </div>
               )}
 
-              {s.footnote && <p className="mt-3 text-[11px] text-fg-subtle">{s.footnote}</p>}
+              {s.footnote && <p className="mt-3 text-micro text-fg-subtle">{s.footnote}</p>}
             </div>
 
             {/* ── Right: credibility metrics ── */}
@@ -136,7 +136,7 @@ function SpotlightCard({ s, hideEyebrow = false }: { s: Spotlight; hideEyebrow?:
                 {s.metrics.map((m) => (
                   <div key={m.label} className="px-4 py-4">
                     <p className="font-mono text-base font-semibold tabular-nums text-fg sm:text-lg">{m.value}</p>
-                    <p className="mt-1.5 text-[11px] leading-tight text-fg-subtle">{m.label}</p>
+                    <p className="mt-1.5 text-micro leading-tight text-fg-subtle">{m.label}</p>
                   </div>
                 ))}
               </div>

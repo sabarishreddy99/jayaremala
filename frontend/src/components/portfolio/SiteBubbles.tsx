@@ -3,7 +3,16 @@
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { siteGroups } from "@/lib/portfolio/site-nav";
-import { pageCounts } from "@/lib/portfolio/site-stats";
+import useSWR from "swr";
+import { liveCountBase, pageCounts, plural } from "@/lib/portfolio/site-stats";
+import {
+  BLOG_POSTS_KEY,
+  LAB_ENTRIES_KEY,
+  QUOTES_KEY,
+  fetchBlogPosts,
+  fetchLabEntries,
+  fetchQuotes,
+} from "@/lib/api/content";
 import SeedAvatar from "@/components/chat/SeedAvatar";
 
 /** Each group is one avocado face, so a colour always means the same kind of page. */
@@ -28,6 +37,26 @@ const SMALL = new Set(["/now", "/quotes", "/atlas", "/education"]);
  * and as the phone menu sheet. Bubbles drift gently (CSS only; off under
  * reduced motion) and lift on hover/focus. The page you are on carries a ring.
  */
+const SWR_OPTS = { revalidateOnFocus: false, shouldRetryOnError: false } as const;
+
+/** pageCounts, with blog / lab / quotes counting entries added in the admin since the build. */
+function useCounts(): Record<string, string> {
+  const { data: posts } = useSWR(BLOG_POSTS_KEY, () => fetchBlogPosts(), SWR_OPTS);
+  const { data: lab } = useSWR(LAB_ENTRIES_KEY, () => fetchLabEntries(), SWR_OPTS);
+  const { data: quotes } = useSWR(QUOTES_KEY, () => fetchQuotes(), SWR_OPTS);
+  const live: Record<keyof typeof liveCountBase, string[] | undefined> = {
+    "/blog": posts?.map((p) => p.slug),
+    "/lab": lab?.map((e) => e.slug),
+    "/quotes": quotes?.map((q) => q.quote_id),
+  };
+  const counts = { ...pageCounts };
+  for (const [href, base] of Object.entries(liveCountBase) as [keyof typeof liveCountBase, (typeof liveCountBase)[keyof typeof liveCountBase]][]) {
+    const extra = live[href];
+    if (extra?.length) counts[href] = plural(new Set([...base.ids, ...extra]).size, base.one);
+  }
+  return counts;
+}
+
 export default function SiteBubbles({
   variant = "section",
   onNavigate,
@@ -36,6 +65,7 @@ export default function SiteBubbles({
   onNavigate?: () => void;
 }) {
   const pathname = usePathname();
+  const counts = useCounts();
   const items = siteGroups.flatMap((g) => g.items.map((it) => ({ ...it, group: g.label })));
   const mid = Math.floor(items.length / 2);
   const sheet = variant === "sheet";
@@ -65,7 +95,7 @@ export default function SiteBubbles({
         >
           <span className="bubble-icon" aria-hidden>{it.icon}</span>
           <span className="display-serif bubble-label">{it.label}</span>
-          <span className="bubble-meta">{pageCounts[it.href] ?? it.desc}</span>
+          <span className="bubble-meta">{counts[it.href] ?? it.desc}</span>
         </Link>
       </li>
     );
@@ -86,7 +116,7 @@ export default function SiteBubbles({
       <ul className="bubble-field">
         {[...bubbles.slice(0, mid), pit, ...bubbles.slice(mid)]}
       </ul>
-      <ul className="mt-6 flex flex-wrap items-center justify-center gap-x-5 gap-y-2 font-mono text-[0.6875rem] uppercase tracking-[0.14em] text-fg-subtle" aria-label="Legend">
+      <ul className="mt-6 flex flex-wrap items-center justify-center gap-x-5 gap-y-2 font-mono text-micro uppercase tracking-[0.14em] text-fg-subtle" aria-label="Legend">
         {siteGroups.map((g) => (
           <li key={g.label} className="inline-flex items-center gap-2">
             <span aria-hidden data-face={GROUP_FACE[g.label]} className="legend-dot" />

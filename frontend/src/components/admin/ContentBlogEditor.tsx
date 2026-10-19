@@ -6,6 +6,7 @@ import { useLoadOnMount } from "@/lib/hooks";
 import ReactMarkdown from "react-markdown";
 import remarkGfm from "remark-gfm";
 import { API_BASE_URL } from "@/lib/api/client";
+import { rebuildNote, triggerSiteRebuild } from "@/lib/admin/githubStaging";
 
 /* ── Types ─────────────────────────────────────────────────────────── */
 interface BlogRow {
@@ -57,31 +58,19 @@ function readingTime(text: string) {
 /* ── GitHub MDX sync ────────────────────────────────────────────────── */
 const GITHUB_BLOG_MDX_BASE = "https://api.github.com/repos/sabarishreddy99/jayaremala/contents/frontend/src/content/blog";
 
-function buildBlogMdx(b: { title: string; date: string; published_at: string; description: string; tags: string[]; content: string }): string {
-  const esc = (s: string) => s.replace(/"/g, '\\"');
-  return `---\ntitle: "${esc(b.title)}"\ndate: "${b.date}"\npublishedAt: "${b.published_at}"\ndescription: "${esc(b.description)}"\ntags: ${JSON.stringify(b.tags)}\n---\n\n${b.content}`;
-}
-
 function githubPat(): string {
   return typeof window !== "undefined" ? localStorage.getItem("avocado_github_pat") ?? "" : "";
 }
 
-async function pushBlogMdxToGitHub(b: { slug: string; title: string; date: string; published_at: string; description: string; tags: string[]; content: string }) {
-  const pat = githubPat();
-  if (!pat.trim()) return;
-  try {
-    const url = `${GITHUB_BLOG_MDX_BASE}/${b.slug}.mdx`;
-    const hdrs = { Authorization: `Bearer ${pat.trim()}`, Accept: "application/vnd.github+json", "Content-Type": "application/json" };
-    const getRes = await fetch(url, { headers: hdrs });
-    if (!getRes.ok && getRes.status !== 404) return;
-    const sha = getRes.ok ? (await getRes.json() as { sha: string }).sha : undefined;
-    const ghBody: Record<string, string> = { message: `blog: ${sha ? "update" : "add"} ${b.slug}`, content: btoa(unescape(encodeURIComponent(buildBlogMdx(b)))), branch: "main" };
-    if (sha) ghBody.sha = sha;
-    await fetch(url, { method: "PUT", headers: hdrs, body: JSON.stringify(ghBody) });
-  } catch { /* non-fatal — API save already succeeded */ }
-}
-
-async function deleteBlogMdxFromGitHub(slug: string) {
+/**
+ * Legacy cleanup. Live posts are owned by the content API: their static page
+ * is built from the API, and no MDX file is written for them. Before that
+ * rule, this editor also committed an MDX copy, which made the post
+ * repo-owned on the next deploy (and read-only here). If such a copy is still
+ * in the repo, remove it whenever the post is deleted or unpublished, so it
+ * cannot bring the post back. A missing file is the normal case.
+ */
+async function removeLegacyBlogMdx(slug: string): Promise<void> {
   const pat = githubPat();
   if (!pat.trim()) return;
   try {
@@ -90,8 +79,8 @@ async function deleteBlogMdxFromGitHub(slug: string) {
     const getRes = await fetch(url, { headers: hdrs });
     if (!getRes.ok) return;
     const { sha } = await getRes.json() as { sha: string };
-    await fetch(url, { method: "DELETE", headers: hdrs, body: JSON.stringify({ message: `blog: remove ${slug}`, sha, branch: "main" }) });
-  } catch { /* non-fatal */ }
+    await fetch(url, { method: "DELETE", headers: hdrs, body: JSON.stringify({ message: `blog: remove legacy MDX copy of live post ${slug}`, sha, branch: "main" }) });
+  } catch { /* best-effort */ }
 }
 
 /* ── Toolbar insert helper ──────────────────────────────────────────── */
@@ -367,10 +356,18 @@ export default function ContentBlogEditor() {
       });
       if (res.ok) {
         setSavedContent(form.content);
-        setResult({ ok: true, message: editingSlug ? "Updated!" : "Post created and live!" });
         if (!editingSlug) resetForm();
         await loadPosts();
-        void pushBlogMdxToGitHub(body);
+        if (!body.published) await removeLegacyBlogMdx(body.slug);
+        // Rebuild so the static site matches: a published post gets its page,
+        // an unpublished one loses it. A brand-new draft changes nothing public.
+        const saved = !body.published ? "Saved as draft." : editingSlug ? "Updated." : "Post created and live in lists.";
+        if (!editingSlug && !body.published) {
+          setResult({ ok: true, message: saved });
+        } else {
+          const rebuild = await triggerSiteRebuild();
+          setResult({ ok: rebuild !== "failed", message: saved + rebuildNote(rebuild) });
+        }
       } else {
         const err = await res.json().catch(() => ({}));
         setResult({ ok: false, message: (err as { detail?: string }).detail ?? `Error ${res.status}` });
@@ -388,11 +385,12 @@ export default function ContentBlogEditor() {
         method: "DELETE", headers: authHeaders(),
       });
       if (res.ok || res.status === 204) {
-        setResult({ ok: true, message: "Deleted." });
         setConfirmDelete(null);
         if (editingSlug === slug) resetForm();
         await loadPosts();
-        void deleteBlogMdxFromGitHub(slug);
+        await removeLegacyBlogMdx(slug);
+        const rebuild = await triggerSiteRebuild();
+        setResult({ ok: rebuild !== "failed", message: "Deleted." + rebuildNote(rebuild) });
       } else {
         setResult({ ok: false, message: `Error ${res.status}` });
       }
@@ -420,14 +418,15 @@ export default function ContentBlogEditor() {
         const res = await fetch(`${API_BASE_URL}/content/blog/${slug}`, { method: "DELETE", headers: authHeaders() });
         if (res.ok || res.status === 204) {
           if (editingSlug === slug) resetForm();
-          void deleteBlogMdxFromGitHub(slug);
+          await removeLegacyBlogMdx(slug);
         }
       } catch { /* continue */ }
     }
     setSelectedSlugs(new Set());
     await loadPosts();
     setBulkDeleting(false);
-    setResult({ ok: true, message: `Deleted ${slugsToDelete.length} post${slugsToDelete.length !== 1 ? "s" : ""}.` });
+    const rebuild = await triggerSiteRebuild();
+    setResult({ ok: rebuild !== "failed", message: `Deleted ${slugsToDelete.length} post${slugsToDelete.length !== 1 ? "s" : ""}.` + rebuildNote(rebuild) });
   }
 
   // Keyboard shortcuts on the textarea

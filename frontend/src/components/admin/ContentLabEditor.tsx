@@ -6,39 +6,22 @@ import { useLoadOnMount } from "@/lib/hooks";
 import ReactMarkdown from "react-markdown";
 import remarkGfm from "remark-gfm";
 import { API_BASE_URL } from "@/lib/api/client";
+import { rebuildNote, triggerSiteRebuild } from "@/lib/admin/githubStaging";
 
-const GITHUB_LAB_URL = "https://api.github.com/repos/sabarishreddy99/jayaremala/contents/backend/data/knowledge/lab.json";
 const GITHUB_LAB_MDX_BASE = "https://api.github.com/repos/sabarishreddy99/jayaremala/contents/frontend/src/content/lab";
-
-function buildLabMdx(b: { title: string; status: string; description: string; started_at: string; updated_at: string; tech: string[]; links: { label: string; url: string }[]; content: string }): string {
-  const esc = (s: string) => s.replace(/"/g, '\\"');
-  const techYaml = `[${b.tech.join(", ")}]`;
-  const linksYaml = b.links.length > 0
-    ? `links:\n${b.links.map((l) => `  - label: ${l.label}\n    url: ${l.url}`).join("\n")}`
-    : "links: []";
-  return `---\ntitle: "${esc(b.title)}"\nstatus: "${b.status}"\ndescription: "${esc(b.description)}"\nstartedAt: "${b.started_at}"\nupdatedAt: "${b.updated_at}"\ntech: ${techYaml}\n${linksYaml}\n---\n\n${b.content}`;
-}
 
 function githubPat(): string {
   return typeof window !== "undefined" ? localStorage.getItem("avocado_github_pat") ?? "" : "";
 }
 
-async function pushLabMdxToGitHub(b: { slug: string; title: string; status: string; description: string; started_at: string; updated_at: string; tech: string[]; links: { label: string; url: string }[]; content: string }) {
-  const pat = githubPat();
-  if (!pat.trim()) return;
-  try {
-    const url = `${GITHUB_LAB_MDX_BASE}/${b.slug}.mdx`;
-    const hdrs = { Authorization: `Bearer ${pat.trim()}`, Accept: "application/vnd.github+json", "Content-Type": "application/json" };
-    const getRes = await fetch(url, { headers: hdrs });
-    if (!getRes.ok && getRes.status !== 404) return;
-    const sha = getRes.ok ? (await getRes.json() as { sha: string }).sha : undefined;
-    const ghBody: Record<string, string> = { message: `lab: ${sha ? "update" : "add"} ${b.slug}`, content: btoa(unescape(encodeURIComponent(buildLabMdx(b)))), branch: "main" };
-    if (sha) ghBody.sha = sha;
-    await fetch(url, { method: "PUT", headers: hdrs, body: JSON.stringify(ghBody) });
-  } catch { /* non-fatal — API save already succeeded */ }
-}
-
-async function deleteLabMdxFromGitHub(slug: string) {
+/**
+ * Legacy cleanup. Live entries are owned by the content API (their static page
+ * is built from it). This editor used to also commit an MDX copy and the whole
+ * lab.json, which turned the entry repo-owned on the next deploy and made
+ * every save redeploy the backend. A copy still in the repo is removed when
+ * the entry is deleted, so it cannot bring the entry back.
+ */
+async function removeLegacyLabMdx(slug: string): Promise<void> {
   const pat = githubPat();
   if (!pat.trim()) return;
   try {
@@ -47,7 +30,7 @@ async function deleteLabMdxFromGitHub(slug: string) {
     const getRes = await fetch(url, { headers: hdrs });
     if (!getRes.ok) return;
     const { sha } = await getRes.json() as { sha: string };
-    await fetch(url, { method: "DELETE", headers: hdrs, body: JSON.stringify({ message: `lab: remove ${slug}`, sha, branch: "main" }) });
+    await fetch(url, { method: "DELETE", headers: hdrs, body: JSON.stringify({ message: `lab: remove legacy MDX copy of live entry ${slug}`, sha, branch: "main" }) });
   } catch { /* non-fatal */ }
 }
 
@@ -236,24 +219,6 @@ export default function ContentLabEditor() {
     return data;
   }
 
-  async function pushToGitHub(rows: LabRow[]) {
-    const pat = githubPat();
-    if (!pat.trim()) return;
-    try {
-      const output = rows.map((e) => ({
-        slug: e.slug, title: e.title, status: e.status, description: e.description,
-        startedAt: e.started_at, updatedAt: e.updated_at, tech: e.tech, links: e.links, content: e.content,
-      }));
-      const hdrs = { Authorization: `Bearer ${pat.trim()}`, Accept: "application/vnd.github+json", "Content-Type": "application/json" };
-      const getRes = await fetch(GITHUB_LAB_URL, { headers: hdrs });
-      if (!getRes.ok && getRes.status !== 404) return;
-      const sha = getRes.ok ? (await getRes.json() as { sha: string }).sha : undefined;
-      const body: Record<string, string> = { message: "lab: sync from admin", content: btoa(unescape(encodeURIComponent(JSON.stringify(output, null, 2)))), branch: "main" };
-      if (sha) body.sha = sha;
-      await fetch(GITHUB_LAB_URL, { method: "PUT", headers: hdrs, body: JSON.stringify(body) });
-    } catch { /* non-fatal — API save already succeeded */ }
-  }
-
   useLoadOnMount(loadEntries);
 
   function resetForm() {
@@ -334,12 +299,11 @@ export default function ContentLabEditor() {
       });
       if (res.ok) {
         setSavedContent(form.content);
-        setResult({ ok: true, message: editingSlug ? "Updated!" : "Entry created, live immediately." });
         const wasEditing = !!editingSlug;
         if (!wasEditing) resetForm();
-        const updated = await loadEntries();
-        if (updated !== null) void pushToGitHub(updated);
-        void pushLabMdxToGitHub(body);
+        await loadEntries();
+        const rebuild = await triggerSiteRebuild();
+        setResult({ ok: rebuild !== "failed", message: (wasEditing ? "Updated." : "Entry created and live in lists.") + rebuildNote(rebuild) });
       } else {
         const err = await res.json().catch(() => ({}));
         setResult({ ok: false, message: (err as { detail?: string }).detail ?? `Error ${res.status}` });
@@ -368,15 +332,15 @@ export default function ContentLabEditor() {
         const res = await fetch(`${API_BASE_URL}/content/lab/${slug}`, { method: "DELETE", headers: authHeaders() });
         if (res.ok || res.status === 204) {
           if (editingSlug === slug) resetForm();
-          void deleteLabMdxFromGitHub(slug);
+          await removeLegacyLabMdx(slug);
         }
       } catch { /* continue */ }
     }
     setSelectedSlugs(new Set());
-    const updated = await loadEntries();
-    if (updated !== null) void pushToGitHub(updated);
+    await loadEntries();
     setBulkDeleting(false);
-    setResult({ ok: true, message: `Deleted ${slugsToDelete.length} entr${slugsToDelete.length !== 1 ? "ies" : "y"}.` });
+    const rebuild = await triggerSiteRebuild();
+    setResult({ ok: rebuild !== "failed", message: `Deleted ${slugsToDelete.length} entr${slugsToDelete.length !== 1 ? "ies" : "y"}.` + rebuildNote(rebuild) });
   }
 
   async function handleDelete(slug: string) {
@@ -387,12 +351,12 @@ export default function ContentLabEditor() {
         headers: authHeaders(),
       });
       if (res.ok || res.status === 204) {
-        setResult({ ok: true, message: "Deleted." });
         setConfirmDelete(null);
         if (editingSlug === slug) resetForm();
-        const updated = await loadEntries();
-        if (updated !== null) void pushToGitHub(updated);
-        void deleteLabMdxFromGitHub(slug);
+        await loadEntries();
+        await removeLegacyLabMdx(slug);
+        const rebuild = await triggerSiteRebuild();
+        setResult({ ok: rebuild !== "failed", message: "Deleted." + rebuildNote(rebuild) });
       } else {
         setResult({ ok: false, message: `Error ${res.status}` });
       }

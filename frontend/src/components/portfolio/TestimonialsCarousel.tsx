@@ -63,11 +63,11 @@ function TestimonialCard({ item }: { item: Testimonial }) {
           </div>
           <div className="shrink-0 text-right">
             {item.source && (
-              <span className="inline-flex items-center rounded-sm bg-surface-raised px-2.5 py-1 text-[10px] font-semibold text-fg-subtle uppercase tracking-wide">
+              <span className="inline-flex items-center rounded-sm bg-surface-raised px-2.5 py-1 text-nano font-semibold text-fg-subtle uppercase tracking-wide">
                 {item.source}
               </span>
             )}
-            {item.givenAt && <p className="mt-1.5 text-[10px] text-fg-subtle">{formatDate(item.givenAt)}</p>}
+            {item.givenAt && <p className="mt-1.5 text-nano text-fg-subtle">{formatDate(item.givenAt)}</p>}
           </div>
         </div>
       </div>
@@ -134,7 +134,7 @@ export default function TestimonialsCarousel() {
                 <path d="M15 18l-6-6 6-6" />
               </svg>
             </button>
-            <span className="text-[11px] text-fg-subtle w-8 text-center tabular-nums">{current + 1} / {total}</span>
+            <span className="text-micro text-fg-subtle w-8 text-center tabular-nums">{current + 1} / {total}</span>
             <button
               onClick={next}
               aria-label="Next testimonial"
@@ -151,7 +151,7 @@ export default function TestimonialsCarousel() {
       {/* ── Desktop: header */}
       <div className="hidden sm:flex items-center gap-2.5 mb-5">
         <div className="flex-1 h-px bg-linear-to-r from-border to-transparent" aria-hidden />
-        <span className="text-[11px] text-fg-subtle shrink-0">{total} recommendation{total !== 1 ? "s" : ""}</span>
+        <span className="text-micro text-fg-subtle shrink-0">{total} recommendation{total !== 1 ? "s" : ""}</span>
       </div>
 
       {/* ── Mobile: carousel cards ───────────────────────────── */}

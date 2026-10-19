@@ -13,7 +13,7 @@ import JsonLd from "@/components/ui/JsonLd";
 import { getSearchIndex } from "@/lib/portfolio/searchIndex";
 import { webSiteLd } from "@/lib/portfolio/seo";
 
-export default function PortfolioLayout({ children }: { children: React.ReactNode }) {
+export default async function PortfolioLayout({ children }: { children: React.ReactNode }) {
   return (
     // `portfolio` scopes the Avocado accent (see globals.css) to this
     // route group; gradeVITian and VRF Bricks keep their own accents.
@@ -27,7 +27,7 @@ export default function PortfolioLayout({ children }: { children: React.ReactNod
       <ScrollAtmosphere />
       <SectionIndicator />
       <Nav />
-      <SearchModal items={getSearchIndex()} />
+      <SearchModal items={await getSearchIndex()} />
       <main className="flex-1">
         <Breadcrumbs />
         <PageTransition>{children}</PageTransition>

@@ -3,6 +3,7 @@ from __future__ import annotations
 import asyncio
 import logging
 import re
+import threading
 from concurrent.futures import ThreadPoolExecutor
 from functools import lru_cache
 
@@ -23,16 +24,22 @@ logger = logging.getLogger(__name__)
 # ── ChromaDB state ─────────────────────────────────────────────────────────────
 _client: chromadb.PersistentClient | None = None
 _collection: chromadb.Collection | None = None
+_embed_fn: "_DirectSTEmbedding | None" = None
 _executor = ThreadPoolExecutor(max_workers=4)
+# Guards the lazy loads below. Without it the startup ingest and a visitor's
+# first question could each load the ~440 MB ONNX model at once, which is
+# enough to run a 2 GB box out of memory. Re-entrant: get_collection builds
+# the embedder through _embedder().
+_init_lock = threading.RLock()
 
 COLLECTION_NAME = "portfolio"
 EMBED_MODEL = "BAAI/bge-base-en-v1.5"
 
 # ── BM25 state (always in-memory, rebuilt from docs on every startup) ──────────
-_bm25_index = None  # BM25Okapi | None
-_bm25_corpus: list[str] = []
-_bm25_ids: list[str] = []
-_bm25_types: list[str] = []
+# (index, corpus, ids, types) as ONE tuple, swapped in a single assignment.
+# Four separate globals were reassigned one at a time while queries ran, so a
+# query between assignments paired the old index with the new id list.
+_bm25: tuple | None = None
 
 
 # ── Embedding function ─────────────────────────────────────────────────────────
@@ -55,17 +62,35 @@ def _make_client() -> chromadb.PersistentClient:
     return chromadb.PersistentClient(path=settings.chroma_db_path)
 
 
+def _embedder() -> "_DirectSTEmbedding":
+    global _embed_fn
+    if _embed_fn is None:
+        with _init_lock:
+            if _embed_fn is None:
+                _embed_fn = _DirectSTEmbedding(EMBED_MODEL)
+    return _embed_fn
+
+
 def get_collection() -> chromadb.Collection:
     global _client, _collection
-    if _collection is None:
-        _client = _make_client()
-        ef = _DirectSTEmbedding(EMBED_MODEL)
-        _collection = _client.get_or_create_collection(
-            name=COLLECTION_NAME,
-            embedding_function=ef,
-            metadata={"hnsw:space": "cosine"},
-        )
-    return _collection
+    collection = _collection
+    if collection is None:
+        with _init_lock:
+            if _collection is None:
+                _client = _client or _make_client()
+                _collection = _client.get_or_create_collection(
+                    name=COLLECTION_NAME,
+                    embedding_function=_embedder(),
+                    metadata={"hnsw:space": "cosine"},
+                )
+            collection = _collection
+    return collection
+
+
+def embed_query(text: str) -> list[float]:
+    """Embed one string with the collection's own model — no second model in RAM.
+    Used by the answer cache to compare a question against earlier ones."""
+    return _embedder()([text])[0]
 
 
 def clear_query_cache() -> None:
@@ -76,7 +101,8 @@ def clear_query_cache() -> None:
 def reset_collection() -> None:
     """Delete and recreate the collection — used before a full re-ingest."""
     global _client, _collection
-    client = _client or _make_client()
+    with _init_lock:
+        _client = client = _client or _make_client()
     try:
         client.delete_collection(COLLECTION_NAME)
         logger.info("Deleted existing ChromaDB collection '%s'", COLLECTION_NAME)
@@ -101,14 +127,13 @@ def build_bm25_index(docs: list[tuple[str, str, str]]) -> None:
     """Build in-memory BM25 index from (id, text, type) triples.
     Called by ingest.py after every startup (BM25 is always in-memory, not persisted).
     """
-    global _bm25_index, _bm25_corpus, _bm25_ids, _bm25_types
+    global _bm25
     if not _BM25_AVAILABLE:
         logger.warning("rank_bm25 not installed — BM25 retrieval disabled")
         return
-    _bm25_ids = [d[0] for d in docs]
-    _bm25_corpus = [d[1] for d in docs]
-    _bm25_types = [d[2] for d in docs]
-    _bm25_index = _BM25Okapi([_tokenize_for_bm25(t) for t in _bm25_corpus])
+    corpus = [d[1] for d in docs]
+    index = _BM25Okapi([_tokenize_for_bm25(t) for t in corpus])
+    _bm25 = (index, corpus, [d[0] for d in docs], [d[2] for d in docs])
     logger.info("BM25 index built: %d documents", len(docs))
 
 
@@ -116,22 +141,24 @@ def bm25_query(text: str, n_results: int = 15) -> list[dict]:
     """Lexical retrieval — catches exact keyword matches dense search misses
     (specific numbers like '3000 RPS', exact company names, awards).
     """
-    if _bm25_index is None:
+    snapshot = _bm25  # one read: index and lists always belong together
+    if snapshot is None:
         logger.warning("BM25 index not built — skipping lexical retrieval")
         return []
+    index, corpus, ids, types = snapshot
     tokens = _tokenize_for_bm25(text)
     if not tokens:
         return []
-    scores = _bm25_index.get_scores(tokens)
+    scores = index.get_scores(tokens)
     top_idx = sorted(range(len(scores)), key=lambda i: scores[i], reverse=True)[:n_results]
     result = []
     for idx in top_idx:
         if scores[idx] <= 0:
             break
         result.append({
-            "text": _bm25_corpus[idx],
-            "type": _bm25_types[idx],
-            "id": _bm25_ids[idx],
+            "text": corpus[idx],
+            "type": types[idx],
+            "id": ids[idx],
             "score": float(scores[idx]),
         })
     return result

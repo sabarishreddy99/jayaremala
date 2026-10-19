@@ -21,7 +21,7 @@ export function Inner({
     // the gutter is already wide enough, so this padding has no visible effect
     // there.
     <div
-      className={`mx-auto w-full max-w-6xl xl:max-w-7xl 2xl:max-w-[90rem] px-4 sm:px-6 md:px-8 xl:pl-8 xl:pr-16 ${className}`}
+      className={`mx-auto w-full max-w-6xl xl:max-w-7xl 2xl:max-w-[90rem] px-gutter xl:pl-8 xl:pr-16 ${className}`}
     >
       {children}
     </div>
@@ -136,7 +136,7 @@ export default function Chapter({
       </div>
 
       {place && (
-        <p className="relative mt-2 flex flex-wrap items-baseline gap-x-2 font-mono text-[11px] uppercase tracking-[0.16em] text-fg-subtle">
+        <p className="relative mt-2 flex flex-wrap items-baseline gap-x-2 font-mono text-micro uppercase tracking-[0.16em] text-fg-subtle">
           <span className="text-fg-muted">{place}</span>
           {year && (
             <>
@@ -159,7 +159,7 @@ export default function Chapter({
 
       {/* What the site cost or produced — the machine reporting, so mono. */}
       {measure && (
-        <p className="relative mt-4 border-t border-border-subtle pt-3 font-mono text-[11px] leading-relaxed text-fg-subtle">
+        <p className="relative mt-4 border-t border-border-subtle pt-3 font-mono text-micro leading-relaxed text-fg-subtle">
           {measure}
         </p>
       )}
@@ -193,7 +193,7 @@ export default function Chapter({
           <div className="mt-10 flex items-center justify-end border-t border-border pt-4">
             <a
               href={nextHref}
-              className="group -mr-3 inline-flex items-center gap-1.5 rounded-chip px-3 py-2.5 text-[11px] text-fg-faint transition-colors hover:text-fg"
+              className="group -mr-3 inline-flex items-center gap-1.5 rounded-chip px-3 py-2.5 text-micro text-fg-faint transition-colors hover:text-fg"
             >
               {nextLabel}
               <svg

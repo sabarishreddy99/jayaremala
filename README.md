@@ -419,14 +419,16 @@ git push origin main
         │
         └── SSH into AWS Lightsail (infra/scripts/deploy.sh)
               │
-              ├── AUTO-RESTORE: if /data/analytics.db missing
-              │     └── aws s3 cp latest_analytics.db /data/analytics.db
+              ├── AUTO-RESTORE: any of analytics/content/gradevitian.db missing
+              │     └── aws s3 cp latest_<db> /data/<db>
               ├── tag :latest as :previous (enables 1-command rollback)
-              ├── docker build → itsjaya-backend:latest
-              ├── docker run on port 8001 (staging container)
-              ├── health check loop — up to 120s for ONNX warmup
-              │     ├── PASS → stop old :8000, start new :8000, done
-              │     └── FAIL → remove staging container, old stays live
+              ├── docker pull ghcr.io/…/itsjaya-backend:latest
+              ├── docker run in the idle slot (blue 127.0.0.1:8000 / green :8001)
+              ├── health check loop — up to 180s for ingest + ONNX warmup
+              │     ├── PASS → nginx upstream → new slot, graceful reload,
+              │     │          30s drain, stop the old container. No restart:
+              │     │          the container that passed the check serves.
+              │     └── FAIL → remove the new container, old stays live
               └── docker image prune -f (keep :previous)
 
 Rollback anytime:  bash /home/ubuntu/itsjaya/infra/scripts/rollback.sh
@@ -713,7 +715,7 @@ The only action required for any update — portfolio data, new blog post, or co
 
 | Practice | Implementation |
 |---|---|
-| Zero-downtime deploy | New container health-checked on :8001 before old :8000 is stopped |
+| Zero-downtime deploy | Blue-green slots on 127.0.0.1:8000/:8001; nginx switches to the new one only after it passes /health, then the old one drains |
 | Automatic rollback | `bash infra/scripts/rollback.sh` → restarts `:previous` image |
 | Data backup | Daily S3 backup; auto-restored from S3 if `/data/analytics.db` missing on deploy |
 | Log rotation | Docker `json-file` driver, `max-size=10m`, `max-file=3` |

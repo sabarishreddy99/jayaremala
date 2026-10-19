@@ -14,6 +14,7 @@ const STAGE_META: Record<string, { label: string; desc: string }> = {
   rerank:   { label: "Re-rank",          desc: "Score-sort to the top chunks for a tight context window" },
   graph:    { label: "Graph expansion",  desc: "1-hop traversal pulls in a related document" },
   llm:      { label: "LLM generation",   desc: "Gemini streams the grounded answer token by token" },
+  cache:    { label: "Answer cache",     desc: "Asked before — served from the cache with no retrieval or LLM call" },
 };
 
 const BAR = "bg-accent";
@@ -38,7 +39,7 @@ export default function AnswerTrace({
       <button
         onClick={() => setOpen((v) => !v)}
         aria-expanded={open}
-        className="group inline-flex items-center gap-1.5 text-[10px] font-medium text-fg-faint hover:text-accent transition-colors"
+        className="group inline-flex items-center gap-1.5 text-nano font-medium text-fg-faint hover:text-accent transition-colors"
       >
         <svg
           width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor"
@@ -69,8 +70,8 @@ export default function AnswerTrace({
               return (
                 <div key={`${t.stage}-${i}`} className="group/row">
                   <div className="flex items-baseline justify-between gap-2">
-                    <span className="text-[11px] font-medium text-fg-muted">{meta.label}</span>
-                    <span className="font-mono tabular-nums text-[10px] text-fg-faint shrink-0">
+                    <span className="text-micro font-medium text-fg-muted">{meta.label}</span>
+                    <span className="font-mono tabular-nums text-nano text-fg-faint shrink-0">
                       {t.ms.toFixed(1)}ms
                     </span>
                   </div>
@@ -81,13 +82,13 @@ export default function AnswerTrace({
                     />
                   </div>
                   {meta.desc && (
-                    <p className="mt-0.5 text-[9.5px] leading-snug text-fg-faint/80">{meta.desc}</p>
+                    <p className="mt-0.5 text-pico leading-snug text-fg-faint/80">{meta.desc}</p>
                   )}
                 </div>
               );
             })}
           </div>
-          <div className="mt-3 flex items-center justify-between border-t border-border/60 pt-2 text-[9.5px] text-fg-faint">
+          <div className="mt-3 flex items-center justify-between border-t border-border/60 pt-2 text-pico text-fg-faint">
             <span className="font-mono">{model ?? "gemini"}</span>
             <span>
               hybrid RAG · <span className="font-mono tabular-nums">{Math.round(total)}ms</span> end-to-end

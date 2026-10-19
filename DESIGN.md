@@ -65,18 +65,18 @@ typography:
     letterSpacing: "-0.006em"
   body:
     fontFamily: "Instrument Sans, system-ui, sans-serif"
-    fontSize: "0.9375rem"
+    fontSize: "clamp(0.9375rem, 0.9167rem + 0.0926vw, 1rem)"
     fontWeight: 400
     lineHeight: 1.55
     letterSpacing: "0"
   lead:
     fontFamily: "Instrument Sans, system-ui, sans-serif"
-    fontSize: "1.0625rem"
+    fontSize: "clamp(1.0625rem, 1.0208rem + 0.1852vw, 1.1875rem)"
     fontWeight: 400
     lineHeight: 1.8
   prose:
     fontFamily: "Source Serif 4, Georgia, serif"
-    fontSize: "1.0625rem"
+    fontSize: "clamp(1.0625rem, 1.0312rem + 0.1389vw, 1.15625rem)"
     fontWeight: 400
     lineHeight: 1.85
   voice-serif:
@@ -86,12 +86,12 @@ typography:
     lineHeight: 1.75
   dateline:
     fontFamily: "Geist Mono, ui-monospace, monospace"
-    fontSize: "0.6875rem"
+    fontSize: "clamp(0.6875rem, 0.6667rem + 0.0926vw, 0.75rem)"
     fontWeight: 400
     letterSpacing: "0.16em"
   label:
     fontFamily: "Instrument Sans, system-ui, sans-serif"
-    fontSize: "0.625rem"
+    fontSize: "clamp(0.625rem, 0.6146rem + 0.0463vw, 0.65625rem)"
     fontWeight: 700
     letterSpacing: "0.2em"
   signature:
@@ -116,6 +116,9 @@ spacing:
   lg: "2.5rem"
   chapter: "4rem"
   chapter-lg: "8rem"
+  gutter: "clamp(1rem, 0.6667rem + 1.4815vw, 2rem)"
+  rhythm: "clamp(2.5rem, 2rem + 2.2222vw, 4rem)"
+  section: "clamp(3rem, 2.3333rem + 2.963vw, 5rem)"
 components:
   button-ink:
     backgroundColor: "{colors.fg}"
@@ -254,10 +257,11 @@ voice, and an agate voice, each doing one job.
 - **Display Large** (600, `clamp(2rem, 4.4vw, 3.5rem)`): page titles across `/blog`, `/lab`, `/experience`, `/projects`, `/education`, `/apps`, `/now`.
 - **Headline** (600, `clamp(1.5rem, 2.4vw, 2.1rem)`, 1.12): chapter labels in the home page rail.
 - **Title** (600, `1rem`, 1.25, `-0.006em`): card and section headings; Instrument Sans.
-- **Body** (400, `0.9375rem`, 1.55): all UI and card copy. `text-lead` (`1.0625rem`, 1.8) for bios and intro paragraphs.
-- **Prose** (400, `1.0625rem`, 1.85, max 68ch): `/blog` and `/lab` article bodies in Source Serif 4, with Garamond headings, a Garamond drop cap in the accent, and hanging punctuation.
-- **Dateline** (`0.6875rem`, uppercase, `0.16em`, tabular): Geist Mono. `PLACE / YEAR` above a chapter heading, and every measurement line beneath one.
-- **Label** (700, `0.625rem`, uppercase, `0.2em`): section micro-labels and stat captions.
+- **Body** (400, `text-body` 15→16px, 1.55): all UI and card copy. `text-lead` (17→19px, 1.8) for bios and intro paragraphs.
+- **Prose** (400, `--text-prose` 17→18.5px, 1.85, max 66ch): `/blog` and `/lab` article bodies in Source Serif 4, with Garamond headings, a Garamond drop cap in the accent, and hanging punctuation.
+- **Dateline** (`text-micro` 11→12px, uppercase, `0.16em`, tabular): Geist Mono. `PLACE / YEAR` above a chapter heading, and every measurement line beneath one.
+- **Label** (700, `text-nano` 10→10.5px, uppercase, `0.2em`): section micro-labels and stat captions.
+- **Fluid scale.** Inside the portfolio every size is a `clamp()` that grows from a 360px to a 1440px viewport (rem + vw, so zoom still works). Use the steps, never `text-[Npx]`: `text-pico` 9, `nano` 10, `micro` 11, `mini` 12, `fine` 13, `body` 15, `lead` 17 (px at 360) plus Tailwind's `text-xs`…`text-6xl`, which are redefined fluid under `html:has(.portfolio)`. Small UI text moves ~1px; headings move most. Page containers use `px-gutter` and `py-section`, header→content gaps `mb-rhythm`. gradeVITian and VRF keep the static scale.
 - **Ghost numeral** (Garamond 500, `clamp(4rem, 8vw, 8.5rem)`, 5–6% ink, lining + tabular figures): the chapter's typographic anchor, set behind the rail label.
 
 ### Named Rules

@@ -8,7 +8,7 @@ import { projects } from "@/data/projects";
 import blogJson from "@/data/knowledge/blog.json";
 import labJson from "@/data/knowledge/lab.json";
 
-const plural = (n: number, one: string, many = `${one}s`) => `${n} ${n === 1 ? one : many}`;
+export const plural = (n: number, one: string, many = `${one}s`) => `${n} ${n === 1 ? one : many}`;
 const len = (v: unknown) => (Array.isArray(v) ? v.length : 0);
 
 /**
@@ -31,3 +31,17 @@ export const pageCounts: Record<string, string> = {
   "/system": "live traces",
   "/mcp": "plug in your LLM",
 };
+
+const ids = (v: unknown, key: string) =>
+  Array.isArray(v) ? v.map((r) => String((r as Record<string, unknown>)[key])) : [];
+
+/**
+ * What the build knew for the pages the admin can add to without a deploy.
+ * SiteBubbles unions these with the content API so the count includes entries
+ * written since (`pageCounts` alone would lag until the next build).
+ */
+export const liveCountBase = {
+  "/blog": { ids: ids(blogJson, "slug"), one: "post" },
+  "/lab": { ids: ids(labJson, "slug"), one: "build log" },
+  "/quotes": { ids: quotes.map((q) => q.id), one: "quote" },
+} as const;

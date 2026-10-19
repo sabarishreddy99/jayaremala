@@ -180,7 +180,7 @@ export default function TestimonialDeck() {
 
         {/* Controls: pause is required for content that moves on its own. */}
         <div className="mt-2 flex items-center justify-between gap-4">
-          <p className="text-[0.6875rem] font-mono uppercase tracking-[0.16em] text-fg-faint">
+          <p className="text-micro font-mono uppercase tracking-[0.16em] text-fg-faint">
             {items.length} recommendations · LinkedIn
             <span className="ml-2 normal-case tracking-normal text-fg-faint/80 md:hidden">· swipe</span>
           </p>
@@ -240,13 +240,13 @@ function DeckCard({
       className="deck-card relative flex w-[19.5rem] shrink-0 flex-col rounded-card py-6 pl-6 pr-10 sm:w-[23rem] sm:py-7 sm:pl-7 sm:pr-12"
     >
       <div className="flex items-center gap-2">
-        <span className="deck-chip rounded-full px-2.5 py-1 text-[0.6875rem] font-semibold">{item.company.split(",")[0]}</span>
-        <span className="deck-soft font-mono text-[0.6875rem] uppercase tracking-[0.14em]">
+        <span className="deck-chip rounded-full px-2.5 py-1 text-micro font-semibold">{item.company.split(",")[0]}</span>
+        <span className="deck-soft font-mono text-micro uppercase tracking-[0.14em]">
           {item.source || "LinkedIn"} · <span className="tabular-nums">{formatDate(item.givenAt)}</span>
         </span>
       </div>
 
-      <blockquote className={`deck-quote mt-5 text-[1.0625rem] font-medium leading-[1.5] ${open ? "" : "line-clamp-7"}`}>
+      <blockquote className={`deck-quote mt-5 text-lead font-medium leading-[1.5] ${open ? "" : "line-clamp-7"}`}>
         &ldquo;{item.description}&rdquo;
       </blockquote>
       {long && (

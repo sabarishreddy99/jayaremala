@@ -37,7 +37,7 @@ export default function SiteVitals() {
   return (
     <div className="animate-fade-up flex flex-wrap items-center gap-x-4 gap-y-1.5">
       {siteVisitors > 0 && (
-        <div className="flex items-center gap-1.5 text-[11px] text-fg-faint">
+        <div className="flex items-center gap-1.5 text-micro text-fg-faint">
           <svg width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" className="shrink-0">
             <path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M23 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/>
           </svg>
@@ -51,8 +51,8 @@ export default function SiteVitals() {
       )}
       {stats.total_responses > 0 && (
         <>
-          <span className="text-border text-[10px] hidden sm:inline">·</span>
-          <div className="flex items-center gap-1.5 text-[11px] text-fg-faint">
+          <span className="text-border text-nano hidden sm:inline">·</span>
+          <div className="flex items-center gap-1.5 text-micro text-fg-faint">
             <span className="w-1.5 h-1.5 rounded-full bg-accent shrink-0" />
             <span>
               <span className="font-semibold text-fg-subtle tabular-nums">

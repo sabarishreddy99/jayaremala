@@ -1,0 +1,88 @@
+{
+  "default": [
+    {
+      "category": "Availability",
+      "label": "Open to new roles?",
+      "full": "Is Jaya currently open to new job opportunities? Where is he based and what kind of roles interest him?"
+    },
+    {
+      "category": "Projects",
+      "label": "Most impressive work",
+      "full": "What is Jaya's most impressive project and what makes it technically stand out?"
+    },
+    {
+      "category": "AI Expertise",
+      "label": "AI & ML skills",
+      "full": "Tell me about Jaya's AI and machine learning expertise, RAG pipelines, LLMs, and edge AI."
+    },
+    {
+      "category": "Experience",
+      "label": "Shell, Wipro & NYU",
+      "full": "What did Jaya build at Shell PLC, Wipro, and NYU? Walk me through his career timeline."
+    },
+    {
+      "category": "Recognition",
+      "label": "Hackathon winner?",
+      "full": "Tell me about Jaya's Qualcomm Edge AI Hackathon win and other notable achievements."
+    },
+    {
+      "category": "About Avocado",
+      "label": "How this AI works",
+      "full": "How does this AI portfolio chatbot work? What powers Avocado behind the scenes?"
+    }
+  ],
+  "recruiter": [
+    {
+      "label": "Open to new roles?",
+      "full": "Is Jaya open to new opportunities? What roles and locations is he targeting?"
+    },
+    {
+      "label": "Biggest measurable impact",
+      "full": "What's the most impressive, measurable impact Jaya has delivered?"
+    },
+    {
+      "label": "How he works with teams",
+      "full": "How does Jaya collaborate with engineering teams and stakeholders?"
+    },
+    {
+      "label": "Standout achievement",
+      "full": "What is Jaya's standout career achievement and why does it matter?"
+    }
+  ],
+  "engineer": [
+    {
+      "label": "How the RAG pipeline works",
+      "full": "Walk me through how Jaya's RAG pipeline works end to end."
+    },
+    {
+      "label": "Hardest technical problem",
+      "full": "What's the hardest technical problem Jaya has solved, and how?"
+    },
+    {
+      "label": "Stack & design tradeoffs",
+      "full": "What's Jaya's core tech stack and what design tradeoffs has he made?"
+    },
+    {
+      "label": "Edge AI & low-latency work",
+      "full": "Tell me about Jaya's edge AI and low-latency inference work."
+    }
+  ],
+  "founder": [
+    {
+      "label": "Can he build 0 → 1?",
+      "full": "Can Jaya build a product from zero to one on his own? What has he shipped solo?"
+    },
+    {
+      "label": "How fast does he ship?",
+      "full": "How quickly does Jaya ship, and how does he handle ambiguity?"
+    },
+    {
+      "label": "Full-stack range",
+      "full": "What's the full range of what Jaya can build across the stack?"
+    },
+    {
+      "label": "Business impact",
+      "full": "What business impact has Jaya's work driven?"
+    }
+  ]
+}

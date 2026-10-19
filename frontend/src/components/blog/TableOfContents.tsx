@@ -29,7 +29,7 @@ export function TableOfContents({ headings }: { headings: Heading[] }) {
 
   return (
     <nav aria-label="Table of contents">
-      <p className="text-[10px] font-bold uppercase tracking-widest text-fg-faint mb-3">On this page</p>
+      <p className="text-nano font-bold uppercase tracking-widest text-fg-faint mb-3">On this page</p>
       <ol className="space-y-1.5">
         {headings.map((h) => (
           <li key={h.id} style={{ paddingLeft: h.level === 3 ? "0.75rem" : undefined }}>
@@ -53,7 +53,7 @@ export function MobileTOC({ headings }: { headings: Heading[] }) {
   if (headings.length < 2) return null;
   return (
     <details className="lg:hidden not-prose my-6 rounded-xl border border-border bg-surface-raised px-4 py-3 group">
-      <summary className="text-[10px] font-bold uppercase tracking-widest text-fg-faint cursor-pointer select-none list-none flex items-center justify-between">
+      <summary className="text-nano font-bold uppercase tracking-widest text-fg-faint cursor-pointer select-none list-none flex items-center justify-between">
         On this page
         <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5"
           className="transition-transform group-open:rotate-180">

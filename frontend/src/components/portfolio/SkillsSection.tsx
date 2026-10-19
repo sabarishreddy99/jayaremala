@@ -49,7 +49,7 @@ export default function SkillsSection({ skills, featuredProjects }: Props) {
         {activeSkill && (
           <button
             onClick={() => setActiveSkill(null)}
-            className="inline-flex items-center gap-1 text-[10px] font-medium text-fg-faint hover:text-fg transition-colors shrink-0"
+            className="inline-flex items-center gap-1 text-nano font-medium text-fg-faint hover:text-fg transition-colors shrink-0"
           >
             <span className="text-accent font-semibold">{activeSkill}</span>
             <svg width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round">
@@ -85,7 +85,7 @@ export default function SkillsSection({ skills, featuredProjects }: Props) {
                   <span className="display-serif display-md min-w-0 flex-1 text-fg transition-colors group-hover:text-accent">
                     {group.category}
                   </span>
-                  <span className="shrink-0 self-center font-mono text-[11px] tabular-nums text-fg-faint">
+                  <span className="shrink-0 self-center font-mono text-micro tabular-nums text-fg-faint">
                     {group.items.length}
                   </span>
                   {/* Plus that becomes a minus. One bar rotates, the other holds. */}
@@ -149,10 +149,10 @@ export default function SkillsSection({ skills, featuredProjects }: Props) {
           {matching.length > 0 ? (
             <>
               <div className="flex items-center gap-2 mb-4">
-                <p className="text-[10px] font-bold uppercase tracking-widest text-fg-faint">
+                <p className="text-nano font-bold uppercase tracking-widest text-fg-faint">
                   Featured projects using
                 </p>
-                <span className="rounded-full bg-accent text-accent-fg px-2.5 py-0.5 text-[10px] font-semibold">
+                <span className="rounded-full bg-accent text-accent-fg px-2.5 py-0.5 text-nano font-semibold">
                   {activeSkill}
                 </span>
               </div>
@@ -165,17 +165,17 @@ export default function SkillsSection({ skills, featuredProjects }: Props) {
                     <div className="flex items-start justify-between gap-2 mb-1.5">
                       <h3 className="text-sm font-semibold text-fg leading-snug">{p.title}</h3>
                       {p.award && (
-                        <span className="text-[10px] font-semibold rounded-sm bg-surface-raised text-fg border border-border-strong px-1.5 py-0.5 whitespace-nowrap shrink-0">
+                        <span className="text-nano font-semibold rounded-sm bg-surface-raised text-fg border border-border-strong px-1.5 py-0.5 whitespace-nowrap shrink-0">
                           <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" className="inline-block align-[-1px] mr-1" aria-hidden><path d="M8 21h8M12 17v4M6 4h12v5a6 6 0 0 1-12 0zM6 6H3v2a3 3 0 0 0 3 3M18 6h3v2a3 3 0 0 0-3 3" /></svg>{p.award}
                         </span>
                       )}
                     </div>
-                    <p className="text-[11px] text-fg-subtle leading-relaxed mb-2.5">{p.description}</p>
+                    <p className="text-micro text-fg-subtle leading-relaxed mb-2.5">{p.description}</p>
                     <div className="flex flex-wrap gap-1">
                       {p.tags.slice(0, 5).map((t) => (
                         <span
                           key={t}
-                          className={`rounded-full px-2 py-0.5 text-[10px] font-medium
+                          className={`rounded-full px-2 py-0.5 text-nano font-medium
                             ${t.toLowerCase() === activeSkill.toLowerCase()
                               ? "bg-accent text-accent-fg"
                               : "bg-surface-raised text-fg-muted"}`}

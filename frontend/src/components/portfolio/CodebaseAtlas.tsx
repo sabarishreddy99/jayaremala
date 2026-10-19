@@ -27,8 +27,8 @@ function Section({
   children: ReactNode;
 }) {
   return (
-    <section id={id} className="scroll-mt-24 mb-14 sm:mb-16">
-      <p className="text-[11px] font-bold uppercase tracking-[0.18em] text-accent mb-2">
+    <section id={id} className="scroll-mt-24 mb-rhythm">
+      <p className="text-micro font-bold uppercase tracking-[0.18em] text-accent mb-2">
         {eyebrow}
       </p>
       <h2 className="text-xl sm:text-2xl font-semibold tracking-tight text-fg mb-3">{title}</h2>
@@ -52,7 +52,7 @@ function Table({ head, children }: { head: string[]; children: ReactNode }) {
             {head.map((h, i) => (
               <th
                 key={h}
-                className={`text-[10px] font-semibold uppercase tracking-[0.13em] text-fg-faint bg-surface-sunken px-4 py-2.5 border-b border-border whitespace-nowrap ${
+                className={`text-nano font-semibold uppercase tracking-[0.13em] text-fg-faint bg-surface-sunken px-4 py-2.5 border-b border-border whitespace-nowrap ${
                   i === 0 ? "" : "font-normal"
                 }`}
               >
@@ -70,8 +70,8 @@ function Table({ head, children }: { head: string[]; children: ReactNode }) {
 function Row({ k, children }: { k: string; children: ReactNode }) {
   return (
     <tr className="border-b border-border last:border-0 align-top">
-      <td className="px-4 py-3 font-mono text-[12.5px] text-fg whitespace-nowrap">{k}</td>
-      <td className="px-4 py-3 text-[13.5px] text-fg-muted leading-relaxed">{children}</td>
+      <td className="px-4 py-3 font-mono text-mini text-fg whitespace-nowrap">{k}</td>
+      <td className="px-4 py-3 text-fine text-fg-muted leading-relaxed">{children}</td>
     </tr>
   );
 }
@@ -87,10 +87,10 @@ function Mono({ children }: { children: ReactNode }) {
 function Note({ label, children }: { label: string; children: ReactNode }) {
   return (
     <div className="rounded-card border border-border border-l border-l-accent bg-surface px-4 py-3.5 mb-5">
-      <p className="text-[10px] font-bold uppercase tracking-[0.13em] text-accent mb-1.5">
+      <p className="text-nano font-bold uppercase tracking-[0.13em] text-accent mb-1.5">
         {label}
       </p>
-      <p className="text-[13.5px] text-fg-muted leading-relaxed">{children}</p>
+      <p className="text-fine text-fg-muted leading-relaxed">{children}</p>
     </div>
   );
 }
@@ -100,11 +100,11 @@ function Pipeline({ steps }: { steps: { label: string; title: string; sub: strin
     <ol className="grid gap-px bg-border rounded-card overflow-hidden border border-border mb-5 sm:grid-cols-2 lg:grid-cols-5">
       {steps.map((s) => (
         <li key={s.title} className="bg-surface px-4 py-3.5">
-          <span className="block font-mono text-[10px] uppercase tracking-[0.12em] text-accent mb-1">
+          <span className="block font-mono text-nano uppercase tracking-[0.12em] text-accent mb-1">
             {s.label}
           </span>
-          <span className="block text-[13.5px] font-semibold text-fg mb-0.5">{s.title}</span>
-          <span className="block text-[12.5px] text-fg-subtle leading-snug">{s.sub}</span>
+          <span className="block text-fine font-semibold text-fg mb-0.5">{s.title}</span>
+          <span className="block text-mini text-fg-subtle leading-snug">{s.sub}</span>
         </li>
       ))}
     </ol>
@@ -152,7 +152,7 @@ export default function CodebaseAtlas() {
             <span className="block font-mono text-lg font-bold tracking-tight tabular-nums text-fg">
               {n}
             </span>
-            <span className="block text-[10px] uppercase tracking-[0.1em] text-fg-faint mt-0.5">
+            <span className="block text-nano uppercase tracking-[0.1em] text-fg-faint mt-0.5">
               {l}
             </span>
           </div>
@@ -177,13 +177,13 @@ export default function CodebaseAtlas() {
           <path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z" />
         </svg>
         <span className="min-w-0">
-          <span className="block text-[14px] font-semibold text-fg mb-0.5">
+          <span className="block text-sm font-semibold text-fg mb-0.5">
             Read the full reference
             <span className="inline-block ml-1 transition-transform group-hover:translate-x-0.5">
               &rarr;
             </span>
           </span>
-          <span className="block text-[13px] text-fg-muted leading-relaxed">
+          <span className="block text-fine text-fg-muted leading-relaxed">
             The complete file-by-file atlas — every module, every route, and every component
             inventoried with line counts. Opens as a standalone document.
           </span>
@@ -231,15 +231,15 @@ export default function CodebaseAtlas() {
             },
           ].map((s) => (
             <div key={s.name} className="rounded-card border border-border border-t border-t-accent bg-surface px-4 py-4">
-              <h3 className="text-[15px] font-semibold text-fg mb-0.5">{s.name}</h3>
-              <p className="font-mono text-[11.5px] text-fg-faint mb-2.5 break-all">{s.domain}</p>
-              <p className="text-[13px] text-fg-muted leading-relaxed">{s.body}</p>
+              <h3 className="text-body font-semibold text-fg mb-0.5">{s.name}</h3>
+              <p className="font-mono text-micro text-fg-faint mb-2.5 break-all">{s.domain}</p>
+              <p className="text-fine text-fg-muted leading-relaxed">{s.body}</p>
             </div>
           ))}
         </div>
 
         <div className="overflow-x-auto rounded-card border border-border bg-surface mb-5">
-          <pre className="font-mono text-[11.5px] leading-relaxed text-fg-muted px-4 py-4 min-w-max">
+          <pre className="font-mono text-micro leading-relaxed text-fg-muted px-4 py-4 min-w-max">
             {TOPOLOGY}
           </pre>
         </div>
@@ -258,7 +258,7 @@ export default function CodebaseAtlas() {
           Learn them and the folder structure stops being surprising.
         </Lead>
 
-        <h3 className="text-[15px] font-semibold text-fg mb-3">
+        <h3 className="text-body font-semibold text-fg mb-3">
           Knowledge sync — how content reaches all three sites
         </h3>
         <Pipeline
@@ -297,7 +297,7 @@ export default function CodebaseAtlas() {
           <Mono>predev</Mono>/<Mono>prebuild</Mono> hooks, so it is never a step you have to remember.
         </Note>
 
-        <h3 className="text-[15px] font-semibold text-fg mb-3 mt-8">Deploy — what ships where</h3>
+        <h3 className="text-body font-semibold text-fg mb-3 mt-8">Deploy — what ships where</h3>
         <Pipeline
           steps={[
             {
@@ -390,7 +390,7 @@ export default function CodebaseAtlas() {
         </Lead>
 
         <div className="overflow-x-auto rounded-card border border-border bg-surface mb-5">
-          <pre className="font-mono text-[11.5px] leading-relaxed text-fg-muted px-4 py-4 min-w-max">
+          <pre className="font-mono text-micro leading-relaxed text-fg-muted px-4 py-4 min-w-max">
             {TREE}
           </pre>
         </div>

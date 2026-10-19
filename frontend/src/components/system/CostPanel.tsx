@@ -22,12 +22,12 @@ export default function CostPanel({ data }: { data: SystemData }) {
       <section>
         <SectionTitle>Model mix · {data.fallback_rate_pct}% fallback</SectionTitle>
         <div className="rounded-xl border border-border bg-surface p-4 space-y-2.5">
-          {data.models.length === 0 && <p className="text-[12px] text-fg-faint">No responses yet.</p>}
+          {data.models.length === 0 && <p className="text-mini text-fg-faint">No responses yet.</p>}
           {data.models.map((m) => (
             <div key={m.model}>
               <div className="flex items-baseline justify-between gap-2">
-                <span className="font-mono text-[11px] text-fg-muted truncate">{m.model}</span>
-                <span className="font-mono tabular-nums text-[10px] text-fg-faint shrink-0">
+                <span className="font-mono text-micro text-fg-muted truncate">{m.model}</span>
+                <span className="font-mono tabular-nums text-nano text-fg-faint shrink-0">
                   {m.count} · {m.avg_ms}ms
                 </span>
               </div>
@@ -39,7 +39,7 @@ export default function CostPanel({ data }: { data: SystemData }) {
               </div>
             </div>
           ))}
-          <p className="pt-1 text-[10px] text-fg-faint">
+          <p className="pt-1 text-nano text-fg-faint">
             Fallback chain: <span className="font-mono">{data.model_chain.join(" → ")}</span>
           </p>
         </div>

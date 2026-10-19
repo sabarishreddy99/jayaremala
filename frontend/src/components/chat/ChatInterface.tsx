@@ -17,6 +17,7 @@ import AgentSteps, { StepEvent } from "./AgentSteps";
 import BookingCard, { BookingCardData } from "./BookingCard";
 import ChatLanding from "./ChatLanding";
 import ChatToolbar from "./ChatToolbar";
+import starterPrompts from "@/data/chat/starter_prompts.json";
 
 export interface Message {
   role: "user" | "assistant";
@@ -72,14 +73,9 @@ function getTimeGreeting() {
   return "Good evening";
 }
 
-const PROMPTS = [
-  { category: "Availability",   label: "Open to new roles?",    full: "Is Jaya currently open to new job opportunities? Where is he based and what kind of roles interest him?" },
-  { category: "Projects",       label: "Most impressive work",   full: "What is Jaya's most impressive project and what makes it technically stand out?" },
-  { category: "AI Expertise",   label: "AI & ML skills",         full: "Tell me about Jaya's AI and machine learning expertise, RAG pipelines, LLMs, and edge AI." },
-  { category: "Experience",     label: "Shell, Wipro & NYU",     full: "What did Jaya build at Shell PLC, Wipro, and NYU? Walk me through his career timeline." },
-  { category: "Recognition",    label: "Hackathon winner?",      full: "Tell me about Jaya's Qualcomm Edge AI Hackathon win and other notable achievements." },
-  { category: "About Avocado",  label: "How this AI works",      full: "How does this AI portfolio chatbot work? What powers Avocado behind the scenes?" },
-];
+// Starter prompts are shared with the backend, which pre-warms their answers.
+// Edit backend/data/chat/starter_prompts.json; this copy is synced.
+const PROMPTS = starterPrompts.default;
 
 // ── Audience personas ─────────────────────────────────────────────────────────
 type PersonaId = "recruiter" | "engineer" | "founder";
@@ -93,24 +89,9 @@ const PERSONAS: { id: PersonaId; label: string; hint: string }[] = [
 type Prompt = { label: string; full: string };
 
 const PROMPTS_BY_PERSONA: Record<PersonaId, Prompt[]> = {
-  recruiter: [
-    { label: "Open to new roles?",       full: "Is Jaya open to new opportunities? What roles and locations is he targeting?" },
-    { label: "Biggest measurable impact", full: "What's the most impressive, measurable impact Jaya has delivered?" },
-    { label: "How he works with teams",   full: "How does Jaya collaborate with engineering teams and stakeholders?" },
-    { label: "Standout achievement",      full: "What is Jaya's standout career achievement and why does it matter?" },
-  ],
-  engineer: [
-    { label: "How the RAG pipeline works", full: "Walk me through how Jaya's RAG pipeline works end to end." },
-    { label: "Hardest technical problem",  full: "What's the hardest technical problem Jaya has solved, and how?" },
-    { label: "Stack & design tradeoffs",   full: "What's Jaya's core tech stack and what design tradeoffs has he made?" },
-    { label: "Edge AI & low-latency work", full: "Tell me about Jaya's edge AI and low-latency inference work." },
-  ],
-  founder: [
-    { label: "Can he build 0 → 1?",       full: "Can Jaya build a product from zero to one on his own? What has he shipped solo?" },
-    { label: "How fast does he ship?",     full: "How quickly does Jaya ship, and how does he handle ambiguity?" },
-    { label: "Full-stack range",           full: "What's the full range of what Jaya can build across the stack?" },
-    { label: "Business impact",            full: "What business impact has Jaya's work driven?" },
-  ],
+  recruiter: starterPrompts.recruiter,
+  engineer: starterPrompts.engineer,
+  founder: starterPrompts.founder,
 };
 
 const PERSONA_KEY = "avocado_persona";
@@ -456,7 +437,7 @@ export default function ChatInterface() {
           <div
             role="group"
             aria-label="Response mode"
-            className="inline-flex items-center rounded-full border border-border bg-surface/80 backdrop-blur-sm p-0.5 text-[11px] font-medium shadow-sm"
+            className="inline-flex items-center rounded-full border border-border bg-surface/80 backdrop-blur-sm p-0.5 text-micro font-medium shadow-sm"
           >
             <button
               onClick={() => {
@@ -494,7 +475,7 @@ export default function ChatInterface() {
           <div className="mx-auto max-w-2xl lg:max-w-3xl">
             <div className="flex items-center gap-2 rounded-lg border border-border bg-surface-raised px-3 py-2">
               <span className="w-1.5 h-1.5 rounded-full bg-fg-faint animate-pulse shrink-0" />
-              <p className="text-[11px] text-fg-muted">
+              <p className="text-micro text-fg-muted">
                 Avocado is waking up, first response may take ~30 seconds.
               </p>
             </div>
@@ -512,7 +493,7 @@ export default function ChatInterface() {
               <path d="M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"/>
               <path d="M3 3v5h5"/>
             </svg>
-            <p className="text-[11px] text-fg-muted font-medium">
+            <p className="text-micro text-fg-muted font-medium">
               Conversation restored, pick up where you left off.
             </p>
           </div>
@@ -528,7 +509,7 @@ export default function ChatInterface() {
                 <svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" className="text-accent shrink-0">
                   <path d="M20.84 4.61a5.5 5.5 0 0 0-7.78 0L12 5.67l-1.06-1.06a5.5 5.5 0 0 0-7.78 7.78l1.06 1.06L12 21.23l7.78-7.78 1.06-1.06a5.5 5.5 0 0 0 0-7.78z"/>
                 </svg>
-                <p className="text-[11px] text-accent font-medium truncate">
+                <p className="text-micro text-accent font-medium truncate">
                   Welcome back! Last time:{" "}
                   <span className="italic font-normal opacity-80 truncate">&ldquo;{welcomeBack}&rdquo;</span>
                 </p>
@@ -536,7 +517,7 @@ export default function ChatInterface() {
               <button
                 onClick={() => setWelcomeBack(null)}
                 aria-label="Dismiss"
-                className="text-[12px] text-accent/70 hover:text-accent transition-colors shrink-0 leading-none"
+                className="text-mini text-accent/70 hover:text-accent transition-colors shrink-0 leading-none"
               >
                 ×
               </button>
@@ -552,11 +533,11 @@ export default function ChatInterface() {
             <div className="flex items-center justify-between gap-2 rounded-lg border border-rose-200 dark:border-rose-800 bg-rose-50 dark:bg-rose-950/40 px-3 py-2">
               <div className="flex items-center gap-2 min-w-0">
                 <span className="w-1.5 h-1.5 rounded-full bg-rose-400 shrink-0" />
-                <p className="text-[11px] text-rose-700 dark:text-rose-400 truncate">
+                <p className="text-micro text-rose-700 dark:text-rose-400 truncate">
                   Rate limit reached · You can ask again in
                 </p>
               </div>
-              <span className="text-[11px] font-semibold tabular-nums text-rose-700 dark:text-rose-300 shrink-0">
+              <span className="text-micro font-semibold tabular-nums text-rose-700 dark:text-rose-300 shrink-0">
                 {rateLimitSecsLeft}s
               </span>
             </div>
@@ -636,12 +617,12 @@ export default function ChatInterface() {
               {m.role === "assistant" && i === messages.length - 1 && !streaming &&
                (followUpsLoading || dynamicFollowUps.length > 0) && (
                 <div className="ml-10 mt-3">
-                  <p className="text-[9px] font-semibold uppercase tracking-[0.16em] text-fg-faint mb-2">
+                  <p className="text-pico font-semibold uppercase tracking-[0.16em] text-fg-faint mb-2">
                     Ask next
                   </p>
                   <div className="flex flex-col items-start gap-1.5">
                     {followUpsLoading && dynamicFollowUps.length === 0 ? (
-                      <p className="text-[11px] text-fg-subtle" aria-live="polite">
+                      <p className="text-micro text-fg-subtle" aria-live="polite">
                         Thinking of what to ask next…
                       </p>
                     ) : (
@@ -651,7 +632,7 @@ export default function ChatInterface() {
                           onClick={() => setPrefill(q)}
                           style={{ animationDelay: `${idx * 60}ms` }}
                           className="max-w-full self-start truncate rounded-chip border border-border
-                                     bg-surface/70 px-3 py-2 text-left text-[12px] text-fg-muted
+                                     bg-surface/70 px-3 py-2 text-left text-mini text-fg-muted
                                      transition-colors duration-150 hover:border-accent/50
                                      hover:bg-surface hover:text-accent
                                      opacity-0 animate-[fadeUp_0.4s_cubic-bezier(0.22,1,0.36,1)_forwards]"
@@ -710,7 +691,7 @@ export default function ChatInterface() {
             className="absolute bottom-3 left-1/2 -translate-x-1/2 z-20
                        inline-flex items-center gap-1.5 rounded-full
                        border border-border bg-surface/95 backdrop-blur-sm
-                       px-3 py-1.5 text-[11px] font-medium text-fg-muted
+                       px-3 py-1.5 text-micro font-medium text-fg-muted
                        shadow-md hover:text-fg hover:border-fg-muted
                        transition-all duration-200 animate-fade-up"
           >
@@ -746,14 +727,14 @@ export default function ChatInterface() {
 
           {/* Minimal meta row — model status · clear */}
           <div className="flex items-center justify-between px-1 min-h-[16px]">
-            <span className="inline-flex items-center gap-1 text-[10px] text-fg-subtle">
+            <span className="inline-flex items-center gap-1 text-nano text-fg-subtle">
               {activeModel ? "" : "Powered by Gemini"}
             </span>
             <div className="flex items-center gap-2.5">
               {messages.length > 1 && (
                 <button
                   onClick={handleClear}
-                  className="text-[11px] text-fg-faint hover:text-fg-muted transition-colors"
+                  className="text-micro text-fg-faint hover:text-fg-muted transition-colors"
                 >
                   Clear
                 </button>
@@ -764,7 +745,7 @@ export default function ChatInterface() {
           {/* Experience rating — contextual, appears only after 2+ exchanges */}
           {messages.length >= 4 && experienceRating === null && !ratingDismissed && (
             <div className="flex items-center justify-center gap-1.5 animate-fade-up">
-              <span className="text-[10px] text-fg-faint">Helpful? Rate Avocado</span>
+              <span className="text-nano text-fg-faint">Helpful? Rate Avocado</span>
               <div className="flex items-center gap-0.5">
                 {[1,2,3,4,5].map((star) => (
                   <button
@@ -784,7 +765,7 @@ export default function ChatInterface() {
               <button
                 onClick={handleRatingDismiss}
                 aria-label="Dismiss rating"
-                className="text-[11px] text-fg-faint hover:text-fg-muted transition-colors leading-none ml-1"
+                className="text-micro text-fg-faint hover:text-fg-muted transition-colors leading-none ml-1"
               >
                 ×
               </button>
@@ -792,7 +773,7 @@ export default function ChatInterface() {
           )}
           {experienceRating !== null && (
             <div className="flex items-center justify-center gap-1.5">
-              <span className="text-[10px] text-fg-faint">Thanks for rating!</span>
+              <span className="text-nano text-fg-faint">Thanks for rating!</span>
               <span className="text-xs leading-none">
                 {[1,2,3,4,5].map((s) => (
                   <span key={s} className={s <= experienceRating ? "text-accent" : "text-border"}>★</span>

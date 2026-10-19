@@ -40,7 +40,7 @@ export default function ChatToolbar({ personas, persona, onChoosePersona, onBook
   const personaLabel = persona ? personas.find((p) => p.id === persona)?.label : null;
 
   const chip =
-    "shrink-0 inline-flex items-center gap-1.5 rounded-full border px-3 py-1.5 text-[11px] font-medium transition-colors";
+    "shrink-0 inline-flex items-center gap-1.5 rounded-full border px-3 py-1.5 text-micro font-medium transition-colors";
   const chipIdle = "border-border bg-surface/70 text-fg-muted hover:border-accent/50 hover:text-accent";
 
   return (
@@ -66,12 +66,12 @@ export default function ChatToolbar({ personas, persona, onChoosePersona, onBook
                 key={p.id}
                 role="menuitem"
                 onClick={() => { onChoosePersona(p.id); setMenu(null); }}
-                className={`flex w-full items-center justify-between rounded-chip px-2.5 py-2 text-left text-[12px] transition-colors ${
+                className={`flex w-full items-center justify-between rounded-chip px-2.5 py-2 text-left text-mini transition-colors ${
                   persona === p.id ? "bg-accent text-accent-fg" : "text-fg-muted hover:bg-surface-raised"
                 }`}
               >
                 <span>{p.label}</span>
-                <span className={`text-[10px] ${persona === p.id ? "text-accent-fg/80" : "text-fg-faint"}`}>{p.hint}</span>
+                <span className={`text-nano ${persona === p.id ? "text-accent-fg/80" : "text-fg-faint"}`}>{p.hint}</span>
               </button>
             ))}
           </div>
@@ -107,7 +107,7 @@ export default function ChatToolbar({ personas, persona, onChoosePersona, onBook
                 key={l.href}
                 href={l.href}
                 role="menuitem"
-                className="flex items-center gap-2 rounded-chip px-2.5 py-2 text-[12px] text-fg-muted hover:bg-surface-raised hover:text-accent transition-colors"
+                className="flex items-center gap-2 rounded-chip px-2.5 py-2 text-mini text-fg-muted hover:bg-surface-raised hover:text-accent transition-colors"
               >
                 <span className="text-fg-faint" aria-hidden>{l.icon}</span>
                 {l.label}
@@ -116,7 +116,7 @@ export default function ChatToolbar({ personas, persona, onChoosePersona, onBook
             <div className="my-1 h-px bg-border/60" />
             {profile.resume && (
               <a href={profile.resume} target="_blank" rel="noopener noreferrer" role="menuitem"
-                className="flex items-center rounded-chip px-2.5 py-2 text-[12px] text-fg-muted hover:bg-surface-raised hover:text-accent transition-colors">
+                className="flex items-center rounded-chip px-2.5 py-2 text-mini text-fg-muted hover:bg-surface-raised hover:text-accent transition-colors">
                 Résumé ↗
               </a>
             )}

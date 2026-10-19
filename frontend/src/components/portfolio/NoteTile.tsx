@@ -49,7 +49,7 @@ export default function NoteTile({ href, index, eyebrow, title, description, tag
           <img src={image} alt="" loading="lazy" className="h-40 w-full object-cover object-top transition-transform duration-500 group-hover:scale-[1.03] sm:h-44" />
         ) : (
           <div aria-hidden className="note-band flex h-24 items-end px-6 pb-3 sm:px-7">
-            <span className="font-mono text-[0.6875rem] uppercase tracking-[0.16em] opacity-70">
+            <span className="font-mono text-micro uppercase tracking-[0.16em] opacity-70">
               {tags.slice(0, 2).map((t) => `#${t}`).join("  ")}
             </span>
           </div>
@@ -58,7 +58,7 @@ export default function NoteTile({ href, index, eyebrow, title, description, tag
       </div>
 
       <div className="flex flex-1 flex-col p-6 sm:p-7">
-        <p className="font-mono text-[0.6875rem] uppercase tracking-[0.14em] opacity-75">{eyebrow}</p>
+        <p className="font-mono text-micro uppercase tracking-[0.14em] opacity-75">{eyebrow}</p>
         <h2 className="display-serif mt-3 text-[1.6rem] leading-[1.12]">
           <Link
             href={href}
@@ -67,7 +67,7 @@ export default function NoteTile({ href, index, eyebrow, title, description, tag
             {title}
           </Link>
         </h2>
-        <p className="mt-3 line-clamp-3 text-[0.9375rem] leading-relaxed opacity-80">{description}</p>
+        <p className="mt-3 line-clamp-3 text-body leading-relaxed opacity-80">{description}</p>
         <span className="flex-1" />
         <div className="mt-5 flex items-center justify-between gap-3 border-t border-current/15 pt-4">
           <span aria-hidden className="note-read inline-flex shrink-0 items-center whitespace-nowrap gap-1.5 text-sm font-semibold underline decoration-current/30 underline-offset-4 transition-colors group-hover:decoration-current">

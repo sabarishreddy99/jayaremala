@@ -209,13 +209,13 @@ export default function IntroScreen() {
         aria-label="Skip intro (press Esc)"
         className="absolute top-5 right-5 inline-flex items-center gap-1.5 rounded-lg border border-border/50
                    bg-surface/40 backdrop-blur-sm px-3 py-1.5
-                   text-[11px] font-medium text-fg-faint
+                   text-micro font-medium text-fg-faint
                    hover:text-fg hover:border-border
                    transition-all duration-150
                    opacity-0 animate-[fadeUp_0.5s_ease_1.3s_forwards]"
       >
         Skip
-        <kbd className="font-mono text-[9px] opacity-60">esc</kbd>
+        <kbd className="font-mono text-pico opacity-60">esc</kbd>
       </button>
 
       {/* ── Main content — Parallax outer layer ──────────────────────── */}
@@ -231,7 +231,7 @@ export default function IntroScreen() {
         {/* Time greeting — Context & Personalisation ──────────────── */}
         <div className="mb-6 flex items-center gap-2.5 opacity-0 animate-[fadeUp_0.6s_ease_0.15s_forwards]">
           <span className="w-1.5 h-1.5 rounded-full bg-accent animate-pulse" aria-hidden />
-          <span className="text-[11px] font-bold uppercase tracking-[0.24em] text-fg-faint">
+          <span className="text-micro font-bold uppercase tracking-[0.24em] text-fg-faint">
             {getGreeting()}, Portfolio
           </span>
         </div>
@@ -300,7 +300,7 @@ export default function IntroScreen() {
               href={link.href}
               onClick={(e) => { e.stopPropagation(); dismiss(); }}
               className="rounded-full border border-border/70 bg-surface/60 backdrop-blur-sm
-                         px-3.5 py-1.5 text-[11px] font-medium text-fg-muted
+                         px-3.5 py-1.5 text-micro font-medium text-fg-muted
                          hover:border-border-strong hover:text-accent
                          transition-all duration-150 active:scale-95"
             >
@@ -311,7 +311,7 @@ export default function IntroScreen() {
 
         {/* Social proof — Visibility of System Status ──────────────── */}
         {visitCount !== null && (
-          <p className="mt-4 flex items-center gap-1.5 text-[10px] text-fg-faint opacity-0 animate-[fadeUp_0.5s_ease_1.15s_forwards]">
+          <p className="mt-4 flex items-center gap-1.5 text-nano text-fg-faint opacity-0 animate-[fadeUp_0.5s_ease_1.15s_forwards]">
             <svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden>
               <path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/>
               <circle cx="9" cy="7" r="4"/>
@@ -324,7 +324,7 @@ export default function IntroScreen() {
 
         {/* Scroll / swipe hint — Affordance + responsive label ─────── */}
         <div className="mt-14 flex flex-col items-center gap-2 opacity-0 animate-[fadeUp_0.6s_ease_1.2s_forwards]">
-          <span className="text-[10px] font-semibold uppercase tracking-[0.22em] text-fg-faint">
+          <span className="text-nano font-semibold uppercase tracking-[0.22em] text-fg-faint">
             <span className="hidden sm:inline">scroll</span>
             <span className="sm:hidden">swipe up</span>
             {" "}to explore

@@ -146,7 +146,7 @@ export default function BlogEngagement({ slug }: { slug: string }) {
           {floats.map((k) => (
             <span
               key={k}
-              className="absolute -top-6 left-1/2 -translate-x-1/2 text-[11px] font-bold text-accent pointer-events-none animate-float-up"
+              className="absolute -top-6 left-1/2 -translate-x-1/2 text-micro font-bold text-accent pointer-events-none animate-float-up"
             >
               +1
             </span>
@@ -208,9 +208,9 @@ export default function BlogEngagement({ slug }: { slug: string }) {
         <span className="text-xs font-semibold text-fg-muted">
           {stats ? formatCount(stats.claps) : "·"}
         </span>
-        <span className="text-[10px] text-fg-faint">claps</span>
+        <span className="text-nano text-fg-faint">claps</span>
         {userClapsTotal > 0 && (
-          <span className="text-[10px] text-accent font-medium">
+          <span className="text-nano text-accent font-medium">
             You clapped {userClapsTotal}×
           </span>
         )}
@@ -230,7 +230,7 @@ export default function BlogEngagement({ slug }: { slug: string }) {
             {stats ? formatCount(stats.views) : "·"}
           </span>
         </div>
-        <span className="text-[10px] text-fg-faint pl-0.5">unique views</span>
+        <span className="text-nano text-fg-faint pl-0.5">unique views</span>
       </div>
 
     </div>

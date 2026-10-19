@@ -1,11 +1,11 @@
 import Link from "next/link";
-import { getAllPosts } from "@/lib/content/blog";
+import { getMergedPosts } from "@/lib/content/merged";
 import { notFound } from "next/navigation";
 
 type Props = { params: Promise<{ tag: string }> };
 
 export async function generateStaticParams() {
-  const posts = getAllPosts();
+  const posts = await getMergedPosts();
   const tags = [...new Set(posts.flatMap((p) => p.tags))];
   return tags.map((tag) => ({ tag: encodeURIComponent(tag) }));
 }
@@ -23,13 +23,13 @@ export async function generateMetadata({ params }: Props) {
 export default async function BlogTagPage({ params }: Props) {
   const { tag } = await params;
   const decoded = decodeURIComponent(tag);
-  const allPosts = getAllPosts();
+  const allPosts = await getMergedPosts();
   const posts = allPosts.filter((p) => p.tags.includes(decoded));
 
   if (posts.length === 0) notFound();
 
   return (
-    <div className="mx-auto w-full max-w-4xl px-4 sm:px-6 py-12 sm:py-16">
+    <div className="mx-auto w-full max-w-4xl px-gutter py-section">
       {/* Header */}
       <div className="mb-10">
         <Link
@@ -72,13 +72,13 @@ export default async function BlogTagPage({ params }: Props) {
                   <p className="text-sm text-fg-subtle leading-relaxed line-clamp-2">{post.description}</p>
                 )}
                 <div className="flex flex-wrap items-center gap-2 pt-1">
-                  <span className="text-[11px] text-fg-faint tabular-nums">{post.publishedAt ?? post.date}</span>
-                  <span className="text-border text-[10px]">·</span>
-                  <span className="text-[11px] text-fg-faint">{post.readingTime} min read</span>
+                  <span className="text-micro text-fg-faint tabular-nums">{post.publishedAt ?? post.date}</span>
+                  <span className="text-border text-nano">·</span>
+                  <span className="text-micro text-fg-faint">{post.readingTime} min read</span>
                   {post.tags.filter((t) => t !== decoded).slice(0, 3).map((t) => (
                     <span
                       key={t}
-                      className="rounded-full bg-surface-raised px-2 py-0.5 text-[10px] font-medium text-fg-muted"
+                      className="rounded-full bg-surface-raised px-2 py-0.5 text-nano font-medium text-fg-muted"
                     >
                       #{t}
                     </span>

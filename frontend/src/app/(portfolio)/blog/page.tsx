@@ -1,4 +1,4 @@
-import { getAllPosts } from "@/lib/content/blog";
+import { getMergedPosts } from "@/lib/content/merged";
 import BlogSectionDynamic from "@/components/blog/BlogSectionDynamic";
 import BlogSwitcher from "@/components/blog/BlogSwitcher";
 import { profile } from "@/data/profile";
@@ -16,14 +16,14 @@ export const metadata = {
   },
 };
 
-export default function BlogIndexPage() {
+export default async function BlogIndexPage() {
   // Build-time MDX posts — used as fallback if the API is unreachable
-  const staticPosts = getAllPosts();
+  const staticPosts = await getMergedPosts();
 
   return (
-    <div className="mx-auto w-full max-w-4xl lg:max-w-5xl xl:max-w-6xl 2xl:max-w-7xl px-4 sm:px-6 xl:px-8 py-12 sm:py-16">
-      <header className="mb-12 sm:mb-16">
-        <p className="text-[11px] font-medium tracking-wide text-fg-subtle mb-2">
+    <div className="mx-auto w-full max-w-4xl lg:max-w-5xl xl:max-w-6xl 2xl:max-w-7xl px-gutter xl:px-8 py-section">
+      <header className="mb-rhythm">
+        <p className="text-micro font-medium tracking-wide text-fg-subtle mb-2">
           Writing · Decoding WHY&apos;s
         </p>
 

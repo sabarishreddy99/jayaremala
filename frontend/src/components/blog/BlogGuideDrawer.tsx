@@ -138,7 +138,7 @@ export default function BlogGuideDrawer() {
         onClick={() => setOpen(true)}
         className="text-xs font-medium text-fg-faint hover:text-accent transition-colors duration-300 inline-flex items-center gap-1"
       >
-        <span className="text-[10px]">✦</span>
+        <span className="text-nano">✦</span>
         Guide
       </button>
 
@@ -157,7 +157,7 @@ export default function BlogGuideDrawer() {
         {/* Header */}
         <div className="flex items-center justify-between px-5 py-4 border-b border-border-subtle">
           <div>
-            <p className="text-[10px] font-bold uppercase tracking-widest text-fg-faint">Reference</p>
+            <p className="text-nano font-bold uppercase tracking-widest text-fg-faint">Reference</p>
             <h2 className="text-sm font-bold text-fg mt-0.5">Site Guide & Maintenance</h2>
           </div>
           <button
@@ -172,11 +172,11 @@ export default function BlogGuideDrawer() {
         <div className="flex-1 overflow-y-auto px-5 py-4 space-y-6">
           {SECTIONS.map((s) => (
             <div key={s.heading}>
-              <p className="text-[11px] font-bold uppercase tracking-wider text-accent mb-2">{s.heading}</p>
+              <p className="text-micro font-bold uppercase tracking-wider text-accent mb-2">{s.heading}</p>
               {s.note && (
-                <p className="text-[11px] text-fg-faint mb-1.5 italic">{s.note}</p>
+                <p className="text-micro text-fg-faint mb-1.5 italic">{s.note}</p>
               )}
-              <pre className="bg-zinc-950 text-zinc-300 text-[11px] leading-relaxed rounded-xl p-3.5 overflow-x-auto font-mono whitespace-pre-wrap break-words">
+              <pre className="bg-zinc-950 text-zinc-300 text-micro leading-relaxed rounded-xl p-3.5 overflow-x-auto font-mono whitespace-pre-wrap break-words">
                 {s.code}
               </pre>
             </div>
@@ -185,25 +185,25 @@ export default function BlogGuideDrawer() {
           {/* Appendix — Project Maintenance */}
           <div className="rounded-xl border border-border bg-surface p-4 space-y-6">
             <div>
-              <p className="text-[11px] font-bold uppercase tracking-wider text-fg-faint mb-0.5">Appendix</p>
+              <p className="text-micro font-bold uppercase tracking-wider text-fg-faint mb-0.5">Appendix</p>
               <h3 className="text-sm font-bold text-fg">Project Maintenance</h3>
-              <p className="text-[10px] text-fg-faint mt-1 leading-relaxed">Everything you need to keep the site up to date, data, blog posts, and deployments.</p>
+              <p className="text-nano text-fg-faint mt-1 leading-relaxed">Everything you need to keep the site up to date, data, blog posts, and deployments.</p>
             </div>
 
             {/* Live Stats Dashboard */}
             <div className="space-y-4">
               <div className="flex items-center gap-2">
-                <span className="text-[10px] font-bold uppercase tracking-widest text-accent">Live Stats</span>
+                <span className="text-nano font-bold uppercase tracking-widest text-accent">Live Stats</span>
                 <div className="flex-1 h-px bg-border-subtle" />
-                {overview && <span className="text-[9px] text-emerald-400 uppercase tracking-widest font-semibold">● live</span>}
+                {overview && <span className="text-pico text-emerald-400 uppercase tracking-widest font-semibold">● live</span>}
               </div>
 
               {!overview ? (
-                <p className="text-[10px] text-fg-faint italic">Fetching stats…</p>
+                <p className="text-nano text-fg-faint italic">Fetching stats…</p>
               ) : (
                 <>
                   <div className="overflow-x-auto -mx-1 px-1">
-                  <table className="w-full min-w-[260px] text-[10px] border-collapse">
+                  <table className="w-full min-w-[260px] text-nano border-collapse">
                     <thead>
                       <tr className="border-b border-border-subtle">
                         <th className="text-left py-1.5 text-fg-faint font-semibold w-[40%]">Metric</th>
@@ -252,9 +252,9 @@ export default function BlogGuideDrawer() {
 
                   {overview.blog["all"].posts.length > 0 && (
                     <div>
-                      <p className="text-[9px] font-bold uppercase tracking-widest text-fg-faint mb-1.5">Per-post (all time)</p>
+                      <p className="text-pico font-bold uppercase tracking-widest text-fg-faint mb-1.5">Per-post (all time)</p>
                       <div className="overflow-x-auto -mx-1 px-1">
-                      <table className="w-full min-w-[200px] text-[10px] border-collapse">
+                      <table className="w-full min-w-[200px] text-nano border-collapse">
                         <thead>
                           <tr className="border-b border-border-subtle">
                             <th className="text-left py-1 text-fg-faint font-semibold">Post</th>
@@ -267,7 +267,7 @@ export default function BlogGuideDrawer() {
                             .sort((a, b) => b.views - a.views)
                             .map((post) => (
                               <tr key={post.slug}>
-                                <td className="py-1 text-fg-subtle font-mono text-[9px] truncate max-w-[130px]">{post.slug}</td>
+                                <td className="py-1 text-fg-subtle font-mono text-pico truncate max-w-[130px]">{post.slug}</td>
                                 <td className="py-1 text-right text-fg-muted">{fmt(post.views)}</td>
                                 <td className="py-1 text-right text-fg-muted">{fmt(post.claps)}</td>
                               </tr>
@@ -284,10 +284,10 @@ export default function BlogGuideDrawer() {
             {/* Section 1 — Portfolio Data */}
             <div className="space-y-2">
               <div className="flex items-center gap-2 mb-1">
-                <span className="text-[10px] font-bold uppercase tracking-widest text-accent">1 · Portfolio Data</span>
+                <span className="text-nano font-bold uppercase tracking-widest text-accent">1 · Portfolio Data</span>
                 <div className="flex-1 h-px bg-border-subtle" />
               </div>
-              <p className="text-[10px] text-fg-faint leading-relaxed">
+              <p className="text-nano text-fg-faint leading-relaxed">
                 Edit only in <span className="font-mono bg-surface-raised px-1 rounded">backend/data/knowledge/</span>. These are the single source of truth for both the website UI and the Avocado chatbot knowledge base.
                 After any edit, run <span className="font-mono bg-surface-raised px-1 rounded">npm run sync</span> from <span className="font-mono bg-surface-raised px-1 rounded">frontend/</span> (or just restart <span className="font-mono bg-surface-raised px-1 rounded">npm run dev</span>).
                 Never edit <span className="font-mono bg-surface-raised px-1 rounded">frontend/src/data/knowledge/</span> directly, those files are auto-overwritten.
@@ -325,14 +325,14 @@ export default function BlogGuideDrawer() {
                 },
               ].map(({ what, file, fields }) => (
                 <div key={file} className="border border-border-subtle rounded-lg p-2.5 space-y-1">
-                  <p className="text-[11px] font-semibold text-fg-muted">{what}</p>
-                  <p className="font-mono text-[10px] text-accent break-all">{file}</p>
-                  <p className="text-[10px] text-fg-faint leading-relaxed">{fields}</p>
+                  <p className="text-micro font-semibold text-fg-muted">{what}</p>
+                  <p className="font-mono text-nano text-accent break-all">{file}</p>
+                  <p className="text-nano text-fg-faint leading-relaxed">{fields}</p>
                 </div>
               ))}
               <div className="border border-amber-200 dark:border-amber-800 bg-amber-50 dark:bg-amber-950/50 rounded-lg p-2.5 space-y-1">
-                <p className="text-[11px] font-semibold text-amber-700 dark:text-amber-400">⚠ Resume link is hardcoded in Nav.tsx</p>
-                <p className="text-[10px] text-amber-600 dark:text-amber-500 leading-relaxed">
+                <p className="text-micro font-semibold text-amber-700 dark:text-amber-400">⚠ Resume link is hardcoded in Nav.tsx</p>
+                <p className="text-nano text-amber-600 dark:text-amber-500 leading-relaxed">
                   The resume Google Drive URL in <span className="font-mono">profile.json</span> powers the chatbot and home page, but <span className="font-mono">components/Nav.tsx</span> has a separate hardcoded copy in both desktop and mobile nav. Update both when the resume changes.
                 </p>
               </div>
@@ -341,10 +341,10 @@ export default function BlogGuideDrawer() {
             {/* Section 2 — Blog Posts */}
             <div className="space-y-2">
               <div className="flex items-center gap-2 mb-1">
-                <span className="text-[10px] font-bold uppercase tracking-widest text-accent">2 · Blog Posts</span>
+                <span className="text-nano font-bold uppercase tracking-widest text-accent">2 · Blog Posts</span>
                 <div className="flex-1 h-px bg-border-subtle" />
               </div>
-              <p className="text-[10px] text-fg-faint leading-relaxed">
+              <p className="text-nano text-fg-faint leading-relaxed">
                 Create a new <span className="font-mono bg-surface-raised px-1 rounded">.mdx</span> file, the filename becomes the URL slug.
                 No sync needed; GitHub Actions auto-generates <span className="font-mono bg-surface-raised px-1 rounded">blog.json</span> on push so the chatbot indexes the new post automatically.
               </p>
@@ -366,14 +366,14 @@ export default function BlogGuideDrawer() {
                 },
               ].map(({ what, file, fields }) => (
                 <div key={file} className="border border-border-subtle rounded-lg p-2.5 space-y-1">
-                  <p className="text-[11px] font-semibold text-fg-muted">{what}</p>
-                  <p className="font-mono text-[10px] text-accent break-all">{file}</p>
-                  <p className="text-[10px] text-fg-faint leading-relaxed">{fields}</p>
+                  <p className="text-micro font-semibold text-fg-muted">{what}</p>
+                  <p className="font-mono text-nano text-accent break-all">{file}</p>
+                  <p className="text-nano text-fg-faint leading-relaxed">{fields}</p>
                 </div>
               ))}
               <div className="border border-amber-200 dark:border-amber-800 bg-amber-50 dark:bg-amber-950/50 rounded-lg p-2.5 space-y-1">
-                <p className="text-[11px] font-semibold text-amber-700 dark:text-amber-400">publishedAt vs date</p>
-                <p className="text-[10px] text-amber-600 dark:text-amber-500 leading-relaxed">
+                <p className="text-micro font-semibold text-amber-700 dark:text-amber-400">publishedAt vs date</p>
+                <p className="text-nano text-amber-600 dark:text-amber-500 leading-relaxed">
                   <span className="font-mono">publishedAt</span> is the sort key, set it once and never change it.
                   <span className="font-mono"> date</span> is the display date, update freely (e.g. after a major revision).
                 </p>
@@ -383,15 +383,15 @@ export default function BlogGuideDrawer() {
             {/* Section 2b — Lab Maintenance */}
             <div className="space-y-2">
               <div className="flex items-center gap-2 mb-1">
-                <span className="text-[10px] font-bold uppercase tracking-widest text-accent">2b · Lab, Living System Docs</span>
+                <span className="text-nano font-bold uppercase tracking-widest text-accent">2b · Lab, Living System Docs</span>
                 <div className="flex-1 h-px bg-border-subtle" />
               </div>
-              <p className="text-[10px] text-fg-faint leading-relaxed">
+              <p className="text-nano text-fg-faint leading-relaxed">
                 Lab is for living, in-progress project documentation, architecture, decisions, and progress logs updated as the project evolves. Files live at <span className="font-mono bg-surface-raised px-1 rounded">frontend/src/content/lab/[slug].mdx</span>. Filename = URL slug.
               </p>
 
-              <p className="text-[9px] font-bold uppercase tracking-widest text-fg-faint mt-2">Frontmatter (required)</p>
-              <pre className="bg-zinc-950 text-zinc-300 text-[11px] leading-relaxed rounded-xl p-3.5 overflow-x-auto font-mono whitespace-pre-wrap break-words">{`---
+              <p className="text-pico font-bold uppercase tracking-widest text-fg-faint mt-2">Frontmatter (required)</p>
+              <pre className="bg-zinc-950 text-zinc-300 text-micro leading-relaxed rounded-xl p-3.5 overflow-x-auto font-mono whitespace-pre-wrap break-words">{`---
 title: "My Project"
 status: "active"        # active | paused | shipped
 description: "One-line summary shown on lab index card."
@@ -406,17 +406,17 @@ tech: [Next.js, FastAPI, PostgreSQL]
                 { what: "status: shipped", detail: "Indigo badge. Sorted last. Use when the project is complete and deployed.", color: "indigo" },
               ].map(({ what, detail }) => (
                 <div key={what} className="border border-border-subtle rounded-lg p-2.5 space-y-0.5">
-                  <p className="font-mono text-[11px] font-semibold text-fg-muted">{what}</p>
-                  <p className="text-[10px] text-fg-faint leading-relaxed">{detail}</p>
+                  <p className="font-mono text-micro font-semibold text-fg-muted">{what}</p>
+                  <p className="text-nano text-fg-faint leading-relaxed">{detail}</p>
                 </div>
               ))}
 
               <div className="border border-amber-200 dark:border-amber-800 bg-amber-50 dark:bg-amber-950/50 rounded-lg p-2.5">
-                <p className="text-[11px] font-semibold text-amber-700 dark:text-amber-400">Always update updatedAt</p>
-                <p className="text-[10px] text-amber-600 dark:text-amber-500 leading-relaxed mt-0.5">The lab index card shows &ldquo;last updated [date]&rdquo;. Set it to today&apos;s date every time you make changes or the card will show a stale date.</p>
+                <p className="text-micro font-semibold text-amber-700 dark:text-amber-400">Always update updatedAt</p>
+                <p className="text-nano text-amber-600 dark:text-amber-500 leading-relaxed mt-0.5">The lab index card shows &ldquo;last updated [date]&rdquo;. Set it to today&apos;s date every time you make changes or the card will show a stale date.</p>
               </div>
 
-              <p className="text-[9px] font-bold uppercase tracking-widest text-fg-faint mt-3">Lab MDX components</p>
+              <p className="text-pico font-bold uppercase tracking-widest text-fg-faint mt-3">Lab MDX components</p>
               {[
                 {
                   what: "<Status status=\"active\" />",
@@ -440,22 +440,22 @@ tech: [Next.js, FastAPI, PostgreSQL]
                 },
               ].map(({ what, detail }) => (
                 <div key={what} className="border border-border-subtle rounded-lg p-2.5 space-y-0.5">
-                  <p className="font-mono text-[10px] font-semibold text-accent break-all">{what}</p>
-                  <p className="text-[10px] text-fg-faint leading-relaxed">{detail}</p>
+                  <p className="font-mono text-nano font-semibold text-accent break-all">{what}</p>
+                  <p className="text-nano text-fg-faint leading-relaxed">{detail}</p>
                 </div>
               ))}
 
-              <p className="text-[9px] font-bold uppercase tracking-widest text-fg-faint mt-2">Architecture diagrams</p>
-              <pre className="bg-zinc-950 text-zinc-300 text-[11px] leading-relaxed rounded-xl p-3.5 overflow-x-auto font-mono whitespace-pre-wrap break-words">{`\`\`\`arch
+              <p className="text-pico font-bold uppercase tracking-widest text-fg-faint mt-2">Architecture diagrams</p>
+              <pre className="bg-zinc-950 text-zinc-300 text-micro leading-relaxed rounded-xl p-3.5 overflow-x-auto font-mono whitespace-pre-wrap break-words">{`\`\`\`arch
 ┌─────────────┐     ┌─────────────┐
 │  Frontend   │────▶│   Backend   │
 └─────────────┘     └─────────────┘
 \`\`\``}</pre>
-              <p className="text-[10px] text-fg-faint italic leading-relaxed">
+              <p className="text-nano text-fg-faint italic leading-relaxed">
                 Always use fenced <span className="font-mono bg-surface-raised px-1 rounded">```arch</span> blocks for diagrams, never a JSX component. Characters like <span className="font-mono bg-surface-raised px-1 rounded">&lt;</span>, <span className="font-mono bg-surface-raised px-1 rounded">&gt;</span>, and <span className="font-mono bg-surface-raised px-1 rounded">{"{}"}</span> inside JSX children cause an MDX acorn parse error.
               </p>
 
-              <p className="text-[9px] font-bold uppercase tracking-widest text-fg-faint mt-2">Typical update workflow</p>
+              <p className="text-pico font-bold uppercase tracking-widest text-fg-faint mt-2">Typical update workflow</p>
               {[
                 { what: "Create a new lab entry", detail: "Add frontend/src/content/lab/my-project.mdx with required frontmatter → commit + push → deploys automatically." },
                 { what: "Update an existing entry", detail: "Edit the MDX file, update updatedAt in frontmatter → commit + push. No sync script needed, lab files are read directly at build time." },
@@ -463,8 +463,8 @@ tech: [Next.js, FastAPI, PostgreSQL]
                 { what: "Chatbot indexing", detail: "Lab entries are indexed into ChromaDB via lab.json (auto-generated by sync-knowledge.mjs on every push). Avocado can answer questions about active lab projects, tech stack, and decisions." },
               ].map(({ what, detail }) => (
                 <div key={what} className="border border-border-subtle rounded-lg p-2.5 space-y-0.5">
-                  <p className="text-[11px] font-semibold text-fg-muted">{what}</p>
-                  <p className="text-[10px] text-fg-faint leading-relaxed">{detail}</p>
+                  <p className="text-micro font-semibold text-fg-muted">{what}</p>
+                  <p className="text-nano text-fg-faint leading-relaxed">{detail}</p>
                 </div>
               ))}
             </div>
@@ -472,10 +472,10 @@ tech: [Next.js, FastAPI, PostgreSQL]
             {/* Section 3 — Deploy Pipeline */}
             <div className="space-y-2">
               <div className="flex items-center gap-2 mb-1">
-                <span className="text-[10px] font-bold uppercase tracking-widest text-accent">3 · Deploy Pipeline (auto)</span>
+                <span className="text-nano font-bold uppercase tracking-widest text-accent">3 · Deploy Pipeline (auto)</span>
                 <div className="flex-1 h-px bg-border-subtle" />
               </div>
-              <p className="text-[10px] text-fg-faint leading-relaxed">Everything is automated, just commit and push.</p>
+              <p className="text-nano text-fg-faint leading-relaxed">Everything is automated, just commit and push.</p>
               {[
                 {
                   what: "Update portfolio data",
@@ -503,8 +503,8 @@ tech: [Next.js, FastAPI, PostgreSQL]
                 },
               ].map(({ what, detail }) => (
                 <div key={what} className="border border-border-subtle rounded-lg p-2.5 space-y-0.5">
-                  <p className="text-[11px] font-semibold text-fg-muted">{what}</p>
-                  <p className="text-[10px] text-fg-faint leading-relaxed">{detail}</p>
+                  <p className="text-micro font-semibold text-fg-muted">{what}</p>
+                  <p className="text-nano text-fg-faint leading-relaxed">{detail}</p>
                 </div>
               ))}
             </div>
@@ -512,10 +512,10 @@ tech: [Next.js, FastAPI, PostgreSQL]
             {/* Section 4 — Blog Engagement */}
             <div className="space-y-2">
               <div className="flex items-center gap-2 mb-1">
-                <span className="text-[10px] font-bold uppercase tracking-widest text-accent">4 · Blog Engagement</span>
+                <span className="text-nano font-bold uppercase tracking-widest text-accent">4 · Blog Engagement</span>
                 <div className="flex-1 h-px bg-border-subtle" />
               </div>
-              <p className="text-[10px] text-fg-faint leading-relaxed">Tracked automatically. No config needed for new posts, engagement starts recording as soon as a reader opens the post.</p>
+              <p className="text-nano text-fg-faint leading-relaxed">Tracked automatically. No config needed for new posts, engagement starts recording as soon as a reader opens the post.</p>
               {[
                 {
                   what: "Views, unique per visitor per post",
@@ -539,8 +539,8 @@ tech: [Next.js, FastAPI, PostgreSQL]
                 },
               ].map(({ what, detail }) => (
                 <div key={what} className="border border-border-subtle rounded-lg p-2.5 space-y-0.5">
-                  <p className="text-[11px] font-semibold text-fg-muted">{what}</p>
-                  <p className="text-[10px] text-fg-faint leading-relaxed">{detail}</p>
+                  <p className="text-micro font-semibold text-fg-muted">{what}</p>
+                  <p className="text-nano text-fg-faint leading-relaxed">{detail}</p>
                 </div>
               ))}
             </div>
@@ -548,7 +548,7 @@ tech: [Next.js, FastAPI, PostgreSQL]
             {/* Section 5 — Avocado Chatbot */}
             <div className="space-y-2">
               <div className="flex items-center gap-2 mb-1">
-                <span className="text-[10px] font-bold uppercase tracking-widest text-accent">5 · Avocado Chatbot</span>
+                <span className="text-nano font-bold uppercase tracking-widest text-accent">5 · Avocado Chatbot</span>
                 <div className="flex-1 h-px bg-border-subtle" />
               </div>
               {[
@@ -582,8 +582,8 @@ tech: [Next.js, FastAPI, PostgreSQL]
                 },
               ].map(({ what, detail }) => (
                 <div key={what} className="border border-border-subtle rounded-lg p-2.5 space-y-0.5">
-                  <p className="text-[11px] font-semibold text-fg-muted">{what}</p>
-                  <p className="text-[10px] text-fg-faint leading-relaxed">{detail}</p>
+                  <p className="text-micro font-semibold text-fg-muted">{what}</p>
+                  <p className="text-nano text-fg-faint leading-relaxed">{detail}</p>
                 </div>
               ))}
             </div>
@@ -591,11 +591,11 @@ tech: [Next.js, FastAPI, PostgreSQL]
             {/* Section 6 — Environment Variables */}
             <div className="space-y-2">
               <div className="flex items-center gap-2 mb-1">
-                <span className="text-[10px] font-bold uppercase tracking-widest text-accent">6 · Environment Variables</span>
+                <span className="text-nano font-bold uppercase tracking-widest text-accent">6 · Environment Variables</span>
                 <div className="flex-1 h-px bg-border-subtle" />
               </div>
-              <p className="text-[10px] text-fg-faint mb-1">Backend vars → Railway → your backend service → Variables. Frontend vars → GitHub Actions secrets (used at build time).</p>
-              <p className="text-[9px] font-bold uppercase tracking-widest text-fg-faint mt-2 mb-1">Backend (Railway)</p>
+              <p className="text-nano text-fg-faint mb-1">Backend vars → Railway → your backend service → Variables. Frontend vars → GitHub Actions secrets (used at build time).</p>
+              <p className="text-pico font-bold uppercase tracking-widest text-fg-faint mt-2 mb-1">Backend (Railway)</p>
               {[
                 { key: "GOOGLE_API_KEY", detail: "Required. Google AI API key for Gemini. Chat endpoints return 503 without this." },
                 { key: "GEMINI_MODEL", detail: "Primary model. Default: gemini-2.5-flash. Change here to swap models without code changes." },
@@ -605,18 +605,18 @@ tech: [Next.js, FastAPI, PostgreSQL]
                 { key: "APP_ENV", detail: "dev or prod. Default: dev. Controls logging and debug behavior." },
               ].map(({ key, detail }) => (
                 <div key={key} className="border border-border-subtle rounded-lg p-2.5 space-y-0.5">
-                  <p className="font-mono text-[11px] font-semibold text-accent">{key}</p>
-                  <p className="text-[10px] text-fg-faint leading-relaxed">{detail}</p>
+                  <p className="font-mono text-micro font-semibold text-accent">{key}</p>
+                  <p className="text-nano text-fg-faint leading-relaxed">{detail}</p>
                 </div>
               ))}
-              <p className="text-[9px] font-bold uppercase tracking-widest text-fg-faint mt-3 mb-1">Frontend (GitHub Actions secrets / .env.local)</p>
+              <p className="text-pico font-bold uppercase tracking-widest text-fg-faint mt-3 mb-1">Frontend (GitHub Actions secrets / .env.local)</p>
               {[
                 { key: "NEXT_PUBLIC_API_BASE_URL", detail: "Backend URL the browser calls. Set to your Railway backend URL in production (e.g. https://your-backend.up.railway.app). Required, chat and blog stats break without it." },
                 { key: "NEXT_PUBLIC_BLOG_FONT", detail: "Blog reading font. Default: Source_Serif_4. Must match the font statically imported in frontend/src/app/layout.tsx." },
               ].map(({ key, detail }) => (
                 <div key={key} className="border border-border-subtle rounded-lg p-2.5 space-y-0.5">
-                  <p className="font-mono text-[11px] font-semibold text-accent">{key}</p>
-                  <p className="text-[10px] text-fg-faint leading-relaxed">{detail}</p>
+                  <p className="font-mono text-micro font-semibold text-accent">{key}</p>
+                  <p className="text-nano text-fg-faint leading-relaxed">{detail}</p>
                 </div>
               ))}
             </div>
@@ -624,8 +624,8 @@ tech: [Next.js, FastAPI, PostgreSQL]
 
           {/* Quick card */}
           <div className="rounded-xl border border-border bg-surface-raised p-4">
-            <p className="text-[11px] font-bold uppercase tracking-wider text-fg-faint mb-3">Quick card</p>
-            <div className="space-y-1.5 font-mono text-[10px] text-fg-muted">
+            <p className="text-micro font-bold uppercase tracking-wider text-fg-faint mb-3">Quick card</p>
+            <div className="space-y-1.5 font-mono text-nano text-fg-muted">
               {[
                 ["Image",       "![alt](/blog/f.jpg)"],
                 ["Caption",     "![alt](/blog/f.jpg \"cap\")"],

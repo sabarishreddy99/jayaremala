@@ -19,7 +19,7 @@ function CopyBlock({ label, code }: { label: string; code: string }) {
   return (
     <div className="rounded-xl border border-border bg-surface overflow-hidden">
       <div className="flex items-center justify-between border-b border-border px-3 py-1.5">
-        <span className="text-[10px] font-semibold uppercase tracking-[0.14em] text-fg-faint">{label}</span>
+        <span className="text-nano font-semibold uppercase tracking-[0.14em] text-fg-faint">{label}</span>
         <button
           onClick={() => {
             navigator.clipboard.writeText(code).then(() => {
@@ -27,12 +27,12 @@ function CopyBlock({ label, code }: { label: string; code: string }) {
               setTimeout(() => setCopied(false), 1500);
             });
           }}
-          className="text-[10px] font-medium text-accent hover:text-accent-hover transition-colors"
+          className="text-nano font-medium text-accent hover:text-accent-hover transition-colors"
         >
           {copied ? "Copied" : "Copy"}
         </button>
       </div>
-      <pre className="overflow-x-auto px-3 py-2.5 text-[11px] leading-relaxed font-mono text-fg-muted whitespace-pre">
+      <pre className="overflow-x-auto px-3 py-2.5 text-micro leading-relaxed font-mono text-fg-muted whitespace-pre">
         {code}
       </pre>
     </div>
@@ -101,13 +101,13 @@ export default function McpExplorer() {
     <div className="space-y-10">
       {/* Connect config */}
       <section>
-        <h2 className="text-[11px] font-bold uppercase tracking-[0.16em] text-fg-faint mb-1">
+        <h2 className="text-micro font-bold uppercase tracking-[0.16em] text-fg-faint mb-1">
           Connect your AI client
         </h2>
         <p className="text-sm text-fg-muted mb-4">
           Point Claude Desktop or Cursor at the server below, then ask your model about Jaya. It will
           call these tools directly. Endpoint:{" "}
-          <code className="rounded bg-surface-raised px-1.5 py-0.5 text-[12px] font-mono text-accent break-all">
+          <code className="rounded bg-surface-raised px-1.5 py-0.5 text-mini font-mono text-accent break-all">
             {mcpUrl}
           </code>
         </p>
@@ -119,7 +119,7 @@ export default function McpExplorer() {
 
       {/* Live playground */}
       <section>
-        <h2 className="text-[11px] font-bold uppercase tracking-[0.16em] text-fg-faint mb-1">
+        <h2 className="text-micro font-bold uppercase tracking-[0.16em] text-fg-faint mb-1">
           Live playground
         </h2>
         <p className="text-sm text-fg-muted mb-4">
@@ -143,7 +143,7 @@ export default function McpExplorer() {
                 <button
                   key={t.name}
                   onClick={() => { setActive(t.name); setArgs({}); setResult(null); }}
-                  className={`text-left rounded-lg px-3 py-2 text-[12px] font-mono whitespace-nowrap transition-colors ${
+                  className={`text-left rounded-lg px-3 py-2 text-mini font-mono whitespace-nowrap transition-colors ${
                     active === t.name
                       ? "bg-accent text-white"
                       : "bg-surface border border-border text-fg-muted hover:border-accent/50 hover:text-accent"
@@ -158,13 +158,13 @@ export default function McpExplorer() {
             <div className="rounded-xl border border-border bg-surface p-4 min-w-0">
               {activeTool && (
                 <>
-                  <p className="text-[13px] text-fg-muted leading-relaxed mb-3">{activeTool.description}</p>
+                  <p className="text-fine text-fg-muted leading-relaxed mb-3">{activeTool.description}</p>
                   <div className="space-y-2 mb-3">
                     {Object.entries(activeTool.parameters.properties ?? {}).map(([key, p]) => {
                       const required = activeTool.parameters.required?.includes(key);
                       return (
                         <label key={key} className="block">
-                          <span className="text-[11px] font-medium text-fg-subtle">
+                          <span className="text-micro font-medium text-fg-subtle">
                             {key}
                             {required && <span className="text-accent"> *</span>}
                             <span className="text-fg-faint font-mono"> : {p.type}</span>
@@ -173,25 +173,25 @@ export default function McpExplorer() {
                             value={args[key] ?? ""}
                             onChange={(e) => setArgs((a) => ({ ...a, [key]: e.target.value }))}
                             placeholder={p.description ?? ""}
-                            className="mt-1 w-full rounded-lg border border-border bg-bg px-3 py-1.5 text-[13px] text-fg placeholder:text-fg-faint focus:border-accent focus:outline-none"
+                            className="mt-1 w-full rounded-lg border border-border bg-bg px-3 py-1.5 text-fine text-fg placeholder:text-fg-faint focus:border-accent focus:outline-none"
                           />
                         </label>
                       );
                     })}
                     {Object.keys(activeTool.parameters.properties ?? {}).length === 0 && (
-                      <p className="text-[11px] text-fg-faint italic">No parameters. Just run it.</p>
+                      <p className="text-micro text-fg-faint italic">No parameters. Just run it.</p>
                     )}
                   </div>
                   <button
                     onClick={run}
                     disabled={running}
-                    className="inline-flex items-center gap-1.5 rounded-lg bg-accent px-3.5 py-1.5 text-[12px] font-semibold text-white hover:bg-accent-hover disabled:opacity-60 transition-colors"
+                    className="inline-flex items-center gap-1.5 rounded-lg bg-accent px-3.5 py-1.5 text-mini font-semibold text-white hover:bg-accent-hover disabled:opacity-60 transition-colors"
                   >
                     {running ? "Running…" : "Run tool"}
                   </button>
 
                   {result && (
-                    <pre className="mt-3 max-h-72 overflow-auto rounded-lg border border-border bg-bg p-3 text-[11px] leading-relaxed font-mono text-fg-muted whitespace-pre-wrap break-words">
+                    <pre className="mt-3 max-h-72 overflow-auto rounded-lg border border-border bg-bg p-3 text-micro leading-relaxed font-mono text-fg-muted whitespace-pre-wrap break-words">
                       {result}
                     </pre>
                   )}

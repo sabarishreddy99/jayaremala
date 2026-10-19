@@ -20,11 +20,11 @@ export default function ExperiencePage() {
   const isActive = experience.some((e) => e.end === "Present");
 
   return (
-    <div className="mx-auto w-full max-w-4xl lg:max-w-5xl xl:max-w-6xl px-4 sm:px-6 xl:px-8 py-12 sm:py-16">
+    <div className="mx-auto w-full max-w-4xl lg:max-w-5xl xl:max-w-6xl px-gutter xl:px-8 py-section">
 
       {/* Header */}
-      <header className="mb-12 sm:mb-16 relative">
-        <p className="text-[11px] font-medium tracking-wide text-fg-subtle mb-3">Career · Timeline</p>
+      <header className="mb-rhythm relative">
+        <p className="text-micro font-medium tracking-wide text-fg-subtle mb-3">Career · Timeline</p>
 
         <div className="flex items-baseline gap-3 mb-2">
           <h1 className="display-serif display-md text-fg">Experience</h1>
@@ -39,16 +39,16 @@ export default function ExperiencePage() {
         {/* Stat chips */}
         <div className="flex flex-wrap gap-2 mt-4">
           {isActive && (
-            <span className="inline-flex items-center gap-1.5 text-[11px] font-medium text-accent bg-accent-light border border-accent/30 rounded-full px-3 py-1">
+            <span className="inline-flex items-center gap-1.5 text-micro font-medium text-accent bg-accent-light border border-accent/30 rounded-full px-3 py-1">
               <span className="w-1.5 h-1.5 rounded-full bg-accent animate-pulse" />
               Currently active
             </span>
           )}
-          <span className="inline-flex items-center gap-1.5 text-[11px] font-medium text-accent bg-accent-light border border-border rounded-full px-3 py-1">
+          <span className="inline-flex items-center gap-1.5 text-micro font-medium text-accent bg-accent-light border border-border rounded-full px-3 py-1">
             <span className="w-1.5 h-1.5 rounded-full bg-accent" />
             {experience.length} roles
           </span>
-          <span className="inline-flex items-center text-[11px] font-medium text-fg-muted bg-surface border border-border rounded-full px-3 py-1">
+          <span className="inline-flex items-center text-micro font-medium text-fg-muted bg-surface border border-border rounded-full px-3 py-1">
             {uniqueCompanies} companies
           </span>
         </div>
@@ -90,17 +90,17 @@ export default function ExperiencePage() {
                         <p className="text-sm font-medium text-accent">{job.company}</p>
                       </div>
                       <div className="text-right shrink-0 lg:text-left lg:mt-3">
-                        <span className="inline-block rounded-full border border-border px-3 py-0.5 text-[11px] font-medium text-fg-muted">
+                        <span className="inline-block rounded-full border border-border px-3 py-0.5 text-micro font-medium text-fg-muted">
                           {job.start} – {job.end}
                         </span>
-                        <p className="text-[11px] text-fg-faint mt-0.5">{job.location}</p>
+                        <p className="text-micro text-fg-faint mt-0.5">{job.location}</p>
                       </div>
                     </div>
 
                     {job.tech && (
                       <div className="flex flex-wrap gap-1.5 mb-4 lg:mb-0 lg:mt-4">
                         {job.tech.split(", ").map((t) => (
-                          <span key={t} className="rounded-full border border-border px-2.5 py-0.5 text-[10px] font-medium text-fg-subtle tracking-wide">
+                          <span key={t} className="rounded-full border border-border px-2.5 py-0.5 text-nano font-medium text-fg-subtle tracking-wide">
                             {t}
                           </span>
                         ))}

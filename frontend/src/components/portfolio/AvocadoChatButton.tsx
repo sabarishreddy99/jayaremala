@@ -139,12 +139,12 @@ export default function AvocadoChatButton() {
                   </div>
 
                   <div>
-                    <p className="text-[13px] font-semibold leading-none text-fg">
+                    <p className="text-fine font-semibold leading-none text-fg">
                       Ask Avocado
                     </p>
                     <div className="flex items-center gap-1.5 mt-1.5">
                       <span className="h-1.5 w-1.5 rounded-full bg-accent animate-pulse shrink-0" />
-                      <span className="font-mono text-[9px] tracking-[0.1em] uppercase text-fg-subtle">
+                      <span className="font-mono text-pico tracking-[0.1em] uppercase text-fg-subtle">
                         Online
                       </span>
                     </div>
@@ -171,7 +171,7 @@ export default function AvocadoChatButton() {
               />
 
               {/* Message */}
-              <p className="text-[12px] leading-[1.7] text-fg-muted mb-4">
+              <p className="text-mini leading-[1.7] text-fg-muted mb-4">
                 Ask me anything about Jaya, his projects, experience, or what makes him unique.
               </p>
 
@@ -180,7 +180,7 @@ export default function AvocadoChatButton() {
                 href="/chat"
                 onClick={closeCard}
                 className="btn-avo group flex w-full items-center justify-between rounded-panel
-                           px-4 py-2.5 text-[12px] font-semibold active:scale-[0.98]"
+                           px-4 py-2.5 text-mini font-semibold active:scale-[0.98]"
               >
                 <span className="flex items-center gap-1.5">
                   <SparkleIcon size={13} className="shrink-0" />

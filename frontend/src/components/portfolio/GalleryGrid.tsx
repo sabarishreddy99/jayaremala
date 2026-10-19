@@ -138,8 +138,8 @@ export default function GalleryGrid({ items }: { items: GalleryItem[] }) {
             <GalleryImage item={item} />
             {/* Caption overlay */}
             <div className="pointer-events-none absolute inset-x-0 bottom-0 translate-y-1 transform-gpu opacity-0 transition-[opacity,transform] duration-300 ease-out [backface-visibility:hidden] will-change-[opacity,transform] group-hover:translate-y-0 group-hover:opacity-100 bg-gradient-to-t from-black/75 to-transparent p-3">
-              <p className="text-[12px] font-semibold text-white leading-snug line-clamp-2">{item.title}</p>
-              {item.date && <p className="text-[10px] text-white/70 mt-0.5">{item.date}</p>}
+              <p className="text-mini font-semibold text-white leading-snug line-clamp-2">{item.title}</p>
+              {item.date && <p className="text-nano text-white/70 mt-0.5">{item.date}</p>}
             </div>
           </button>
         ))}
@@ -168,7 +168,7 @@ export default function GalleryGrid({ items }: { items: GalleryItem[] }) {
             <div className="mt-3 text-center max-w-2xl">
               <p className="text-sm font-semibold text-white">{shown[lightbox].title}</p>
               {shown[lightbox].caption && <p className="text-xs text-white/70 mt-1 leading-relaxed">{shown[lightbox].caption}</p>}
-              <p className="text-[10px] text-white/40 mt-2 tabular-nums">{lightbox + 1} / {shown.length}</p>
+              <p className="text-nano text-white/40 mt-2 tabular-nums">{lightbox + 1} / {shown.length}</p>
             </div>
           </div>
         </div>,
@@ -183,7 +183,7 @@ function GalleryImage({ item }: { item: GalleryItem }) {
   if (failed) {
     return (
       <div className="flex aspect-[4/3] items-center justify-center bg-surface-raised p-4">
-        <p className="text-[11px] font-medium text-fg-muted text-center">{item.title}</p>
+        <p className="text-micro font-medium text-fg-muted text-center">{item.title}</p>
       </div>
     );
   }
@@ -206,7 +206,7 @@ function FilterChip({ label, count, active, onClick, dismissible = false }: { la
         active ? "bg-accent text-white border-accent shadow-sm" : "bg-surface border-border text-fg-faint hover:text-fg hover:border-accent/50"
       }`}>
       {label}
-      <span className={`text-[10px] font-semibold rounded-full px-1.5 py-0.5 ${active ? "bg-white/20 text-white" : "bg-surface-raised text-fg-faint"}`}>{count}</span>
+      <span className={`text-nano font-semibold rounded-full px-1.5 py-0.5 ${active ? "bg-white/20 text-white" : "bg-surface-raised text-fg-faint"}`}>{count}</span>
       {dismissible && (
         <svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" className="-mr-0.5 opacity-80" aria-hidden>
           <path d="M18 6L6 18M6 6l12 12" />

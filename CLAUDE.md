@@ -204,7 +204,7 @@ docker compose -f infra/compose.yml up --build
   `stats.py` `tools.py`
 - `rag/` — `store.py` (Chroma + embeddings), `ingest.py` (hash-gated ingest),
   `graph.py`, `gv_rulebook.py` (gradeVITian regulation retrieval)
-- `db/` — SQLite access: `analytics.py` `blog_stats.py` `content.py` `gradevitian.py`
+- `db/` — SQLite access: `analytics.py` `answer_cache.py` `blog_stats.py` `content.py` `gradevitian.py`
 - `integrations/` — Google `calendar` / `drive` / `gmail` / `google_auth`, `digest`
 - `agent/tools.py` — the read-only tool surface shared by Agent mode and MCP
 - `obs/trace.py` — per-request tracing feeding the `/system` dashboard
@@ -231,6 +231,17 @@ docker compose -f infra/compose.yml up --build
 3. RRF merge → top 5 by score
 4. Inject as context into the model system prompt
 5. Return `{ reply, sources }`
+
+### Answer cache
+
+First-turn questions (no history; not calendar or resume, which use live data)
+are answered from `db/answer_cache.py` when asked before — exactly, or worded
+differently at cosine ≥ 0.95 — skipping retrieval and the LLM. Rows key on
+`rag.ingest.knowledge_version()`, so any content change retires them. After
+ingest, `prewarm_starter_answers()` generates the `/chat` starter-prompt answers.
+Those prompts live in **`backend/data/chat/starter_prompts.json`** (synced to
+`frontend/src/data/chat/`, never edit the copy) — deliberately outside
+`data/knowledge/` so they are not ingested as facts.
 
 ### Model fallback chain
 
@@ -323,8 +334,13 @@ detect-changes (paths-filter)
 │             └─ rsync out/ to Lightsail (the two subdomains)
 │             └─ sync-knowledge job commits generated JSON with [skip ci]
 └─ backend  → build image → push to GHCR → ssh Lightsail → infra/scripts/deploy.sh
-              (blue-green: health-check on :8001, then swap to :8000)
+              (blue-green: new image in the idle slot, 127.0.0.1:8000 or :8001;
+               nginx flips its upstream after /health passes, old one drains)
 ```
+
+The admin's live editors (blog, lab) own their posts in the content API and
+start a `workflow_dispatch` with `target: frontend` after a save, so the static
+site rebuilds from the API without redeploying the backend.
 
 The `paths-filter` block decides what deploys. **Keep it in step with what each
 job actually reads** — a missing entry means an edit silently ships nothing.

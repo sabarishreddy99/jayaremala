@@ -144,10 +144,10 @@ export default function NoteStack({ notes }: { notes: Note[] }) {
                   aria-current={on || undefined}
                   className="group flex w-full items-baseline gap-4 py-4 text-left"
                 >
-                  <span className="w-[5.5rem] shrink-0 font-mono text-[0.6875rem] uppercase tracking-[0.14em] text-fg-subtle">
+                  <span className="w-[5.5rem] shrink-0 font-mono text-micro uppercase tracking-[0.14em] text-fg-subtle">
                     {n.kind}
                   </span>
-                  <span className={`display-serif flex-1 text-[1.25rem] leading-snug transition-colors duration-300 ${on ? "text-fg" : "text-fg-faint group-hover:text-fg-muted"}`}>
+                  <span className={`display-serif flex-1 text-xl leading-snug transition-colors duration-300 ${on ? "text-fg" : "text-fg-faint group-hover:text-fg-muted"}`}>
                     {n.title}
                   </span>
                   <span aria-hidden className={`h-1.5 w-1.5 shrink-0 self-center rounded-full transition-colors ${on ? "bg-accent" : "bg-transparent"}`} />
@@ -204,11 +204,11 @@ export default function NoteStack({ notes }: { notes: Note[] }) {
                   <img src={n.image} alt="" draggable={false} className="h-36 w-full shrink-0 object-cover object-top sm:h-40" />
                 ) : (
                   <div aria-hidden className="note-band flex h-20 shrink-0 items-end px-6 pb-3 sm:px-7">
-                    <span className="font-mono text-[0.6875rem] uppercase tracking-[0.16em] opacity-70">{n.tags.slice(0, 2).map((t) => `#${t}`).join("  ")}</span>
+                    <span className="font-mono text-micro uppercase tracking-[0.16em] opacity-70">{n.tags.slice(0, 2).map((t) => `#${t}`).join("  ")}</span>
                   </div>
                 )}
                 <div className="flex flex-1 flex-col p-6 sm:p-7">
-                  <p className="font-mono text-[0.6875rem] uppercase tracking-[0.14em] opacity-75">
+                  <p className="font-mono text-micro uppercase tracking-[0.14em] opacity-75">
                     {n.kind} · {formatDate(n.date)} · {n.meta}
                   </p>
                   <h3 className="display-serif mt-3 text-[clamp(1.5rem,2.4vw,2rem)] leading-[1.1]">
@@ -225,7 +225,7 @@ export default function NoteStack({ notes }: { notes: Note[] }) {
                       </Link>
                     ) : n.title}
                   </h3>
-                  <p className="mt-3 line-clamp-3 text-[0.9375rem] leading-relaxed opacity-80">{n.description}</p>
+                  <p className="mt-3 line-clamp-3 text-body leading-relaxed opacity-80">{n.description}</p>
                   <span className="flex-1" />
                   {isTop && (
                     <span aria-hidden className="note-read mt-5 inline-flex w-fit items-center gap-1.5 text-sm font-semibold underline decoration-current/30 underline-offset-4">
@@ -241,7 +241,7 @@ export default function NoteStack({ notes }: { notes: Note[] }) {
 
         {notes.length > 1 && (
           <div className="mx-auto mt-10 flex max-w-[30rem] items-center justify-between">
-            <p className="font-mono text-[0.6875rem] uppercase tracking-[0.16em] text-fg-faint tabular-nums">
+            <p className="font-mono text-micro uppercase tracking-[0.16em] text-fg-faint tabular-nums">
               {String(top + 1).padStart(2, "0")} / {String(notes.length).padStart(2, "0")}
               <span className="ml-2 normal-case tracking-normal lg:hidden">· swipe the card</span>
             </p>

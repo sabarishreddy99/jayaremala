@@ -12,7 +12,7 @@ export default function ReliabilityStrip({ data }: { data: SystemData }) {
     <section className="space-y-3">
       <div className="flex flex-wrap items-center gap-3">
         <span
-          className={`inline-flex items-center gap-1.5 rounded-full border px-3 py-1 text-[11px] font-medium ${
+          className={`inline-flex items-center gap-1.5 rounded-full border px-3 py-1 text-micro font-medium ${
             healthy
               ? "border-accent/30 bg-accent-light text-accent"
               : "border-amber-300 dark:border-amber-800 bg-amber-50 dark:bg-amber-950/40 text-amber-700 dark:text-amber-400"
@@ -21,11 +21,11 @@ export default function ReliabilityStrip({ data }: { data: SystemData }) {
           <span className={`w-1.5 h-1.5 rounded-full ${healthy ? "bg-accent animate-pulse" : "bg-amber-500"}`} />
           {healthy ? "All systems operational" : "Degraded"}
         </span>
-        <span className="text-[11px] text-fg-faint font-mono">
+        <span className="text-micro text-fg-faint font-mono">
           {data.retrieval.embed_model} · {data.retrieval.embed_dim}d
         </span>
         {r.deploy_sha && (
-          <span className="text-[11px] text-fg-faint font-mono" title="Deployed commit">
+          <span className="text-micro text-fg-faint font-mono" title="Deployed commit">
             build {r.deploy_sha}
           </span>
         )}
@@ -44,7 +44,7 @@ export default function ReliabilityStrip({ data }: { data: SystemData }) {
       </div>
 
       {r.by_code.length > 0 && (
-        <p className="text-[11px] text-fg-faint">
+        <p className="text-micro text-fg-faint">
           Errors:{" "}
           {r.by_code.map((c, i) => (
             <span key={c.code} className="font-mono">

@@ -10,7 +10,7 @@ const STATUS_STYLES = {
 export function Status({ status }: { status: "active" | "shipped" | "paused" }) {
   const s = STATUS_STYLES[status] ?? STATUS_STYLES.active;
   return (
-    <span className={`not-prose inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full border text-[11px] font-semibold ${s.bg} ${s.text}`}>
+    <span className={`not-prose inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full border text-micro font-semibold ${s.bg} ${s.text}`}>
       <span className={`w-1.5 h-1.5 rounded-full ${s.dot} ${status === "active" ? "animate-pulse" : ""}`} />
       {s.label}
     </span>
@@ -27,7 +27,7 @@ function ArchBlock({ children }: { children: React.ReactNode }) {
         <span className="w-2 h-2 rounded-full bg-zinc-700 shrink-0" />
         <span className="w-2 h-2 rounded-full bg-zinc-700 shrink-0" />
         <span className="w-2 h-2 rounded-full bg-zinc-700 shrink-0" />
-        <span className="ml-2 text-[10px] text-zinc-500 font-mono uppercase tracking-widest">architecture</span>
+        <span className="ml-2 text-nano text-zinc-500 font-mono uppercase tracking-widest">architecture</span>
       </div>
       {/* Diagram scrolls independently — header stays fixed */}
       <div className="overflow-x-auto">
@@ -60,7 +60,7 @@ export function Decision({ date, title, children }: { date: string; title: strin
       </div>
       <div className="pb-6 flex-1 min-w-0">
         <div className="flex flex-wrap items-baseline gap-2 mb-1.5">
-          <span className="text-[10px] font-mono text-fg-faint">{date}</span>
+          <span className="text-nano font-mono text-fg-faint">{date}</span>
           <span className="text-sm font-semibold text-fg">{title}</span>
         </div>
         <div className="text-sm text-fg-muted leading-relaxed">{children}</div>
@@ -78,7 +78,7 @@ export function Update({ date, children }: { date: string; children: React.React
         <div className="w-px flex-1 bg-border-subtle mt-1" />
       </div>
       <div className="pb-5 flex-1 min-w-0">
-        <span className="text-[10px] font-mono text-fg-faint block mb-1">{date}</span>
+        <span className="text-nano font-mono text-fg-faint block mb-1">{date}</span>
         <div className="text-sm text-fg-muted leading-relaxed">{children}</div>
       </div>
     </div>
@@ -91,7 +91,7 @@ export function Stack({ items }: { items: string[] }) {
   return (
     <div className="not-prose flex flex-wrap gap-1.5 my-4">
       {list.map((item) => (
-        <span key={item} className="px-2.5 py-1 rounded-md bg-surface-raised text-fg-muted text-[11px] font-mono font-medium border border-border">
+        <span key={item} className="px-2.5 py-1 rounded-md bg-surface-raised text-fg-muted text-micro font-mono font-medium border border-border">
           {item}
         </span>
       ))}
@@ -104,7 +104,7 @@ export function Metric({ value, label }: { value: string; label: string }) {
   return (
     <div className="not-prose inline-flex flex-col items-center px-4 py-3 rounded-xl border border-border bg-surface text-center">
       <span className="text-xl font-bold text-fg leading-none">{value}</span>
-      <span className="text-[10px] text-fg-faint mt-1 font-medium uppercase tracking-wider">{label}</span>
+      <span className="text-nano text-fg-faint mt-1 font-medium uppercase tracking-wider">{label}</span>
     </div>
   );
 }

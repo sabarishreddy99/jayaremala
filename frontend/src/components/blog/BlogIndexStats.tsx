@@ -58,7 +58,7 @@ function CardShareButton({ slug, title }: { slug: string; title: string }) {
       title={copied ? "Link copied!" : "Share post"}
       className="flex items-center gap-1 shrink-0 rounded-full px-2 py-1
                  text-current opacity-90 hover:opacity-100 hover:bg-current/10
-                 transition-colors font-mono text-[0.6875rem]"
+                 transition-colors font-mono text-micro"
     >
       {copied ? (
         <>
@@ -93,30 +93,40 @@ function formatCount(n: number): string {
   return String(n);
 }
 
-export function BlogIndexStats({ summary }: { summary: Summary | null }) {
-  if (!summary || (summary.total_claps === 0 && summary.total_views === 0)) return null;
+/**
+ * Totals for the posts on the page. The analytics summary also keeps rows for
+ * posts since deleted, so views, claps and the post count are taken over the
+ * live slugs only, or the pills would disagree with the list below them.
+ */
+export function BlogIndexStats({ summary, slugs }: { summary: Summary | null; slugs: string[] }) {
+  if (!summary) return null;
+  const live = new Set(slugs);
+  const rows = (summary.posts ?? []).filter((p) => live.has(p.slug));
+  const total_views = rows.reduce((n, p) => n + p.views, 0);
+  const total_claps = rows.reduce((n, p) => n + p.claps, 0);
+  if (total_claps === 0 && total_views === 0) return null;
 
   return (
     <div className="flex flex-wrap items-center gap-2 mt-4 mb-8">
-      {summary.total_views > 0 && (
-        <span className="inline-flex items-center gap-1.5 text-[11px] font-medium text-fg-muted bg-surface border border-border rounded-full px-3 py-1">
+      {total_views > 0 && (
+        <span className="inline-flex items-center gap-1.5 text-micro font-medium text-fg-muted bg-surface border border-border rounded-full px-3 py-1">
           <svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" className="text-fg-faint">
             <path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"/><circle cx="12" cy="12" r="3"/>
           </svg>
-          {formatCount(summary.total_views)} views
+          {formatCount(total_views)} views
         </span>
       )}
-      {summary.total_claps > 0 && (
-        <span className="inline-flex items-center gap-1.5 text-[11px] font-medium text-fg-muted bg-surface border border-border rounded-full px-3 py-1">
+      {total_claps > 0 && (
+        <span className="inline-flex items-center gap-1.5 text-micro font-medium text-fg-muted bg-surface border border-border rounded-full px-3 py-1">
           <svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" className="text-fg-faint">
             <path d="M14 9V5a3 3 0 0 0-3-3l-4 9v11h11.28a2 2 0 0 0 2-1.7l1.38-9a2 2 0 0 0-2-2.3z"/>
             <path d="M7 22H4a2 2 0 0 1-2-2v-7a2 2 0 0 1 2-2h3"/>
           </svg>
-          {formatCount(summary.total_claps)} claps
+          {formatCount(total_claps)} claps
         </span>
       )}
-      <span className="inline-flex items-center text-[11px] font-medium text-fg-muted bg-surface border border-border rounded-full px-3 py-1">
-        {summary.posts.length} posts
+      <span className="inline-flex items-center text-micro font-medium text-fg-muted bg-surface border border-border rounded-full px-3 py-1">
+        {slugs.length} {slugs.length === 1 ? "post" : "posts"}
       </span>
     </div>
   );
@@ -134,7 +144,7 @@ export function BlogPostStats({ slug, slugMap }: { slug: string; slugMap: Summar
             <path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"/>
             <circle cx="12" cy="12" r="3"/>
           </svg>
-          <span className="text-[10px] text-fg-faint">{formatCount(post.views)}</span>
+          <span className="text-nano text-fg-faint">{formatCount(post.views)}</span>
         </div>
       )}
       {post.claps > 0 && (
@@ -143,7 +153,7 @@ export function BlogPostStats({ slug, slugMap }: { slug: string; slugMap: Summar
             <path d="M14 9V5a3 3 0 0 0-3-3l-4 9v11h11.28a2 2 0 0 0 2-1.7l1.38-9a2 2 0 0 0-2-2.3z"/>
             <path d="M7 22H4a2 2 0 0 1-2-2v-7a2 2 0 0 1 2-2h3"/>
           </svg>
-          <span className="text-[10px] text-fg-faint">{formatCount(post.claps)}</span>
+          <span className="text-nano text-fg-faint">{formatCount(post.claps)}</span>
         </div>
       )}
     </div>
@@ -238,7 +248,7 @@ export function BlogPostList({ posts, summary }: { posts: PostMeta[]; summary: S
       {/* Sort controls */}
       {showFilters && (
       <div className="flex flex-wrap items-center gap-x-3 gap-y-2 mb-5">
-        <span className="text-[10px] font-bold uppercase tracking-widest text-fg-faint shrink-0">Sort</span>
+        <span className="text-nano font-bold uppercase tracking-widest text-fg-faint shrink-0">Sort</span>
         <div className="flex flex-wrap gap-1.5">
           {([
             { key: "latest"  as const, label: "Latest",  icon: (
@@ -261,7 +271,7 @@ export function BlogPostList({ posts, summary }: { posts: PostMeta[]; summary: S
               key={key}
               onClick={() => setSort(key)}
               aria-pressed={sort === key}
-              className={`inline-flex items-center gap-1.5 rounded-full px-3 py-1.5 text-[11px] font-medium transition-colors ${
+              className={`inline-flex items-center gap-1.5 rounded-full px-3 py-1.5 text-micro font-medium transition-colors ${
                 sort === key
                   ? "bg-accent text-accent-fg"
                   : "border border-border bg-surface text-fg-muted hover:border-fg-muted hover:text-fg"
@@ -281,7 +291,7 @@ export function BlogPostList({ posts, summary }: { posts: PostMeta[]; summary: S
         <div className="flex flex-nowrap sm:flex-wrap overflow-x-auto sm:overflow-x-visible gap-2 mb-8 pb-1 sm:pb-0">
           <button
             onClick={() => setActiveTag(null)}
-            className={`shrink-0 rounded-full px-3 py-1.5 text-[11px] font-medium transition-colors ${
+            className={`shrink-0 rounded-full px-3 py-1.5 text-micro font-medium transition-colors ${
               !activeTag
                 ? "bg-accent text-accent-fg"
                 : "border border-border bg-surface text-fg-muted hover:border-fg-muted hover:text-fg"
@@ -293,7 +303,7 @@ export function BlogPostList({ posts, summary }: { posts: PostMeta[]; summary: S
             <button
               key={tag}
               onClick={() => setActiveTag(activeTag === tag ? null : tag)}
-              className={`shrink-0 rounded-full px-3 py-1.5 text-[11px] font-medium transition-colors ${
+              className={`shrink-0 rounded-full px-3 py-1.5 text-micro font-medium transition-colors ${
                 activeTag === tag
                   ? "bg-accent text-white border border-accent"
                   : "border border-border bg-surface text-fg-muted hover:border-accent hover:text-accent"
@@ -336,7 +346,7 @@ export function BlogPostList({ posts, summary }: { posts: PostMeta[]; summary: S
                   description={p.description}
                   eyebrow={<>Blog · {formatNoteDate(p.publishedAt ?? p.date)}{p.readingTime ? <> · {p.readingTime} min read</> : null}</>}
                   footer={
-                    <span className="relative z-10 flex shrink-0 items-center gap-2.5 font-mono text-[0.6875rem] opacity-75">
+                    <span className="relative z-10 flex shrink-0 items-center gap-2.5 font-mono text-micro opacity-75">
                       {postStats && postStats.views > 0 && (
                         <span className="flex items-center gap-1" title="Views">
                           <svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden>
@@ -380,7 +390,7 @@ export function BlogSection({ posts }: { posts: PostMeta[] }) {
 
   return (
     <>
-      <BlogIndexStats summary={summary} />
+      <BlogIndexStats summary={summary} slugs={posts.map((p) => p.slug)} />
       <BlogPostList posts={posts} summary={summary} />
     </>
   );

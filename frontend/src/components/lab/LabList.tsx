@@ -97,7 +97,7 @@ export default function LabList({ entries }: { entries: LabMeta[] }) {
             }`}
           >
             All
-            <span className={`text-[10px] font-semibold rounded-sm px-1.5 py-0.5 ${
+            <span className={`text-nano font-semibold rounded-sm px-1.5 py-0.5 ${
               !activeStatus ? "bg-bg/20 text-bg" : "bg-surface-raised text-fg-faint"
             }`}>{entries.length}</span>
           </button>
@@ -116,7 +116,7 @@ export default function LabList({ entries }: { entries: LabMeta[] }) {
               >
                 <span className={`w-1.5 h-1.5 rounded-full ${isActive ? "bg-white/80" : s.dot}`} />
                 {s.label}
-                <span className={`text-[10px] font-semibold rounded-sm px-1.5 py-0.5 ${
+                <span className={`text-nano font-semibold rounded-sm px-1.5 py-0.5 ${
                   isActive ? "bg-white/20 text-white" : "bg-surface-raised text-fg-faint"
                 }`}>{count}</span>
               </button>
@@ -140,13 +140,13 @@ export default function LabList({ entries }: { entries: LabMeta[] }) {
                   description={entry.description}
                   eyebrow={<>Lab{entry.startedAt ? <> · {formatMonth(entry.startedAt)} → {formatMonth(entry.updatedAt)}</> : null}</>}
                   badge={
-                    <span className="inline-flex items-center gap-1.5 rounded-full bg-bg/85 px-2.5 py-0.5 font-mono text-[0.6875rem] text-fg-muted backdrop-blur-sm">
+                    <span className="inline-flex items-center gap-1.5 rounded-full bg-bg/85 px-2.5 py-0.5 font-mono text-micro text-fg-muted backdrop-blur-sm">
                       <span className={`h-1.5 w-1.5 rounded-full ${s.dot}`} />
                       {s.label}
                     </span>
                   }
                   footer={
-                    <span className="min-w-0 truncate font-mono text-[0.6875rem] opacity-70">
+                    <span className="min-w-0 truncate font-mono text-micro opacity-70">
                       {entry.tech.slice(0, 3).join(" · ")}
                     </span>
                   }

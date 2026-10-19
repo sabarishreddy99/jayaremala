@@ -20,10 +20,10 @@ export default function EducationPage() {
   const gradYear     = primaryEdu?.end?.split(" ").pop() ?? "";
 
   return (
-    <div className="mx-auto w-full max-w-4xl lg:max-w-5xl xl:max-w-6xl px-4 sm:px-6 xl:px-8 py-12 sm:py-16">
+    <div className="mx-auto w-full max-w-4xl lg:max-w-5xl xl:max-w-6xl px-gutter xl:px-8 py-section">
 
       {/* Header */}
-      <header className="mb-12 sm:mb-16 relative">
+      <header className="mb-rhythm relative">
         {/* Decorative bloom */}
         <div
           className="absolute -top-8 -right-8 w-72 h-72 rounded-full blur-3xl pointer-events-none -z-10"
@@ -31,7 +31,7 @@ export default function EducationPage() {
           aria-hidden
         />
 
-        <p className="text-[11px] font-medium tracking-wide text-fg-subtle mb-3">Background · Academia</p>
+        <p className="text-micro font-medium tracking-wide text-fg-subtle mb-3">Background · Academia</p>
 
         {/* Title with gradient glyph */}
         <div className="flex items-baseline gap-4 mb-2">
@@ -47,17 +47,17 @@ export default function EducationPage() {
         {/* Stat chips */}
         <div className="flex flex-wrap gap-2 mt-4">
           {primaryGPA && (
-            <span className="inline-flex items-center gap-1.5 text-[11px] font-semibold text-fg bg-surface-raised border border-border rounded-full px-3 py-1">
+            <span className="inline-flex items-center gap-1.5 text-micro font-semibold text-fg bg-surface-raised border border-border rounded-full px-3 py-1">
               <span className="w-1.5 h-1.5 rounded-full bg-fg" />
               GPA {primaryGPA}
             </span>
           )}
           {gradYear && (
-            <span className="inline-flex items-center text-[11px] font-medium text-fg-muted bg-surface border border-border rounded-full px-3 py-1">
+            <span className="inline-flex items-center text-micro font-medium text-fg-muted bg-surface border border-border rounded-full px-3 py-1">
               Class of {gradYear}
             </span>
           )}
-          <span className="inline-flex items-center text-[11px] font-medium text-fg-muted bg-surface border border-border rounded-full px-3 py-1">
+          <span className="inline-flex items-center text-micro font-medium text-fg-muted bg-surface border border-border rounded-full px-3 py-1">
             {education.length} institution{education.length !== 1 ? "s" : ""}
           </span>
         </div>
@@ -97,11 +97,11 @@ export default function EducationPage() {
                         <p className="text-xs text-fg-faint mt-0.5">{edu.school}</p>
                       </div>
                       <div className="flex flex-col items-end gap-1 flex-shrink-0 lg:flex-row lg:flex-wrap lg:items-center lg:mt-3">
-                        <span className="rounded-full border border-border px-3 py-0.5 text-[11px] font-medium text-fg-muted whitespace-nowrap">
+                        <span className="rounded-full border border-border px-3 py-0.5 text-micro font-medium text-fg-muted whitespace-nowrap">
                           {edu.start} – {edu.end}
                         </span>
                         {edu.gpa && (
-                          <span className="rounded-sm bg-surface-raised border border-border px-3 py-0.5 text-[11px] font-semibold text-fg whitespace-nowrap">
+                          <span className="rounded-sm bg-surface-raised border border-border px-3 py-0.5 text-micro font-semibold text-fg whitespace-nowrap">
                             GPA {edu.gpa}
                           </span>
                         )}
@@ -113,7 +113,7 @@ export default function EducationPage() {
                       <p className="text-sm font-semibold text-accent">
                         {edu.degree}, {edu.field}
                       </p>
-                      <span className="flex items-center gap-1 text-[11px] text-fg-faint">
+                      <span className="flex items-center gap-1 text-micro text-fg-faint">
                         <svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" className="flex-shrink-0">
                           <path d="M21 10c0 7-9 13-9 13S3 17 3 10a9 9 0 0 1 18 0z"/>
                           <circle cx="12" cy="10" r="3"/>

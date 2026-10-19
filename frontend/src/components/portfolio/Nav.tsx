@@ -300,10 +300,10 @@ export default function Nav() {
                             {it.icon}
                           </span>
                           <span className="min-w-0">
-                            <span className={`block text-[13px] leading-tight ${active ? "text-fg font-semibold" : "text-fg-muted group-hover/item:text-fg font-medium"}`}>
+                            <span className={`block text-fine leading-tight ${active ? "text-fg font-semibold" : "text-fg-muted group-hover/item:text-fg font-medium"}`}>
                               {it.label}
                             </span>
-                            <span className="block text-[11px] leading-tight text-fg-faint mt-0.5">
+                            <span className="block text-micro leading-tight text-fg-faint mt-0.5">
                               {it.desc}
                             </span>
                           </span>
@@ -326,7 +326,7 @@ export default function Nav() {
               <circle cx="11" cy="11" r="8"/><path d="m21 21-4.35-4.35"/>
             </svg>
             <span className="text-fg-faint group-hover/search:text-fg-muted transition-colors">Search…</span>
-            <kbd className="ml-auto rounded-md border border-border bg-bg px-1.5 py-0.5 font-sans text-[10px] leading-none text-fg-faint">{isMac ? "⌘K" : "Ctrl K"}</kbd>
+            <kbd className="ml-auto rounded-md border border-border bg-bg px-1.5 py-0.5 font-sans text-nano leading-none text-fg-faint">{isMac ? "⌘K" : "Ctrl K"}</kbd>
           </button>
           <SoundToggle />
           <ThemeToggle />

@@ -83,7 +83,7 @@ export default function SectionIndicator() {
             className="group flex items-center gap-2.5"
           >
             <span
-              className={`text-[9px] font-semibold uppercase tracking-[0.18em]
+              className={`text-pico font-semibold uppercase tracking-[0.18em]
                           transition-all duration-200
                           ${isActive
                             ? "opacity-60 text-fg translate-x-0"

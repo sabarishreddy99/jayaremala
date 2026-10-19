@@ -36,7 +36,7 @@ function Column({
           aria-hidden
           className={`h-2 w-2 shrink-0 rounded-full ${isFor ? "bg-[var(--flesh)]" : "bg-[var(--pit)]"}`}
         />
-        <h3 className="font-mono text-[0.6875rem] uppercase tracking-[0.18em] opacity-75">
+        <h3 className="font-mono text-micro uppercase tracking-[0.18em] opacity-75">
           {heading}
         </h3>
       </div>
@@ -45,7 +45,7 @@ function Column({
         {items.map((o, i) => (
           <li key={o.term} className="flex min-w-0 gap-4">
             {isFor ? (
-              <span aria-hidden className="stance-term w-6 shrink-0 pt-1.5 font-mono text-[0.6875rem] tabular-nums opacity-80">
+              <span aria-hidden className="stance-term w-6 shrink-0 pt-1.5 font-mono text-micro tabular-nums opacity-80">
                 {String(i + 1).padStart(2, "0")}
               </span>
             ) : (
@@ -54,11 +54,11 @@ function Column({
               </span>
             )}
             <div className="min-w-0">
-              <p className={`display-serif text-[1.35rem] leading-snug sm:text-[1.5rem] ${isFor ? "stance-term" : ""}`}>
+              <p className={`display-serif text-2xl leading-snug ${isFor ? "stance-term" : ""}`}>
                 {!isFor && <span className="opacity-55">Don&rsquo;t </span>}
                 {isFor ? o.term : o.term.charAt(0).toLowerCase() + o.term.slice(1)}
               </p>
-              <p className="voice-serif mt-1.5 max-w-[46ch] text-[0.9375rem] leading-relaxed opacity-80">
+              <p className="voice-serif mt-1.5 max-w-[46ch] text-body leading-relaxed opacity-80">
                 {o.line}
               </p>
             </div>

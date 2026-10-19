@@ -206,3 +206,17 @@ if (existsSync(join(GV_BACKEND, GV_REGS))) {
   copyFileSync(join(GV_BACKEND, GV_REGS), join(GV_FRONTEND, GV_REGS));
   console.log(`sync: copied ${GV_REGS} → frontend/src/data/gradevitian/`);
 }
+
+// ── 5. Copy Avocado's starter prompts ─────────────────────────────────────────
+// One list for both sides: the /chat landing renders it, and the backend
+// pre-warms the answer cache from it. Kept out of data/knowledge/ so the
+// prompts are not ingested into the RAG corpus as if they were facts.
+const CHAT_BACKEND = join(__dirname, "../backend/data/chat");
+const CHAT_FRONTEND = join(__dirname, "../frontend/src/data/chat");
+const STARTERS = "starter_prompts.json";
+if (existsSync(join(CHAT_BACKEND, STARTERS))) {
+  JSON.parse(readFileSync(join(CHAT_BACKEND, STARTERS), "utf8")); // fail loudly on bad JSON
+  mkdirSync(CHAT_FRONTEND, { recursive: true });
+  copyFileSync(join(CHAT_BACKEND, STARTERS), join(CHAT_FRONTEND, STARTERS));
+  console.log(`sync: copied ${STARTERS} → frontend/src/data/chat/`);
+}

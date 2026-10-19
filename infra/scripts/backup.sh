@@ -4,7 +4,9 @@
 # Cron:  0 2 * * * /bin/bash /home/ubuntu/itsjaya/infra/scripts/backup.sh >> /data/logs/backup.log 2>&1
 set -euo pipefail
 
-S3_BUCKET="${ITSJAYA_BACKUP_BUCKET:-itsjaya-backups}"
+# Must match deploy.sh, which restores from this bucket. They used to default
+# to different buckets, so an unset variable meant backups nobody restored.
+S3_BUCKET="${ITSJAYA_BACKUP_BUCKET:-itsjaya-backups-analytics}"
 TIMESTAMP=$(date +"%Y-%m-%d_%H-%M-%S")
 CUTOFF=$(date -d '7 days ago' +%Y-%m-%d 2>/dev/null || date -v -7d +%Y-%m-%d)
 
@@ -19,11 +21,25 @@ backup_db() {
     return
   fi
 
-  local db_file
+  local db_file snapshot
   db_file=$(basename "$db_path")
+  # The databases run in WAL mode while the app writes to them: copying the
+  # .db file alone misses whatever is still in the -wal file and can catch a
+  # page mid-write. SQLite's online backup API takes a consistent snapshot.
+  snapshot="$(mktemp "/tmp/${db_file}.XXXXXX")"
+  python3 - "$db_path" "$snapshot" <<'PY'
+import sqlite3, sys
+src = sqlite3.connect(f"file:{sys.argv[1]}?mode=ro", uri=True)
+dst = sqlite3.connect(sys.argv[2])
+src.backup(dst)
+ok = dst.execute("PRAGMA integrity_check").fetchone()[0]
+dst.close(); src.close()
+sys.exit(0 if ok == "ok" else f"integrity_check: {ok}")
+PY
   echo "[backup] Uploading $db_file ..."
-  aws s3 cp "$db_path" "s3://${S3_BUCKET}/${s3_prefix}/${TIMESTAMP}_${db_file}"
-  aws s3 cp "$db_path" "s3://${S3_BUCKET}/${s3_prefix}/${latest_name}"
+  aws s3 cp "$snapshot" "s3://${S3_BUCKET}/${s3_prefix}/${TIMESTAMP}_${db_file}"
+  aws s3 cp "$snapshot" "s3://${S3_BUCKET}/${s3_prefix}/${latest_name}"
+  rm -f "$snapshot"
   echo "[backup] $db_file upload complete."
 
   echo "[backup] Pruning ${s3_prefix} backups older than $CUTOFF..."

@@ -19,7 +19,7 @@ export default function ChatPage() {
       <AvocadoBg />
 
       {/* ── Header ─────────────────────────────────────────────── */}
-      <header className="relative z-[60] shrink-0 px-4 sm:px-8 pt-3.5 pb-2">
+      <header className="relative z-[60] shrink-0 px-gutter pt-3.5 pb-2">
         <div className="mx-auto flex w-full max-w-2xl lg:max-w-3xl items-center justify-between">
 
           {/* Avocado identity — clear "who you're talking to" */}
@@ -27,7 +27,7 @@ export default function ChatPage() {
             <SeedAvatar size={32} />
             <div>
               <p className="display-serif text-lg text-fg leading-none">Avocado</p>
-              <p className="text-[10px] text-fg-faint leading-none mt-0.5">Jaya&apos;s AI · Ask me anything</p>
+              <p className="text-nano text-fg-faint leading-none mt-0.5">Jaya&apos;s AI · Ask me anything</p>
             </div>
           </div>
 

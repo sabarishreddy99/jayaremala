@@ -20,9 +20,9 @@ export const metadata: Metadata = {
 
 export default function SystemPage() {
   return (
-    <div className="mx-auto w-full max-w-4xl px-4 sm:px-6 py-12 sm:py-16">
+    <div className="mx-auto w-full max-w-4xl px-gutter py-section">
       <header className="mb-10">
-        <p className="text-[11px] font-medium tracking-wide text-fg-subtle mb-2">
+        <p className="text-micro font-medium tracking-wide text-fg-subtle mb-2">
           Live observability
         </p>
         <h1 className="display-serif display-md text-fg">

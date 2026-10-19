@@ -1,9 +1,11 @@
 from __future__ import annotations
 
-from fastapi import APIRouter, Request
+from fastapi import APIRouter, HTTPException, Request
 from pydantic import BaseModel, Field
 
+from app.core.limiter import client_ip
 from app.db import blog_stats
+from app.db import content as content_db
 
 router = APIRouter(prefix="/blog", tags=["blog"])
 
@@ -16,12 +18,15 @@ def _get_ip(request: Request) -> str:
     vid = request.headers.get("x-visitor-id", "").strip()
     if vid:
         return vid
-    return (
-        request.headers.get("x-forwarded-for", "")
-        .split(",")[0]
-        .strip()
-        or (request.client.host if request.client else "unknown")
-    )
+    return client_ip(request)
+
+
+def _require_published(slug: str) -> None:
+    """Views and claps are recorded only for a post that exists and is public, so
+    the stats tables cannot be filled with made-up slugs (or a draft's)."""
+    post = content_db.get_blog_post(slug)
+    if not post or not post.get("published"):
+        raise HTTPException(status_code=404, detail="Post not found")
 
 
 class ClapRequest(BaseModel):
@@ -30,11 +35,13 @@ class ClapRequest(BaseModel):
 
 @router.post("/{slug}/view")
 def record_view(slug: str, request: Request) -> dict:
+    _require_published(slug)
     return blog_stats.record_view(slug, _get_ip(request))
 
 
 @router.post("/{slug}/clap")
 def record_clap(slug: str, body: ClapRequest, request: Request) -> dict:
+    _require_published(slug)
     return blog_stats.record_clap(slug, _get_ip(request), body.count)
 
 

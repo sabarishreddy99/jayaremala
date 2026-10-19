@@ -4,6 +4,15 @@ on:
   push:
     branches: [main]
   workflow_dispatch:
+    inputs:
+      target:
+        # "frontend" is what the admin's live editors send after a save: the
+        # static site rebuilds from the content API (new post pages, sitemap,
+        # feed, search) without redeploying the backend that just saved it.
+        description: "What to deploy"
+        type: choice
+        options: [all, frontend]
+        default: all
 
 permissions:
   contents: write
@@ -46,6 +55,9 @@ jobs:
               - 'scripts/**'
               - 'backend/data/knowledge/*.json'
               - 'backend/data/gradevitian/regulations.json'
+              # Starter prompts: rendered on /chat (synced copy) AND pre-warmed
+              # into the answer cache by the backend — both jobs must ship.
+              - 'backend/data/chat/*.json'
             backend:
               - 'backend/src/**'
               - 'backend/Dockerfile'
@@ -54,6 +66,7 @@ jobs:
               - 'infra/**'
               - 'backend/data/knowledge/*.json'
               - 'backend/data/gradevitian/*.json'
+              - 'backend/data/chat/*.json'
               # Avocado and MCP read blog/lab/case-study text that
               # scripts/sync-knowledge.mjs generates from these, so a new post
               # or deck must rebuild the backend image too.
@@ -172,7 +185,7 @@ jobs:
 
   build-backend:
     needs: detect-changes
-    if: needs.detect-changes.outputs.backend == 'true' || github.event_name == 'workflow_dispatch'
+    if: needs.detect-changes.outputs.backend == 'true' || (github.event_name == 'workflow_dispatch' && inputs.target != 'frontend')
     runs-on: ubuntu-latest
     permissions:
       contents: read
@@ -209,7 +222,7 @@ jobs:
 
   deploy-backend:
     needs: [detect-changes, build-backend]
-    if: needs.detect-changes.outputs.backend == 'true' || github.event_name == 'workflow_dispatch'
+    if: needs.detect-changes.outputs.backend == 'true' || (github.event_name == 'workflow_dispatch' && inputs.target != 'frontend')
     runs-on: ubuntu-latest
     steps:
       - name: Deploy backend via SSH

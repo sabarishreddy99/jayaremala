@@ -157,7 +157,7 @@ export default function InstallPWA({
     ) : variant === "chip" ? (
       <button
         onClick={handleClick}
-        className="group inline-flex items-center gap-2 rounded-sm border border-border/60 bg-surface px-3.5 py-1.5 text-[11px] font-medium text-fg-muted transition-all hover:border-border-strong hover:text-fg dark:border-border-strong dark:bg-surface-raised"
+        className="group inline-flex items-center gap-2 rounded-sm border border-border/60 bg-surface px-3.5 py-1.5 text-micro font-medium text-fg-muted transition-all hover:border-border-strong hover:text-fg dark:border-border-strong dark:bg-surface-raised"
       >
         <DownloadIcon size={12} />
         <span className="text-fg-subtle group-hover:text-accent transition-colors">Install as app</span>
@@ -168,7 +168,7 @@ export default function InstallPWA({
     ) : variant === "footer" ? (
       <button
         onClick={handleClick}
-        className="inline-flex items-center gap-1.5 font-mono text-[11px] tracking-[0.06em] text-fg-muted transition-colors hover:text-accent"
+        className="inline-flex items-center gap-1.5 font-mono text-micro tracking-[0.06em] text-fg-muted transition-colors hover:text-accent"
       >
         <DownloadIcon size={12} />
         <span className="hidden sm:inline">Install app</span>

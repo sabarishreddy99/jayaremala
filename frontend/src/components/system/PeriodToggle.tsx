@@ -22,7 +22,7 @@ export default function PeriodToggle({
           type="button"
           onClick={() => onChange(o.value)}
           aria-pressed={value === o.value}
-          className={`rounded-md px-3 py-1 text-[11px] font-medium tabular-nums transition-colors ${
+          className={`rounded-md px-3 py-1 text-micro font-medium tabular-nums transition-colors ${
             value === o.value
               ? "bg-accent text-white"
               : "text-fg-faint hover:text-fg-muted"

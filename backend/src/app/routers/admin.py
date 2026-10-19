@@ -1,5 +1,6 @@
 import asyncio
 import json
+import threading
 from pathlib import Path
 
 from fastapi import APIRouter, BackgroundTasks, Depends, HTTPException, Request
@@ -58,6 +59,12 @@ async def _run_ingest_background(force: bool) -> None:
         result = await asyncio.to_thread(run_ingest, force, "admin")
         _reingest_state["result"] = result
         _reingest_state["error"] = None
+        # Content changed → the cached starter answers are now stale; regenerate
+        # them off this task so the reingest status settles immediately.
+        changed = any(result.get(k) for k in ("added", "updated", "deleted"))
+        if changed and settings.answer_cache_prewarm:
+            from app.routers.ai import prewarm_starter_answers
+            threading.Thread(target=prewarm_starter_answers, daemon=True).start()
     except Exception as exc:
         _reingest_state["result"] = None
         _reingest_state["error"] = str(exc)

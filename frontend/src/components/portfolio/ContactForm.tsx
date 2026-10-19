@@ -163,13 +163,13 @@ export default function ContactForm() {
                 <div className="mt-5 flex flex-wrap gap-x-5 gap-y-2">
                   <Link
                     href="/blog"
-                    className="text-[13px] font-medium text-accent transition-colors hover:text-accent-hover"
+                    className="text-fine font-medium text-accent transition-colors hover:text-accent-hover"
                   >
                     Read the blog →
                   </Link>
                   <Link
                     href="/projects"
-                    className="text-[13px] font-medium text-accent transition-colors hover:text-accent-hover"
+                    className="text-fine font-medium text-accent transition-colors hover:text-accent-hover"
                   >
                     See projects →
                   </Link>
@@ -259,7 +259,7 @@ export default function ContactForm() {
         <div className="mt-10 flex flex-wrap items-center gap-x-6 gap-y-3 border-t border-border-subtle pt-5">
           <a
             href={`mailto:${profile.email}`}
-            className="text-[13px] font-medium text-fg-muted underline decoration-border underline-offset-4 transition-colors hover:text-fg hover:decoration-accent"
+            className="text-fine font-medium text-fg-muted underline decoration-border underline-offset-4 transition-colors hover:text-fg hover:decoration-accent"
           >
             {profile.email}
           </a>
@@ -268,7 +268,7 @@ export default function ContactForm() {
               href={profile.linkedin}
               target="_blank"
               rel="noopener noreferrer"
-              className="text-[13px] font-medium text-fg-muted transition-colors hover:text-fg"
+              className="text-fine font-medium text-fg-muted transition-colors hover:text-fg"
             >
               LinkedIn
             </a>
@@ -278,7 +278,7 @@ export default function ContactForm() {
               href={profile.github}
               target="_blank"
               rel="noopener noreferrer"
-              className="text-[13px] font-medium text-fg-muted transition-colors hover:text-fg"
+              className="text-fine font-medium text-fg-muted transition-colors hover:text-fg"
             >
               GitHub
             </a>
@@ -287,7 +287,7 @@ export default function ContactForm() {
             href={profile.resume}
             target="_blank"
             rel="noopener noreferrer"
-            className="inline-flex items-center gap-1.5 text-[13px] font-medium text-accent transition-colors hover:text-accent-hover"
+            className="inline-flex items-center gap-1.5 text-fine font-medium text-accent transition-colors hover:text-accent-hover"
           >
             Resume
             <svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" aria-hidden>

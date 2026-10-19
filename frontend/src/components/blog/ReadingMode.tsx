@@ -51,7 +51,7 @@ export default function ReadingMode() {
         onClick={toggle}
         aria-pressed={active}
         aria-label={active ? "Exit focus reading mode (Esc)" : "Enter focus reading mode"}
-        className={`inline-flex h-8 items-center gap-1.5 rounded-full border px-3 font-mono text-[0.6875rem] uppercase tracking-[0.14em]
+        className={`inline-flex h-8 items-center gap-1.5 rounded-full border px-3 font-mono text-micro uppercase tracking-[0.14em]
                     transition-colors duration-200 select-none
                     ${active
                       ? "border-accent bg-accent text-accent-fg"
@@ -68,7 +68,7 @@ export default function ReadingMode() {
       {active && createPortal(
         <div className="focus-bar pointer-events-none fixed inset-x-0 bottom-4 z-[10000] flex justify-center px-4 sm:bottom-6">
           <div className="pointer-events-auto inline-flex items-center gap-3 rounded-full border border-border bg-surface/95 py-1.5 pl-4 pr-1.5 shadow-xl backdrop-blur-md">
-            <span className="font-mono text-[0.6875rem] uppercase tracking-[0.14em] text-fg-muted">
+            <span className="font-mono text-micro uppercase tracking-[0.14em] text-fg-muted">
               Focus mode
               <span className="ml-2 hidden text-fg-faint sm:inline">· Esc to exit</span>
             </span>

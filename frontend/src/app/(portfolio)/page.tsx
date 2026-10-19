@@ -21,10 +21,11 @@ import StillRunning from "@/components/portfolio/StillRunning";
 import OriginStory from "@/components/portfolio/OriginStory";
 import HopeMolecules from "@/components/portfolio/HopeMolecules";
 import HireImpact from "@/components/portfolio/HireImpact";
-import NoteStack, { type Note } from "@/components/portfolio/NoteStack";
+import NoteStackLive from "@/components/portfolio/NoteStackLive";
+import type { Note } from "@/components/portfolio/NoteStack";
 import SiteBubbles from "@/components/portfolio/SiteBubbles";
-import { getAllPosts } from "@/lib/content/blog";
-import { getAllLabEntries } from "@/lib/content/lab";
+import { getMergedLabEntries, getMergedPosts } from "@/lib/content/merged";
+import { labNote, postNote } from "@/lib/content/notes";
 import SeedRing from "@/components/portfolio/SeedRing";
 import AvocadoPreview from "@/components/portfolio/AvocadoPreview";
 import { experience } from "@/data/experience";
@@ -155,7 +156,7 @@ function RisingWords({ text, className = "", style, baseDelay = 0 }: {
   );
 }
 
-export default function PortfolioHome() {
+export default async function PortfolioHome() {
   const featured = projects.filter((p) => p.featured);
   // gradeVITian and VRF Bricks already have the "Still running" ledger; the
   // home page shows the three featured builds that appear nowhere else on it.
@@ -166,27 +167,10 @@ export default function PortfolioHome() {
   const hope = profile.hopeMolecules;
   const shipped = profile.shipped ?? [];
   const selectedRoles = selectedExperience();
-  const notes: Note[] = [
-    ...getAllPosts().map((p) => ({
-      href: `/blog/${p.slug}`,
-      kind: "Blog",
-      meta: `${p.readingTime} min read`,
-      date: p.publishedAt ?? p.date,
-      title: p.title,
-      description: p.description,
-      tags: p.tags,
-      image: p.image,
-    })),
-    ...getAllLabEntries().map((l) => ({
-      href: `/lab/${l.slug}`,
-      kind: "Lab",
-      meta: l.status,
-      date: l.updatedAt || l.startedAt,
-      title: l.title,
-      description: l.description,
-      tags: l.tech,
-    })),
-  ];
+  // Every post and lab log the build can see (MDX + admin); NoteStackLive
+  // adds anything written in the admin since.
+  const [posts, labEntries] = await Promise.all([getMergedPosts(), getMergedLabEntries()]);
+  const notes: Note[] = [...posts.map(postNote), ...labEntries.map(labNote)];
 
   return (
     <div className="w-full">
@@ -231,7 +215,7 @@ export default function PortfolioHome() {
                 return (
                   <div className="animate-fade-up flex items-center gap-2" style={{ animationDelay: "0ms" }}>
                     <span className={`inline-block w-1.5 h-1.5 rounded-full shrink-0 ${isOpen ? "bg-accent" : "bg-fg-faint"}`} />
-                    <span className="text-[11px] font-medium tracking-wide text-fg-faint/80">{chipText}</span>
+                    <span className="text-micro font-medium tracking-wide text-fg-faint/80">{chipText}</span>
                   </div>
                 );
               })()}
@@ -261,7 +245,7 @@ export default function PortfolioHome() {
                   style={{ animationDelay: "170ms" }}
                 >
                   {hero?.discipline && (
-                    <p className="text-[0.9375rem] font-medium leading-snug text-fg-muted text-pretty">
+                    <p className="text-body font-medium leading-snug text-fg-muted text-pretty">
                       {hero.discipline}
                     </p>
                   )}
@@ -273,7 +257,7 @@ export default function PortfolioHome() {
                     const places = hero.proof.filter((p) => !isAward(p));
                     const award = hero.proof.find(isAward);
                     return (
-                      <div className="flex flex-wrap items-center gap-x-5 gap-y-1.5 text-[0.9375rem]">
+                      <div className="flex flex-wrap items-center gap-x-5 gap-y-1.5 text-body">
                         {places.length > 0 && (
                           <p className="text-fg-subtle">{places.join("\u00a0\u00a0·\u00a0\u00a0")}</p>
                         )}
@@ -348,7 +332,7 @@ export default function PortfolioHome() {
                   </a>
                   {profile.resume && (
                     <a href={profile.resume} target="_blank" rel="noopener noreferrer"
-                      className="group ml-2 inline-flex items-center gap-1.5 text-[13px] font-medium text-fg-muted transition-colors hover:text-fg">
+                      className="group ml-2 inline-flex items-center gap-1.5 text-fine font-medium text-fg-muted transition-colors hover:text-fg">
                       Resume
                       <svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" aria-hidden
                         className="shrink-0 transition-transform duration-200 group-hover:-translate-y-0.5 group-hover:translate-x-0.5">
@@ -465,20 +449,20 @@ export default function PortfolioHome() {
                     data-face={["skin", "paper", "flesh"][i % 3]}
                     className="role-card flex flex-col"
                   >
-                    <p className="font-mono text-[0.6875rem] uppercase tracking-[0.14em] tabular-nums opacity-75">
+                    <p className="font-mono text-micro uppercase tracking-[0.14em] tabular-nums opacity-75">
                       {job.start} – {job.end}
                     </p>
                     <p className="display-serif mt-3 text-[clamp(1.6rem,2.2vw,2rem)] leading-none">{short}</p>
-                    <p className="mt-2 text-[0.9375rem] font-medium leading-snug opacity-90">{job.role}</p>
+                    <p className="mt-2 text-body font-medium leading-snug opacity-90">{job.role}</p>
                     {qualifier && <p className="mt-0.5 text-sm leading-snug opacity-70">{qualifier}</p>}
                     {line && (
-                      <p className="mt-5 line-clamp-5 text-[0.9375rem] leading-relaxed">
+                      <p className="mt-5 line-clamp-5 text-body leading-relaxed">
                         <HighlightNumbers text={line} />
                       </p>
                     )}
                     <span className="flex-1" />
                     {job.location && (
-                      <p className="mt-5 inline-flex items-center gap-1.5 border-t border-current/15 pt-4 font-mono text-[0.6875rem] uppercase tracking-[0.14em] opacity-80">
+                      <p className="mt-5 inline-flex items-center gap-1.5 border-t border-current/15 pt-4 font-mono text-micro uppercase tracking-[0.14em] opacity-80">
                         <svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
                           <path d="M12 21s-7-6.2-7-11a7 7 0 0 1 14 0c0 4.8-7 11-7 11z" /><circle cx="12" cy="10" r="2.5" />
                         </svg>
@@ -515,14 +499,14 @@ export default function PortfolioHome() {
                     <div className="group relative min-w-0 flex-1 overflow-hidden rounded-card border border-border bg-surface p-5 card-lift hover:border-border-strong sm:p-6">
                       <div className={`absolute inset-x-0 top-0 h-px ${p.award ? "bg-accent" : "bg-fg/20"} origin-left scale-x-0 transition-transform duration-300 group-hover:scale-x-100`} />
                       {p.award && (
-                        <p className="mb-2 inline-flex items-center gap-1 text-[11px] font-semibold text-fg">
+                        <p className="mb-2 inline-flex items-center gap-1 text-micro font-semibold text-fg">
                           <svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden><path d="M8 21h8M12 17v4M6 4h12v5a6 6 0 0 1-12 0zM6 6H3v2a3 3 0 0 0 3 3M18 6h3v2a3 3 0 0 0-3 3" /></svg>
                           {p.award}
                         </p>
                       )}
-                      <h4 className="text-[0.9375rem] font-semibold leading-snug text-fg">{p.title}</h4>
+                      <h4 className="text-body font-semibold leading-snug text-fg">{p.title}</h4>
                       <p className="mt-2 line-clamp-4 text-sm leading-relaxed text-fg-subtle">{p.description}</p>
-                      <p className="mt-4 font-mono text-[11px] text-fg-faint">{p.tags.slice(0, 4).join(" · ")}</p>
+                      <p className="mt-4 font-mono text-micro text-fg-faint">{p.tags.slice(0, 4).join(" · ")}</p>
                       {p.sourceLinks && p.sourceLinks.length > 0 && (
                         <div className="mt-4 flex flex-wrap gap-x-4 gap-y-1">
                           {p.sourceLinks.map((link) => (
@@ -643,7 +627,7 @@ export default function PortfolioHome() {
           nextHref="#contact"
           nextLabel={chapter("writing").next}
         >
-          <NoteStack notes={notes} />
+          <NoteStackLive notes={notes} />
         </Chapter>
       )}
 
@@ -687,7 +671,7 @@ export default function PortfolioHome() {
             <svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" aria-hidden className="shrink-0 text-accent">
               <path d="M4 17l6-6-6-6"/><path d="M12 19h8"/>
             </svg>
-            <span className="text-[10px] font-semibold uppercase tracking-[0.14em]">Want your LLM to read my work?</span>
+            <span className="text-nano font-semibold uppercase tracking-[0.14em]">Want your LLM to read my work?</span>
           </a>
         </div>
       </Chapter>

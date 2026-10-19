@@ -209,7 +209,7 @@ export default function GitHubActivity() {
   return (
     <div className="animate-fade-up">
       <div className="mb-6 flex flex-wrap items-center gap-x-4 gap-y-2">
-        <h3 className="shrink-0 text-[0.625rem] font-bold uppercase tracking-[0.2em] text-fg-faint">
+        <h3 className="shrink-0 text-nano font-bold uppercase tracking-[0.2em] text-fg-faint">
           Shipping right now
         </h3>
         <div className="hidden h-px flex-1 bg-border sm:block" aria-hidden />
@@ -244,14 +244,14 @@ export default function GitHubActivity() {
               </div>
             ))}
           </div>
-          <p className="mt-3 text-[0.6875rem] leading-relaxed text-fg-faint">
+          <p className="mt-3 text-micro leading-relaxed text-fg-faint">
             <span className="font-mono font-bold text-fg">{data.totalCommits}</span> public commits ·{" "}
             <span className="font-mono font-bold text-fg">{data.activeDays}</span> active days · last 90 days
           </p>
           {data.languages.length > 0 && (
             <div className="mt-4 flex flex-wrap gap-1.5">
               {data.languages.map((l) => (
-                <span key={l} className="rounded-full border border-border px-2.5 py-0.5 text-[10px] font-medium tracking-wide text-fg-subtle">
+                <span key={l} className="rounded-full border border-border px-2.5 py-0.5 text-nano font-medium tracking-wide text-fg-subtle">
                   {l}
                 </span>
               ))}
@@ -275,12 +275,12 @@ export default function GitHubActivity() {
                       {r.name}
                     </span>
                     {r.description && (
-                      <span className="mt-1 line-clamp-1 block text-[0.6875rem] leading-relaxed text-fg-faint">
+                      <span className="mt-1 line-clamp-1 block text-micro leading-relaxed text-fg-faint">
                         {r.description}
                       </span>
                     )}
                   </span>
-                  <span className="flex shrink-0 items-center gap-2.5 text-[0.6875rem] text-fg-faint">
+                  <span className="flex shrink-0 items-center gap-2.5 text-micro text-fg-faint">
                     {r.stars > 0 && (
                       <span className="inline-flex items-center gap-1">
                         <svg width="10" height="10" viewBox="0 0 24 24" fill="currentColor" aria-hidden>

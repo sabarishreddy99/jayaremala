@@ -8,6 +8,7 @@ import httpx
 from fastapi import APIRouter, BackgroundTasks, Header, HTTPException, Request
 from pydantic import BaseModel
 
+from app.core.limiter import client_ip
 from app.core.settings import settings
 from app.db import analytics, blog_stats
 
@@ -159,11 +160,7 @@ async def record_visit(
     background_tasks: BackgroundTasks,
     body: VisitIn | None = None,
 ) -> None:
-    ip = (
-        request.headers.get("x-forwarded-for", "").split(",")[0].strip()
-        or request.headers.get("x-real-ip", "").strip()
-        or (request.client.host if request.client else "unknown")
-    )
+    ip = client_ip(request)
     # Prefer the stable per-device UUID sent by the frontend (localStorage).
     # This counts devices individually even when they share a public IP (same WiFi/NAT).
     identifier = request.headers.get("x-visitor-id", "").strip() or ip

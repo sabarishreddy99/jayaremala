@@ -138,12 +138,12 @@ function Node({
       <span className={`h-2 w-2 shrink-0 rounded-full transition-shadow duration-150 ${node.dot} ${active ? "ring-2 ring-indigo-400/50" : ""}`} />
       <span className="text-sm font-semibold text-fg leading-snug">{node.label}</span>
       {node.badge && (
-        <span className="ml-1 rounded-full bg-border px-1.5 py-0.5 text-[9px] font-bold text-fg-faint">
+        <span className="ml-1 rounded-full bg-border px-1.5 py-0.5 text-pico font-bold text-fg-faint">
           {node.badge}
         </span>
       )}
       {node.tag && (
-        <span className={`ml-auto text-[10px] font-semibold ${node.tagColor ?? "text-fg-faint"}`}>
+        <span className={`ml-auto text-nano font-semibold ${node.tagColor ?? "text-fg-faint"}`}>
           {node.tag}
         </span>
       )}
@@ -202,7 +202,7 @@ export default function RagPipelineModal({
         <div className="sticky top-0 bg-surface/95 backdrop-blur-sm border-b border-border px-5 py-4 flex items-start justify-between gap-4 z-10">
           <div>
             <h2 className="text-sm font-bold text-fg">RAG Pipeline Architecture</h2>
-            <p className="text-[11px] text-fg-faint mt-0.5">
+            <p className="text-micro text-fg-faint mt-0.5">
               Hover or tap any node to see how data flows through the backend
             </p>
           </div>
@@ -255,8 +255,8 @@ export default function RagPipelineModal({
               >
                 <span className={`h-2 w-2 shrink-0 rounded-full ${node.dot}`} />
                 <div className="min-w-0">
-                  <p className="text-[11px] font-semibold text-fg leading-snug">{node.label}</p>
-                  <p className="text-[10px] text-fg-faint mt-0.5">{node.brief}</p>
+                  <p className="text-micro font-semibold text-fg leading-snug">{node.label}</p>
+                  <p className="text-nano text-fg-faint mt-0.5">{node.brief}</p>
                 </div>
               </button>
             ))}
@@ -288,7 +288,7 @@ export default function RagPipelineModal({
             <div>
               <div className="flex items-center gap-2 mb-1.5">
                 <span className={`h-1.5 w-1.5 shrink-0 rounded-full ${activeNode.dot}`} />
-                <p className="text-[10px] font-bold uppercase tracking-wider text-fg-subtle">{activeNode.label}</p>
+                <p className="text-nano font-bold uppercase tracking-wider text-fg-subtle">{activeNode.label}</p>
               </div>
               <p className="text-xs text-fg-subtle leading-relaxed">{activeNode.detail}</p>
             </div>
@@ -312,7 +312,7 @@ export default function RagPipelineModal({
           ].map((item) => (
             <div key={item.label} className="flex items-center gap-1.5">
               <span className={`w-1.5 h-1.5 rounded-full ${item.dot}`} />
-              <span className="text-[10px] text-fg-faint">{item.label}</span>
+              <span className="text-nano text-fg-faint">{item.label}</span>
             </div>
           ))}
         </div>

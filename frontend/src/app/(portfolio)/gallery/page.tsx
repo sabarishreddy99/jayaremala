@@ -16,7 +16,7 @@ export const metadata = {
 
 export default function GalleryPage() {
   return (
-    <div className="mx-auto w-full max-w-6xl px-4 sm:px-6 py-12 sm:py-16">
+    <div className="mx-auto w-full max-w-6xl px-gutter py-section">
       {/* Header */}
       <header className="mb-10 sm:mb-12 relative">
         <div
@@ -24,7 +24,7 @@ export default function GalleryPage() {
           style={{ background: "radial-gradient(circle, color-mix(in srgb, var(--accent) 10%, transparent) 0%, transparent 70%)" }}
           aria-hidden
         />
-        <p className="text-[11px] font-medium tracking-wide text-fg-subtle mb-3">Moments · Milestones</p>
+        <p className="text-micro font-medium tracking-wide text-fg-subtle mb-3">Moments · Milestones</p>
         <h1 className="display-serif display-md text-fg mb-2">Gallery</h1>
         {profile.page_gallery && (
           <p className="text-sm text-fg-subtle max-w-xl leading-relaxed">

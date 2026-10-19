@@ -67,12 +67,12 @@ function QuoteCard({ quote }: { quote: Quote }) {
     <div className={`relative rounded-2xl border bg-surface p-5 shadow-sm transition-all duration-200 hover:shadow-md ${cfg.border}`}>
       {/* Category badge */}
       <div className="flex items-center justify-between mb-3">
-        <span className={`inline-flex items-center text-[9px] font-bold uppercase tracking-widest px-2 py-0.5 rounded-full ${cfg.badge}`}>
+        <span className={`inline-flex items-center text-pico font-bold uppercase tracking-widest px-2 py-0.5 rounded-full ${cfg.badge}`}>
           {quote.category}
         </span>
         <div className="flex items-center gap-1.5">
           {quote.featured && (
-            <span className="text-[9px] font-bold uppercase tracking-widest px-2 py-0.5 rounded-full bg-surface-raised text-fg-muted border border-border">
+            <span className="text-pico font-bold uppercase tracking-widest px-2 py-0.5 rounded-full bg-surface-raised text-fg-muted border border-border">
               Featured
             </span>
           )}
@@ -94,7 +94,7 @@ function QuoteCard({ quote }: { quote: Quote }) {
       <div className="mt-4 pt-3 border-t border-border">
         <p className="text-xs font-semibold text-fg-muted">{quote.author}</p>
         {quote.source && (
-          <p className="text-[10px] text-fg-faint italic mt-0.5">{quote.source}</p>
+          <p className="text-nano text-fg-faint italic mt-0.5">{quote.source}</p>
         )}
       </div>
     </div>
@@ -113,7 +113,7 @@ function FeaturedQuote({ quote }: { quote: Quote }) {
       </div>
 
       <div className="relative z-10">
-        <span className={`inline-flex items-center text-[9px] font-bold uppercase tracking-widest px-2.5 py-1 rounded-full mb-6 ${cfg.badge}`}>
+        <span className={`inline-flex items-center text-pico font-bold uppercase tracking-widest px-2.5 py-1 rounded-full mb-6 ${cfg.badge}`}>
           Featured · {quote.category}
         </span>
         <blockquote className="text-xl sm:text-2xl font-medium text-fg leading-snug italic">
@@ -143,7 +143,7 @@ function WeeklyQuote({ quote }: { quote: Quote }) {
   const cfg = CAT_CONFIG[quote.category];
   return (
     <div className="relative rounded-card border border-border-strong bg-surface-raised p-6 sm:p-7 overflow-hidden mb-10">
-      <div className="absolute top-3 right-4 text-[11px] font-bold uppercase tracking-widest text-accent flex items-center gap-1.5">
+      <div className="absolute top-3 right-4 text-micro font-bold uppercase tracking-widest text-accent flex items-center gap-1.5">
         <span className="w-1.5 h-1.5 rounded-full bg-accent animate-pulse inline-block" />
         Quote of the Week
       </div>
@@ -156,7 +156,7 @@ function WeeklyQuote({ quote }: { quote: Quote }) {
           {quote.author}
           {quote.source && <span className="text-fg-faint font-normal">, <em>{quote.source}</em></span>}
         </p>
-        <span className={`text-[9px] font-bold uppercase tracking-widest px-2 py-0.5 rounded-full ${cfg.badge}`}>
+        <span className={`text-pico font-bold uppercase tracking-widest px-2 py-0.5 rounded-full ${cfg.badge}`}>
           {quote.category}
         </span>
       </div>
@@ -184,11 +184,11 @@ export default function QuotesClient({ quotes }: { quotes: Quote[] }) {
   const favoriteCount = quotes.filter((q) => q.favorite).length;
 
   return (
-    <div className="mx-auto w-full max-w-5xl px-4 sm:px-6 py-12 sm:py-16">
+    <div className="mx-auto w-full max-w-5xl px-gutter py-section">
 
       {/* Hero */}
-      <div className="mb-14 sm:mb-16">
-        <p className="text-[11px] font-medium tracking-wide text-fg-subtle mb-3">
+      <div className="mb-rhythm">
+        <p className="text-micro font-medium tracking-wide text-fg-subtle mb-3">
           Collected Wisdom
         </p>
 
@@ -211,7 +211,7 @@ export default function QuotesClient({ quotes }: { quotes: Quote[] }) {
           ].map(({ label }) => (
             <span
               key={label}
-              className="inline-flex items-center text-[11px] font-medium text-fg-muted bg-surface border border-border rounded-full px-3 py-1"
+              className="inline-flex items-center text-micro font-medium text-fg-muted bg-surface border border-border rounded-full px-3 py-1"
             >
               {label}
             </span>
@@ -241,7 +241,7 @@ export default function QuotesClient({ quotes }: { quotes: Quote[] }) {
           }`}
         >
           All
-          <span className={`text-[10px] font-semibold rounded-full px-1.5 py-0.5 ${
+          <span className={`text-nano font-semibold rounded-full px-1.5 py-0.5 ${
             activeCategory === "All" ? "bg-bg/20 text-bg" : "bg-surface-raised text-fg-faint"
           }`}>
             {quotes.length}
@@ -260,7 +260,7 @@ export default function QuotesClient({ quotes }: { quotes: Quote[] }) {
               }`}
             >
               {cat}
-              <span className={`text-[10px] font-semibold rounded-full px-1.5 py-0.5 ${
+              <span className={`text-nano font-semibold rounded-full px-1.5 py-0.5 ${
                 isActive ? "bg-white/20 text-white" : "bg-surface-raised text-fg-faint"
               }`}>
                 {countByCategory[cat]}

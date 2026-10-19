@@ -10,7 +10,9 @@ from __future__ import annotations
 
 import json
 import logging
+import os
 import sqlite3
+import threading
 from pathlib import Path
 from typing import Any
 
@@ -31,6 +33,19 @@ def _connect() -> sqlite3.Connection:
     conn.execute("PRAGMA synchronous=NORMAL")
     conn.execute("PRAGMA busy_timeout=5000")
     return conn
+
+
+def _write_json_atomic(path: Path, data: list[dict]) -> None:
+    """Write a knowledge file so readers only ever see the old file or the new one.
+
+    Ingest reads these files while a content request may be rewriting them; a
+    plain write_text exposes a truncated file, which parses as missing content
+    and would delete every one of its documents from the index for one ingest.
+    os.replace is atomic on the same filesystem.
+    """
+    tmp = path.with_name(f".{path.name}.{os.getpid()}.{threading.get_ident()}.tmp")
+    tmp.write_text(json.dumps(data, indent=2, ensure_ascii=False))
+    os.replace(tmp, path)
 
 
 # ── Schema ─────────────────────────────────────────────────────────────────────
@@ -93,6 +108,16 @@ def init_db() -> None:
                 featured    INTEGER NOT NULL DEFAULT 0,
                 added_at    TEXT    NOT NULL DEFAULT '',
                 created_at  TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+            )
+        """)
+
+        # A quote deleted here stays deleted even if the repo's quotes.json
+        # still lists it (the GitHub push after a delete is best-effort);
+        # sync_quotes_json_to_db skips these ids. Re-creating the id clears it.
+        conn.execute("""
+            CREATE TABLE IF NOT EXISTS deleted_quotes (
+                quote_id    TEXT PRIMARY KEY,
+                deleted_at  TIMESTAMP DEFAULT CURRENT_TIMESTAMP
             )
         """)
 
@@ -459,6 +484,7 @@ def get_quote(quote_id: str) -> dict | None:
 
 def create_quote(data: dict) -> dict:
     with _connect() as conn:
+        conn.execute("DELETE FROM deleted_quotes WHERE quote_id=?", (data["quote_id"],))
         conn.execute(
             """INSERT INTO quotes
                (quote_id, text, author, source, category, favorite, featured, added_at)
@@ -506,6 +532,10 @@ def update_quote(quote_id: str, data: dict) -> dict | None:
 def delete_quote(quote_id: str) -> bool:
     with _connect() as conn:
         cur = conn.execute("DELETE FROM quotes WHERE quote_id=?", (quote_id,))
+        if cur.rowcount > 0:
+            conn.execute(
+                "INSERT OR REPLACE INTO deleted_quotes (quote_id) VALUES (?)", (quote_id,)
+            )
     return cur.rowcount > 0
 
 
@@ -616,8 +646,7 @@ def regenerate_blog_json() -> None:
             "tags": p.get("tags", []),
             "content": body,
         })
-    path = _DATA_DIR / "blog.json"
-    path.write_text(json.dumps(output, indent=2, ensure_ascii=False))
+    _write_json_atomic(_DATA_DIR / "blog.json", output)
     logger.info("Regenerated blog.json (%d posts)", len(output))
 
 
@@ -636,9 +665,10 @@ def sync_quotes_json_to_db() -> None:
     added = 0
     with _connect() as conn:
         existing = {row[0] for row in conn.execute("SELECT quote_id FROM quotes").fetchall()}
+        deleted = {row[0] for row in conn.execute("SELECT quote_id FROM deleted_quotes").fetchall()}
         for q in quotes:
             qid = q.get("id", q.get("quote_id", ""))
-            if not qid or qid in existing:
+            if not qid or qid in existing or qid in deleted:
                 continue
             conn.execute(
                 """INSERT OR IGNORE INTO quotes
@@ -751,8 +781,7 @@ def regenerate_lab_json() -> None:
             "links": e.get("links", []),
             "content": body,
         })
-    path = _DATA_DIR / "lab.json"
-    path.write_text(json.dumps(output, indent=2, ensure_ascii=False))
+    _write_json_atomic(_DATA_DIR / "lab.json", output)
     logger.info("Regenerated lab.json (%d entries)", len(output))
 
 
@@ -771,6 +800,5 @@ def regenerate_quotes_json() -> None:
             "featured": bool(q.get("featured")),
             "addedAt": q.get("added_at", ""),
         })
-    path = _DATA_DIR / "quotes.json"
-    path.write_text(json.dumps(output, indent=2, ensure_ascii=False))
+    _write_json_atomic(_DATA_DIR / "quotes.json", output)
     logger.info("Regenerated quotes.json (%d quotes)", len(output))

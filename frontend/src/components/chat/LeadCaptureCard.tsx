@@ -25,8 +25,8 @@ export default function LeadCaptureCard({ messages, persona }: LeadCaptureCardPr
         <div className="flex items-center gap-2">
           <span className="text-accent text-base" aria-hidden>✓</span>
           <div>
-            <p className="text-[13px] font-semibold text-accent">Intro sent to Jaya</p>
-            <p className="text-[11px] text-fg-muted mt-0.5">
+            <p className="text-fine font-semibold text-accent">Intro sent to Jaya</p>
+            <p className="text-micro text-fg-muted mt-0.5">
               He typically responds within 24 hours at his email.
             </p>
           </div>
@@ -79,8 +79,8 @@ export default function LeadCaptureCard({ messages, persona }: LeadCaptureCardPr
     <div className="mt-3 rounded-xl border border-border bg-surface p-4 animate-fade-up">
       <div className="flex items-start justify-between mb-3">
         <div>
-          <p className="text-[13px] font-semibold text-fg">Connect with Jaya directly</p>
-          <p className="text-[11px] text-fg-faint mt-0.5">
+          <p className="text-fine font-semibold text-fg">Connect with Jaya directly</p>
+          <p className="text-micro text-fg-faint mt-0.5">
             {persona === "recruiter"
               ? "I'll send Jaya your intro with a summary of our conversation."
               : persona === "engineer"
@@ -93,7 +93,7 @@ export default function LeadCaptureCard({ messages, persona }: LeadCaptureCardPr
         <button
           onClick={() => setDismissed(true)}
           aria-label="Dismiss"
-          className="text-[13px] text-fg-faint hover:text-fg-muted transition-colors leading-none ml-2"
+          className="text-fine text-fg-faint hover:text-fg-muted transition-colors leading-none ml-2"
         >
           ×
         </button>
@@ -106,14 +106,14 @@ export default function LeadCaptureCard({ messages, persona }: LeadCaptureCardPr
             onChange={(e) => setName(e.target.value)}
             placeholder="Your name"
             required
-            className="col-span-2 sm:col-span-1 w-full rounded-lg border border-border bg-bg px-3 py-2 text-[12px] text-fg placeholder:text-fg-faint focus:outline-none focus:border-accent"
+            className="col-span-2 sm:col-span-1 w-full rounded-lg border border-border bg-bg px-3 py-2 text-mini text-fg placeholder:text-fg-faint focus:outline-none focus:border-accent"
           />
           <input
             value={company}
             onChange={(e) => setCompany(e.target.value)}
             placeholder="Company"
             required
-            className="col-span-2 sm:col-span-1 w-full rounded-lg border border-border bg-bg px-3 py-2 text-[12px] text-fg placeholder:text-fg-faint focus:outline-none focus:border-accent"
+            className="col-span-2 sm:col-span-1 w-full rounded-lg border border-border bg-bg px-3 py-2 text-mini text-fg placeholder:text-fg-faint focus:outline-none focus:border-accent"
           />
         </div>
         <input
@@ -122,30 +122,30 @@ export default function LeadCaptureCard({ messages, persona }: LeadCaptureCardPr
           onChange={(e) => setEmail(e.target.value)}
           placeholder="Your email"
           required
-          className="w-full rounded-lg border border-border bg-bg px-3 py-2 text-[12px] text-fg placeholder:text-fg-faint focus:outline-none focus:border-accent"
+          className="w-full rounded-lg border border-border bg-bg px-3 py-2 text-mini text-fg placeholder:text-fg-faint focus:outline-none focus:border-accent"
         />
         <textarea
           value={note}
           onChange={(e) => setNote(e.target.value)}
           placeholder="Anything specific you'd like Jaya to know? (optional)"
           rows={2}
-          className="w-full rounded-lg border border-border bg-bg px-3 py-2 text-[12px] text-fg placeholder:text-fg-faint focus:outline-none focus:border-accent resize-none"
+          className="w-full rounded-lg border border-border bg-bg px-3 py-2 text-mini text-fg placeholder:text-fg-faint focus:outline-none focus:border-accent resize-none"
         />
 
-        {error && <p className="text-[11px] text-rose-500">{error}</p>}
+        {error && <p className="text-micro text-rose-500">{error}</p>}
 
         <div className="flex items-center gap-2 pt-1">
           <button
             type="submit"
             disabled={sending}
-            className="flex-1 rounded-lg bg-accent px-4 py-2 text-[12px] font-semibold text-accent-fg hover:bg-accent/90 disabled:opacity-50 transition-colors"
+            className="flex-1 rounded-lg bg-accent px-4 py-2 text-mini font-semibold text-accent-fg hover:bg-accent/90 disabled:opacity-50 transition-colors"
           >
             {sending ? "Sending…" : "Send intro to Jaya"}
           </button>
           <button
             type="button"
             onClick={() => setDismissed(true)}
-            className="text-[11px] text-fg-faint hover:text-fg-muted transition-colors"
+            className="text-micro text-fg-faint hover:text-fg-muted transition-colors"
           >
             Maybe later
           </button>

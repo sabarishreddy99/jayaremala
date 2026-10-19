@@ -6,6 +6,7 @@ import blogData from "@/data/knowledge/blog.json";
 import labData from "@/data/knowledge/lab.json";
 import { playClick } from "@/lib/sound";
 import JsonLd from "@/components/ui/JsonLd";
+import { PAGE_FRAME } from "@/components/portfolio/PageShell";
 import { SITE_URL } from "@/lib/portfolio/seo";
 
 type Section = { group: string; label: string };
@@ -68,8 +69,8 @@ export default function Breadcrumbs() {
 
   // Match the page's own container so the trail aligns with content.
   const container = isDetail
-    ? "max-w-3xl lg:max-w-[68rem] px-4 sm:px-6"
-    : "max-w-4xl lg:max-w-5xl xl:max-w-6xl 2xl:max-w-7xl px-4 sm:px-6 xl:px-8";
+    ? "max-w-3xl lg:max-w-[68rem] px-gutter"
+    : PAGE_FRAME;
 
   // BreadcrumbList structured data — mirrors the visible trail. Only the crumbs
   // that map to a real URL become positioned items (the Work/Writing category has

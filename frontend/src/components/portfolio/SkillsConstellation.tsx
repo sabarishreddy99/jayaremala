@@ -143,7 +143,7 @@ export default function SkillsConstellation() {
               onMouseEnter={() => setHoverSkill(s.key)} onMouseLeave={() => setHoverSkill(null)}
               style={{ cursor: "default", opacity: dim ? 0.3 : 1, transition: "opacity 0.25s cubic-bezier(0.16,1,0.3,1)" }}>
               <circle r={on ? 5 : 3.5} fill={on ? "var(--accent)" : "currentColor"} className="text-fg-faint" style={{ transition: "r 0.2s cubic-bezier(0.16,1,0.3,1), fill 0.2s cubic-bezier(0.16,1,0.3,1)" }} />
-              <text x={-12} y={4} textAnchor="end" className={`text-[12.5px] font-medium ${on ? "fill-accent" : "fill-fg-muted"}`} style={{ transition: "fill 0.2s cubic-bezier(0.16,1,0.3,1)" }}>
+              <text x={-12} y={4} textAnchor="end" className={`text-mini font-medium ${on ? "fill-accent" : "fill-fg-muted"}`} style={{ transition: "fill 0.2s cubic-bezier(0.16,1,0.3,1)" }}>
                 {s.label}
               </text>
             </g>
@@ -166,7 +166,7 @@ export default function SkillsConstellation() {
               onMouseEnter={() => setHoverNode(n.id)} onMouseLeave={() => setHoverNode(null)}
               style={{ cursor: "default", opacity: dim ? 0.3 : 1, transition: "opacity 0.25s cubic-bezier(0.16,1,0.3,1)" }}>
               <circle r={on ? 5 : 3.5} fill={dot} className="text-fg-faint" style={{ transition: "r 0.2s cubic-bezier(0.16,1,0.3,1), fill 0.2s cubic-bezier(0.16,1,0.3,1)" }} />
-              <text x={12} y={4} textAnchor="start" className={`text-[12.5px] font-medium ${on ? "fill-fg" : "fill-fg-muted"}`} style={{ transition: "fill 0.2s cubic-bezier(0.16,1,0.3,1)" }}>
+              <text x={12} y={4} textAnchor="start" className={`text-mini font-medium ${on ? "fill-fg" : "fill-fg-muted"}`} style={{ transition: "fill 0.2s cubic-bezier(0.16,1,0.3,1)" }}>
                 {n.label}{n.award ? " ★" : ""}
               </text>
             </g>
@@ -174,12 +174,12 @@ export default function SkillsConstellation() {
         })}
 
         {/* Captions */}
-        <text x={SKILL_X} y={22} textAnchor="end" className="fill-fg-faint text-[10px] font-bold uppercase tracking-widest">Skills</text>
-        <text x={NODE_X} y={22} textAnchor="start" className="fill-fg-faint text-[10px] font-bold uppercase tracking-widest">Projects &amp; Roles</text>
+        <text x={SKILL_X} y={22} textAnchor="end" className="fill-fg-faint text-nano font-bold uppercase tracking-widest">Skills</text>
+        <text x={NODE_X} y={22} textAnchor="start" className="fill-fg-faint text-nano font-bold uppercase tracking-widest">Projects &amp; Roles</text>
       </svg>
 
       {/* Legend */}
-      <div className="flex items-center justify-center gap-4 mt-2 text-[10px] text-fg-faint">
+      <div className="flex items-center justify-center gap-4 mt-2 text-nano text-fg-faint">
         <span className="flex items-center gap-1.5"><span className="w-2 h-2 rounded-full bg-accent/60" /> Project</span>
         <span className="flex items-center gap-1.5"><span className="w-2 h-2 rounded-full bg-accent" /> Experience</span>
         <span className="flex items-center gap-1.5"><span className="w-2 h-2 rounded-full bg-fg" /> Award ★</span>

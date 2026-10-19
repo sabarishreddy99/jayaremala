@@ -87,17 +87,17 @@ export default function HeroStats({
       {STATS.map((stat, i) => (
         <div key={stat.label} className="px-4 py-5 first:pl-0">
           <p className="font-mono leading-none tabular-nums">
-            <span className="text-xl font-bold text-fg sm:text-2xl lg:text-[1.75rem]">
+            <span className="text-[length:clamp(1.25rem,0.9167rem+1.4815vw,2.25rem)] font-bold text-fg">
               {counts[i]}
             </span>
             <span className="text-sm font-bold text-fg-subtle sm:text-base">
               {stat.suffix}
             </span>
           </p>
-          <p className="mt-2 text-[10px] font-bold uppercase tracking-widest leading-tight text-fg-subtle">
+          <p className="mt-2 text-nano font-bold uppercase tracking-widest leading-tight text-fg-subtle">
             {stat.label}
           </p>
-          <p className="mt-1 text-[11px] leading-snug text-fg-subtle">
+          <p className="mt-1 text-micro leading-snug text-fg-subtle">
             {stat.sub}
           </p>
         </div>

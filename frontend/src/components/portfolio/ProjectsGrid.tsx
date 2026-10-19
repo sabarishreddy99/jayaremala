@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useId, useMemo, useState } from "react";
 import ScrollReveal from "@/components/ui/ScrollReveal";
 
 interface SourceLink { label: string; url: string }
@@ -9,221 +9,257 @@ interface Project {
   description: string;
   tags: string[];
   featured?: boolean;
-  award?: string;
+  award?: string | boolean;
   note?: string;
   sourceLinks?: SourceLink[];
 }
 
-function onTiltMove(e: React.MouseEvent<HTMLDivElement>) {
-  const el = e.currentTarget;
-  const { left, top, width, height } = el.getBoundingClientRect();
-  const x = (e.clientX - left) / width  - 0.5;
-  const y = (e.clientY - top)  / height - 0.5;
-  el.style.transform = `perspective(700px) rotateX(${(-y * 7).toFixed(1)}deg) rotateY(${(x * 7).toFixed(1)}deg) scale3d(1.02,1.02,1.02)`;
+/** Printed-object faces, as on the home page's role and build cards. */
+const FACES = ["skin", "paper", "flesh"] as const;
+/** Tech chips shown before "More": enough to cover most projects, short enough for one or two lines. */
+const TOP_TAGS = 8;
+/** Tech shown on a card before "+N". */
+const CARD_TECH = 4;
+
+// ── Description → blocks ─────────────────────────────────────────────────────
+// projects.json descriptions are plain text: paragraphs separated by blank
+// lines, numbered lists as "1. …" lines, and a short lead-in line ("What
+// inspired it?") right before a list. The first paragraph is the card's
+// summary; the rest opens under "Read more".
+
+type Block =
+  | { kind: "p"; text: string }
+  | { kind: "label"; text: string }
+  | { kind: "ol"; items: string[] };
+
+const NUMBERED = /^\s*\d+[.)]\s+/;
+
+function toBlocks(description: string): Block[] {
+  const lines = description.split("\n").map((l) => l.trim());
+  const blocks: Block[] = [];
+  for (let i = 0; i < lines.length; i++) {
+    const line = lines[i];
+    if (!line) continue;
+    if (NUMBERED.test(line)) {
+      const prev = blocks[blocks.length - 1];
+      const item = line.replace(NUMBERED, "");
+      if (prev?.kind === "ol") prev.items.push(item);
+      else blocks.push({ kind: "ol", items: [item] });
+      continue;
+    }
+    const nextIsList = NUMBERED.test(lines[i + 1] ?? "");
+    if (nextIsList && line.length <= 60) blocks.push({ kind: "label", text: line.replace(/\.$/, "") });
+    else blocks.push({ kind: "p", text: line });
+  }
+  return blocks;
 }
 
-function onTiltLeave(e: React.MouseEvent<HTMLDivElement>) {
-  e.currentTarget.style.transform = "perspective(700px) rotateX(0deg) rotateY(0deg) scale3d(1,1,1)";
+/** Summary clamps at three lines; past roughly this length there is more to read. */
+const SUMMARY_CLAMP_CHARS = 210;
+/** A note up to this long is a one-line status on the card; longer is a story for "Read more". */
+const SHORT_NOTE_CHARS = 90;
+
+function ProjectCard({ project, face }: { project: Project; face: (typeof FACES)[number] }) {
+  const [open, setOpen] = useState(false);
+  const detailId = useId();
+  const note = project.note?.trim() ?? "";
+  const shortNote = note.length > 0 && note.length <= SHORT_NOTE_CHARS ? note : "";
+  const [summary, ...rest] = useMemo(() => {
+    const blocks = toBlocks(project.description);
+    if (note.length > SHORT_NOTE_CHARS) blocks.push({ kind: "p", text: note });
+    return blocks;
+  }, [project.description, note]);
+  const summaryText = summary?.kind === "p" ? summary.text : project.description;
+  const hasMore = rest.length > 0 || summaryText.length > SUMMARY_CLAMP_CHARS;
+  const award = typeof project.award === "string" ? project.award : null;
+  const tech = project.tags.slice(0, CARD_TECH);
+  const moreTech = project.tags.length - tech.length;
+
+  return (
+    <article data-face={face} className="role-card project-card flex h-full flex-col">
+      <h2 className="display-serif text-2xl leading-tight text-balance">{project.title}</h2>
+
+      <p className={`mt-3 text-body leading-relaxed opacity-85 ${open ? "" : "line-clamp-3"}`}>{summaryText}</p>
+
+      {hasMore && (
+        <div id={detailId} hidden={!open} className="project-detail mt-4 space-y-3 text-body leading-relaxed opacity-85">
+          {rest.map((b, i) =>
+            b.kind === "ol" ? (
+              <ol key={i} className="list-decimal space-y-1.5 pl-5 marker:font-mono marker:text-micro marker:opacity-70">
+                {b.items.map((it, j) => <li key={j} className="pl-1">{it}</li>)}
+              </ol>
+            ) : b.kind === "label" ? (
+              <h3 key={i} className="pt-2 text-sm font-semibold opacity-100">{b.text}</h3>
+            ) : (
+              <p key={i}>{b.text}</p>
+            ),
+          )}
+        </div>
+      )}
+
+      <p className="mt-5 font-mono text-micro tracking-[0.04em] opacity-70">
+        {tech.join(" · ")}
+        {moreTech > 0 && <span> · +{moreTech}</span>}
+      </p>
+
+      {shortNote && <p className="mt-2 text-sm italic opacity-75">{shortNote}</p>}
+
+      {/* Foot: the award, the way in, and the links, pinned to the bottom so
+          every card in a row ends on the same line. */}
+      <div className="mt-auto pt-5">
+        {award && (
+          <p className="mb-3 inline-flex items-center gap-1.5 text-sm font-semibold">
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden><path d="M8 21h8M12 17v4M6 4h12v5a6 6 0 0 1-12 0zM6 6H3v2a3 3 0 0 0 3 3M18 6h3v2a3 3 0 0 0-3 3" /></svg>
+            {award}
+          </p>
+        )}
+        <div className="project-foot flex flex-wrap items-center gap-x-5 gap-y-1 border-t pt-3">
+          {hasMore && (
+            <button
+              type="button"
+              onClick={() => setOpen((o) => !o)}
+              aria-expanded={open}
+              aria-controls={detailId}
+              className="project-link -my-2 inline-flex min-h-11 items-center gap-1 text-sm font-semibold"
+            >
+              {open ? "Show less" : "Read more"}
+              <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round" aria-hidden className={`transition-transform duration-300 ${open ? "rotate-180" : ""}`}><path d="M6 9l6 6 6-6" /></svg>
+            </button>
+          )}
+          {project.sourceLinks?.map((link) => (
+            <a
+              key={link.url}
+              href={link.url}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="project-link -my-2 inline-flex min-h-11 items-center gap-1 text-sm font-medium"
+            >
+              {link.label}
+              <svg width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" aria-hidden><path d="M7 17L17 7M17 7H7M17 7v10" /></svg>
+              <span className="sr-only">(opens in a new tab)</span>
+            </a>
+          ))}
+        </div>
+      </div>
+    </article>
+  );
+}
+
+function Chip({ active, onClick, children, count }: { active: boolean; onClick: () => void; children: React.ReactNode; count?: number }) {
+  return (
+    <button
+      type="button"
+      onClick={onClick}
+      aria-pressed={active}
+      className={`inline-flex min-h-9 items-center gap-1.5 rounded-chip border px-3 text-xs font-medium transition-colors duration-150 ${
+        active
+          ? "border-fg bg-fg text-bg"
+          : "border-border bg-surface text-fg-subtle hover:border-border-strong hover:text-fg"
+      }`}
+    >
+      {children}
+      {count !== undefined && <span className={`font-mono text-nano tabular-nums ${active ? "opacity-70" : "text-fg-faint"}`}>{count}</span>}
+    </button>
+  );
 }
 
 export default function ProjectsGrid({ projects }: { projects: Project[] }) {
   const [query, setQuery] = useState("");
   const [activeTag, setActiveTag] = useState<string | null>(null);
+  const [allTags, setAllTags] = useState(false);
+
+  // Most-used tech first, so the short list is the useful one.
+  const tags = useMemo(() => {
+    const counts = new Map<string, number>();
+    for (const p of projects) for (const t of p.tags) counts.set(t, (counts.get(t) ?? 0) + 1);
+    return [...counts].sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0]));
+  }, [projects]);
+  const shownTags = allTags ? [...tags] : tags.slice(0, TOP_TAGS);
+  // A selected tag from the long tail stays visible after "Fewer".
+  if (activeTag && !shownTags.some(([t]) => t === activeTag)) {
+    const hit = tags.find(([t]) => t === activeTag);
+    if (hit) shownTags.push(hit);
+  }
 
   const q = query.toLowerCase().trim();
-  const allTags = Array.from(new Set(projects.flatMap((p) => p.tags))).sort();
-
-  const filtered = projects.filter((p) => {
-    const matchesTag = !activeTag || p.tags.includes(activeTag);
-    const matchesQuery =
-      !q ||
-      p.title.toLowerCase().includes(q) ||
-      p.description.toLowerCase().includes(q) ||
-      p.tags.some((t) => t.toLowerCase().includes(q));
-    return matchesTag && matchesQuery;
-  });
+  const filtered = projects
+    .map((p, i) => ({ p, face: FACES[i % FACES.length] }))
+    .filter(({ p }) => {
+      const matchesTag = !activeTag || p.tags.includes(activeTag);
+      const matchesQuery =
+        !q ||
+        p.title.toLowerCase().includes(q) ||
+        p.description.toLowerCase().includes(q) ||
+        p.tags.some((t) => t.toLowerCase().includes(q));
+      return matchesTag && matchesQuery;
+    });
 
   return (
     <div>
-      {/* Search */}
-      <div className="relative mb-5">
-        <svg
-          className="absolute left-3 top-1/2 -translate-y-1/2 text-fg-faint"
-          width="14" height="14" viewBox="0 0 24 24" fill="none"
-          stroke="currentColor" strokeWidth="2"
-        >
-          <circle cx="11" cy="11" r="8"/><path d="M21 21l-4.35-4.35"/>
-        </svg>
-        <input
-          type="search"
-          aria-label="Search projects"
-          placeholder="Search by title, tech, or keyword…"
-          value={query}
-          onChange={(e) => setQuery(e.target.value)}
-          className="w-full rounded border border-border bg-surface pl-9 pr-9 py-2.5 text-base sm:text-sm text-fg placeholder:text-fg-faint focus:outline-none focus:border-accent transition-colors"
-        />
-        {query && (
-          <button
-            onClick={() => setQuery("")}
-            className="absolute right-3 top-1/2 -translate-y-1/2 text-fg-faint hover:text-fg transition-colors"
-            aria-label="Clear search"
-          >
-            <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5">
-              <path d="M18 6L6 18M6 6l12 12"/>
-            </svg>
-          </button>
+      <div className="mb-rhythm space-y-4">
+        <label className="flex max-w-xl items-center gap-2.5 rounded-chip border border-border bg-bg px-3.5 transition-colors focus-within:border-accent">
+          <svg className="shrink-0 text-fg-faint" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden>
+            <circle cx="11" cy="11" r="8" /><path d="M21 21l-4.35-4.35" />
+          </svg>
+          <span className="sr-only">Search projects</span>
+          <input
+            type="search"
+            placeholder="Search by name, tech or keyword"
+            value={query}
+            onChange={(e) => setQuery(e.target.value)}
+            className="min-h-11 w-full bg-transparent text-base text-fg outline-none placeholder:text-fg-faint sm:text-sm [&::-webkit-search-cancel-button]:hidden"
+          />
+          {query && (
+            <button type="button" onClick={() => setQuery("")} className="-mr-2 grid size-9 shrink-0 place-items-center text-fg-faint transition-colors hover:text-fg" aria-label="Clear search">
+              <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" aria-hidden><path d="M18 6L6 18M6 6l12 12" /></svg>
+            </button>
+          )}
+        </label>
+
+        {tags.length > 1 && (
+          <div className="flex flex-wrap items-center gap-2" role="group" aria-label="Filter by technology">
+            <Chip active={!activeTag} onClick={() => setActiveTag(null)} count={projects.length}>All</Chip>
+            {shownTags.map(([tag, count]) => (
+              <Chip key={tag} active={activeTag === tag} onClick={() => setActiveTag(activeTag === tag ? null : tag)} count={count}>
+                {tag}
+              </Chip>
+            ))}
+            {tags.length > TOP_TAGS && (
+              <button
+                type="button"
+                onClick={() => setAllTags((v) => !v)}
+                aria-expanded={allTags}
+                className="inline-flex min-h-9 items-center px-2 text-xs font-medium text-fg-muted underline decoration-border-strong underline-offset-4 transition-colors hover:text-fg hover:decoration-fg"
+              >
+                {allTags ? "Fewer" : `${tags.length - TOP_TAGS} more`}
+              </button>
+            )}
+          </div>
         )}
       </div>
 
-      {/* Tag filter pills */}
-      {allTags.length > 1 && (
-        <div className="flex flex-wrap gap-2 mb-8">
-          <button
-            onClick={() => setActiveTag(null)}
-            className={`inline-flex items-center gap-1.5 text-xs font-medium rounded-full px-3.5 py-1.5 border transition-all duration-150 ${
-              !activeTag
-                ? "bg-accent text-accent-fg border-accent"
-                : "bg-surface border-border text-fg-faint hover:text-fg hover:border-border-strong"
-            }`}
-          >
-            All
-            <span className={`text-[10px] font-semibold rounded-full px-1.5 py-0.5 ${
-              !activeTag ? "bg-bg/20 text-bg" : "bg-surface-raised text-fg-faint"
-            }`}>{projects.length}</span>
-          </button>
-          {allTags.map((tag) => {
-            const isActive = activeTag === tag;
-            const count = projects.filter((p) => p.tags.includes(tag)).length;
-            return (
-              <button
-                key={tag}
-                onClick={() => setActiveTag(activeTag === tag ? null : tag)}
-                aria-pressed={isActive}
-                className={`inline-flex items-center gap-1.5 text-xs font-medium rounded-full px-3.5 py-1.5 border transition-all duration-150 ${
-                  isActive
-                    ? "bg-accent text-white border-accent"
-                    : "bg-surface border-border text-fg-faint hover:text-fg hover:border-border-strong"
-                }`}
-              >
-                {tag}
-                <span className={`text-[10px] font-semibold rounded-full px-1.5 py-0.5 ${
-                  isActive ? "bg-white/20 text-white" : "bg-surface-raised text-fg-faint"
-                }`}>{count}</span>
-              </button>
-            );
-          })}
-        </div>
-      )}
+      <p className="sr-only" aria-live="polite">{filtered.length} of {projects.length} projects shown</p>
 
-      {/* Empty state */}
-      {filtered.length === 0 && (
-        <div className="rounded border border-dashed border-border bg-surface p-10 text-center">
-          <p className="text-sm text-fg-faint">
-            No projects match{query ? ` "${query}"` : ""}{activeTag ? ` tagged "${activeTag}"` : ""}.
+      {filtered.length === 0 ? (
+        <div className="border-y border-border py-10 text-center">
+          <p className="text-body text-fg-subtle">
+            Nothing matches{query ? ` “${query}”` : ""}{activeTag ? ` in ${activeTag}` : ""}.
           </p>
           <button
+            type="button"
             onClick={() => { setQuery(""); setActiveTag(null); }}
-            className="mt-3 text-xs text-accent hover:text-accent-hover transition-colors"
+            className="mt-3 min-h-11 text-sm font-medium text-fg underline decoration-border-strong underline-offset-4 hover:decoration-fg"
           >
-            Clear filters
+            Show every project
           </button>
         </div>
-      )}
-
-      {/* Grid */}
-      {filtered.length > 0 && (
-        <div className="grid gap-5 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
-          {filtered.map((p, i) => {
-            const isAward = Boolean(p.award);
-
-            return (
-              <ScrollReveal key={i} delay={Math.min((i % 3) * 80, 160)} className="flex">
-                <div
-                  className="group relative flex flex-col flex-1 rounded-2xl border border-border bg-surface p-5 sm:p-6 hover:border-border-strong transition-all overflow-hidden card-lift"
-                  onMouseMove={onTiltMove}
-                  onMouseLeave={onTiltLeave}
-                  style={{ transition: "transform 0.2s cubic-bezier(0.16,1,0.3,1), border-color 0.2s, box-shadow 0.2s", willChange: "transform" }}
-                >
-                  {/* Hover sweep */}
-                  <div className={`absolute inset-x-0 top-0 h-px ${isAward ? "bg-fg" : "bg-fg/20"} origin-left scale-x-0 group-hover:scale-x-100 transition-transform duration-300`} />
-                  {/* Corner bracket accents — ridealso-style geometric marks */}
-                  <svg className="absolute top-2.5 left-2.5 text-border/50 group-hover:text-accent/40 transition-colors duration-200 pointer-events-none" width="10" height="10" viewBox="0 0 10 10" fill="none" aria-hidden>
-                    <path d="M9 1 L1 1 L1 9" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round"/>
-                  </svg>
-                  <svg className="absolute bottom-2.5 right-2.5 text-border/50 group-hover:text-accent/40 transition-colors duration-200 pointer-events-none" width="10" height="10" viewBox="0 0 10 10" fill="none" aria-hidden>
-                    <path d="M1 9 L9 9 L9 1" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round"/>
-                  </svg>
-
-                  {/* Title + badges */}
-                  <div className="flex items-start justify-between gap-2 mb-3">
-                    <h2 className="font-bold text-fg text-sm leading-snug group-hover:text-accent transition-colors">
-                      {p.title}
-                    </h2>
-                    <div className="flex flex-col items-end gap-1 flex-shrink-0">
-                      {isAward && (
-                        <span className="text-[10px] font-semibold rounded-sm bg-surface-raised border border-border-strong text-fg px-2 py-0.5 whitespace-nowrap">
-                          <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" className="inline-block align-[-1px] mr-1" aria-hidden><path d="M8 21h8M12 17v4M6 4h12v5a6 6 0 0 1-12 0zM6 6H3v2a3 3 0 0 0 3 3M18 6h3v2a3 3 0 0 0-3 3" /></svg>Winner
-                        </span>
-                      )}
-                      {p.featured && !isAward && (
-                        <span className="text-[10px] font-semibold rounded-sm bg-surface-raised border border-border text-fg-subtle px-2 py-0.5">
-                          Featured
-                        </span>
-                      )}
-                    </div>
-                  </div>
-
-                  <p className="text-xs leading-5 text-fg-subtle flex-1 mb-4">{p.description}</p>
-
-                  {/* Tag chips */}
-                  <div className="flex flex-wrap gap-1.5 mb-4">
-                    {p.tags.map((t) => (
-                      <button
-                        key={t}
-                        onClick={() => setActiveTag(activeTag === t ? null : t)}
-                        className={`rounded-full border px-2.5 py-0.5 text-[10px] font-medium tracking-wide transition-colors ${
-                          activeTag === t
-                            ? "bg-accent border-accent text-white"
-                            : "border-border text-fg-subtle hover:border-accent/50 hover:text-accent"
-                        }`}
-                      >
-                        {t}
-                      </button>
-                    ))}
-                  </div>
-
-                  {p.note && (
-                    <p className="text-[11px] text-fg-muted bg-surface-raised border border-border rounded-sm px-3 py-2 mb-3 leading-relaxed">
-                      {p.note}
-                    </p>
-                  )}
-
-                  {/* Source links */}
-                  <div className="flex flex-wrap gap-2 pt-2 border-t border-border-subtle">
-                    {p.sourceLinks && p.sourceLinks.length > 0 ? (
-                      p.sourceLinks.map((link) => (
-                        <a
-                          key={link.url}
-                          href={link.url}
-                          target="_blank"
-                          rel="noopener noreferrer"
-                          className="inline-flex items-center gap-1 rounded-full border border-border px-2.5 py-0.5 text-[10px] font-semibold text-accent hover:border-accent/50 transition-colors"
-                          onClick={(e) => e.stopPropagation()}
-                        >
-                          {link.label}
-                          <svg width="8" height="8" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5">
-                            <path d="M7 17L17 7M17 7H7M17 7v10"/>
-                          </svg>
-                        </a>
-                      ))
-                    ) : (
-                      <span className="text-[11px] text-fg-faint">{p.note ? "" : "In progress"}</span>
-                    )}
-                  </div>
-                </div>
-              </ScrollReveal>
-            );
-          })}
+      ) : (
+        <div className="grid gap-6 sm:grid-cols-2 lg:grid-cols-3 lg:gap-7">
+          {filtered.map(({ p, face }, i) => (
+            <ScrollReveal key={p.title} delay={Math.min((i % 3) * 80, 160)} className="flex [&>*]:flex-1">
+              <ProjectCard project={p} face={face} />
+            </ScrollReveal>
+          ))}
         </div>
       )}
     </div>

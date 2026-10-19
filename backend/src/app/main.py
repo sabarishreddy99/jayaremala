@@ -16,6 +16,7 @@ from app.rag import graph as rag_graph
 from app.rag.ingest import run_ingest
 from app.rag.store import warmup as rag_warmup
 from app.routers.admin import router as admin_router
+from app.routers.ai import prewarm_starter_answers
 from app.routers.ai import router as ai_router
 from app.routers.blog import router as blog_router
 from app.routers.content import router as content_router
@@ -47,6 +48,11 @@ def _background_startup() -> None:
         rag_warmup()
     except Exception as exc:
         logger.warning("Model warmup failed (non-fatal): %s", exc)
+    if settings.answer_cache_prewarm:
+        try:
+            prewarm_starter_answers()
+        except Exception as exc:
+            logger.warning("Starter answer pre-warm failed (non-fatal): %s", exc)
 
 
 @asynccontextmanager

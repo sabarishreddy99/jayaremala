@@ -102,7 +102,7 @@ export default function HireImpact({
             <div key={active} className="animate-fade-up">
               <Answer need={needs[active]} large />
             </div>
-            <p className="mt-8 font-mono text-[11px] tabular-nums text-fg-faint">
+            <p className="mt-8 font-mono text-micro tabular-nums text-fg-faint">
               {String(active + 1).padStart(2, "0")} / {String(needs.length).padStart(2, "0")}
               <span className="ml-3 text-fg-faint/80">↑ ↓ to switch</span>
             </p>
@@ -113,7 +113,7 @@ export default function HireImpact({
       {/* The conversion sits directly under the evidence it was earned by. */}
       <div className="mt-10 flex flex-col gap-5 border-t border-border pt-7 sm:flex-row sm:items-center sm:justify-between sm:gap-8">
         {data.fit && (
-          <p className="max-w-[58ch] text-[0.9375rem] leading-relaxed text-fg-muted text-pretty">{data.fit}</p>
+          <p className="max-w-[58ch] text-body leading-relaxed text-fg-muted text-pretty">{data.fit}</p>
         )}
         <div className="flex shrink-0 flex-wrap items-center gap-x-5 gap-y-3">
           <a
@@ -152,7 +152,7 @@ function Answer({ need, large = false }: { need: HireNeed; large?: boolean }) {
 
   return (
     <div>
-      <p className="font-mono text-[11px] uppercase tracking-[0.16em] text-fg-subtle">{need.where}</p>
+      <p className="font-mono text-micro uppercase tracking-[0.16em] text-fg-subtle">{need.where}</p>
       <p className="mt-3 flex flex-wrap items-baseline gap-x-4 gap-y-1">
         <CountUp
           value={need.metric}
@@ -163,7 +163,7 @@ function Answer({ need, large = false }: { need: HireNeed; large?: boolean }) {
         <span className={`font-medium text-fg ${large ? "text-lg" : "text-base"} leading-snug`}>{need.metricLabel}</span>
       </p>
       {need.context && <p className="mt-3 text-sm leading-relaxed text-fg-subtle">{need.context}</p>}
-      <p className={`mt-5 max-w-[52ch] border-t border-border-subtle pt-5 leading-relaxed text-fg-muted ${large ? "text-[0.9375rem]" : "text-sm"}`}>
+      <p className={`mt-5 max-w-[52ch] border-t border-border-subtle pt-5 leading-relaxed text-fg-muted ${large ? "text-body" : "text-sm"}`}>
         {need.how}
       </p>
       {need.href &&

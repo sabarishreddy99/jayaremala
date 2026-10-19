@@ -210,13 +210,11 @@ html:has(.publish-bar) .admin-main { padding-bottom: 7rem; }
 }
 [data-theme="midnight"] .prose a { text-underline-offset: 3px; }
 
-/* ── Type scale — 5 semantic sizes ─────────────────────── */
+/* ── Type scale — semantic sizes ───────────────────────── */
+/* Registered with Tailwind in the `@theme` block below, so text-pico …
+   text-lead are real utilities. Those values are STATIC; the portfolio
+   swaps every size for a fluid clamp() in "Fluid scale" further down. */
 :root {
-  /* Semantic type scale — covers the 10–11px micro-UI and main body */
-  --text-nano:    0.625rem;    /* 10px — chips, eyebrows, section labels  */
-  --text-micro:   0.6875rem;  /* 11px — captions, timestamps, hints      */
-  --text-body:    0.9375rem;  /* 15px — card/body text (bumped from 14px)*/
-  --text-lead:    1.0625rem;  /* 17px — intro paragraphs, bios           */
   /* Aliases kept for backward compatibility */
   --text-label:   var(--text-nano);
   --text-caption: var(--text-micro);
@@ -282,11 +280,28 @@ html:has(.publish-bar) .admin-main { padding-bottom: 7rem; }
   /* --font-cormorant and --font-caveat are deliberately NOT registered here.
      Each has exactly one consumer (.signature-mark, .doodle-token) and is used
      via var() directly; a @theme token would only mint an unused utility. */
-  /* Type-scale utilities — text-nano, text-micro, text-body, text-lead */
-  --text-nano:  0.625rem;
-  --text-micro: 0.6875rem;
-  --text-body:  0.9375rem;
-  --text-lead:  1.0625rem;
+}
+
+/* Not `inline`: utilities reference var(--text-*) / var(--spacing-*) at
+   runtime, which is what lets the portfolio scope redefine them as fluid. */
+@theme {
+  /* Semantic type sizes. No paired line-height, so they inherit like the
+     text-[Npx] values they replaced. */
+  --text-pico:  0.5625rem;   /*  9px — dense mono meta, SVG labels        */
+  --text-nano:  0.625rem;    /* 10px — chips, eyebrows, section labels    */
+  --text-micro: 0.6875rem;   /* 11px — captions, timestamps, hints        */
+  --text-mini:  0.75rem;     /* 12px — small UI copy                      */
+  --text-fine:  0.8125rem;   /* 13px — secondary card copy                */
+  --text-body:  0.9375rem;   /* 15px — card/body text                     */
+  --text-lead:  1.0625rem;   /* 17px — intro paragraphs, bios             */
+
+  /* Layout rhythm — px-gutter, py-section, mb-rhythm, gap-rhythm, …
+     Fluid everywhere (only the portfolio uses them). 360px → 1440px.
+     Never name a key after a Tailwind keyword: `--spacing-block` made
+     `inline-block` compile to `inline-size: var(--spacing-block)`. */
+  --spacing-gutter:  clamp(1rem,   0.6667rem + 1.4815vw, 2rem);   /* page side padding        */
+  --spacing-rhythm:  clamp(2.5rem, 2rem    + 2.2222vw, 4rem);   /* heading → content gap    */
+  --spacing-section: clamp(3rem,   2.3333rem + 2.963vw,  5rem);   /* section top/bottom pad   */
 }
 
 * { box-sizing: border-box; }
@@ -1918,6 +1933,18 @@ html.dark:has(.portfolio) {
 }
 @media (prefers-reduced-motion: reduce) { .role-card { transition: none; } }
 
+/* /projects cards: role-card faces, with rules and links drawn in the face's
+   own ink (currentColor) so they read on Skin, Paper and Flesh alike. */
+.project-foot { border-color: color-mix(in srgb, currentColor 20%, transparent); }
+.project-link {
+  text-decoration: underline;
+  text-decoration-color: color-mix(in srgb, currentColor 35%, transparent);
+  text-underline-offset: 4px;
+  transition: text-decoration-color 0.2s ease;
+}
+.project-link:hover { text-decoration-color: currentColor; }
+.project-card[data-face="skin"] .project-detail h3 { color: var(--flesh); }
+
 /* On laptop and desktop the work rows are laid on the desk like the chat
    prompt deck: each card a little off square, the middle one dropped a
    touch, straightening as you point at it. `rotate`/`translate` are used
@@ -2227,17 +2254,51 @@ html.dark:has(.portfolio) {
 @keyframes half-right { to { transform: translateX(14px) rotate(9deg); } }
 
 /* ── Reading upgrades (blog + lab posts) ───────────────────────────────
-   Portfolio-scoped. 18px on wider screens with a slightly narrower measure
+   Portfolio-scoped. Fluid 17→18.5px body with a slightly narrower measure
    (~66ch), a darker standfirst paragraph for contrast, larger Garamond
    section heads with a lighter rule, and links that thicken on hover. */
-html:has(.portfolio) .prose { max-width: 66ch; color: var(--fg-muted); }
-@media (min-width: 768px) {
-  html:has(.portfolio) .prose { font-size: 1.125rem; }
-}
+html:has(.portfolio) .prose { max-width: 66ch; color: var(--fg-muted); font-size: var(--text-prose); }
 html:has(.portfolio) .prose > p:first-of-type { color: var(--fg-muted); }
-html:has(.portfolio) .prose h2 { font-size: 1.75rem; border-bottom-color: var(--border-subtle); margin-top: 2.2em; }
-html:has(.portfolio) .prose h3 { font-size: 1.35rem; }
+html:has(.portfolio) .prose h1 { font-size: var(--text-prose-h1); }
+html:has(.portfolio) .prose h2 { font-size: var(--text-prose-h2); border-bottom-color: var(--border-subtle); margin-top: 2.2em; }
+html:has(.portfolio) .prose h3 { font-size: var(--text-prose-h3); }
 html:has(.portfolio) .prose a { text-decoration-thickness: 1px; text-underline-offset: 4px; }
 html:has(.portfolio) .prose a:hover { text-decoration-thickness: 2px; }
 html:has(.portfolio) .prose blockquote { color: var(--fg); }
 html:has(.portfolio) .prose img { border-radius: 0.75rem; }
+
+/* ── Fluid scale (portfolio) ───────────────────────────────────────────────
+   Every type size grows with the viewport between 360px and 1440px and is
+   pinned outside that range. Each value is clamp(min, rem + vw, max): the
+   rem term keeps browser zoom / user font-size working, the vw term does the
+   scaling. Small UI text barely moves (legibility floor on phones); headings
+   move most. Redefining Tailwind's own --text-* here means text-sm,
+   text-2xl … are fluid inside the portfolio with no class changes, while
+   gradeVITian and VRF keep the static scale.
+   Spacing rhythm lives in --spacing-gutter / rhythm / section (@theme). */
+html:has(.portfolio), .portfolio {
+  --text-pico:  clamp(0.5625rem, 0.5521rem + 0.0463vw, 0.59375rem);
+  --text-nano:  clamp(0.625rem,  0.6146rem + 0.0463vw, 0.65625rem);
+  --text-micro: clamp(0.6875rem, 0.6667rem + 0.0926vw, 0.75rem);
+  --text-mini:  clamp(0.75rem,   0.7292rem + 0.0926vw, 0.8125rem);
+  --text-fine:  clamp(0.8125rem, 0.7917rem + 0.0926vw, 0.875rem);
+  --text-body:  clamp(0.9375rem, 0.9167rem + 0.0926vw, 1rem);
+  --text-lead:  clamp(1.0625rem, 1.0208rem + 0.1852vw, 1.1875rem);
+
+  --text-xs:   clamp(0.75rem,  0.7292rem + 0.0926vw, 0.8125rem);
+  --text-sm:   clamp(0.875rem, 0.8542rem + 0.0926vw, 0.9375rem);
+  --text-base: clamp(1rem,     0.9792rem + 0.0926vw, 1.0625rem);
+  --text-lg:   clamp(1.125rem, 1.0833rem + 0.1852vw, 1.25rem);
+  --text-xl:   clamp(1.25rem,  1.2083rem + 0.1852vw, 1.375rem);
+  --text-2xl:  clamp(1.375rem, 1.2917rem + 0.3704vw, 1.625rem);
+  --text-3xl:  clamp(1.625rem, 1.5rem    + 0.5556vw, 2rem);
+  --text-4xl:  clamp(1.875rem, 1.7083rem + 0.7407vw, 2.375rem);
+  --text-5xl:  clamp(2.25rem,  1.9583rem + 1.2963vw, 3.125rem);
+  --text-6xl:  clamp(2.625rem, 2.2083rem + 1.8519vw, 3.875rem);
+
+  /* Long-form reading. Replaces the old 17px → 18px step at 768px. */
+  --text-prose:    clamp(1.0625rem, 1.0312rem + 0.1389vw, 1.15625rem);
+  --text-prose-h1: clamp(1.875rem,  1.7083rem + 0.7407vw, 2.375rem);
+  --text-prose-h2: clamp(1.4375rem, 1.3125rem + 0.5556vw, 1.8125rem);
+  --text-prose-h3: clamp(1.1875rem, 1.125rem  + 0.2778vw, 1.375rem);
+}

@@ -47,17 +47,17 @@ export default function CaseStudiesPage() {
   ).length;
 
   return (
-    <div className="mx-auto w-full max-w-4xl lg:max-w-5xl xl:max-w-6xl px-4 sm:px-6 xl:px-8 py-12 sm:py-16">
+    <div className="mx-auto w-full max-w-4xl lg:max-w-5xl xl:max-w-6xl px-gutter xl:px-8 py-section">
 
       {/* Header */}
-      <header className="mb-12 sm:mb-16 relative">
+      <header className="mb-rhythm relative">
         <div
           className="absolute -top-8 -right-8 w-72 h-72 rounded-full blur-3xl pointer-events-none -z-10"
           style={{ background: "radial-gradient(circle, color-mix(in srgb, var(--accent) 10%, transparent) 0%, transparent 70%)" }}
           aria-hidden
         />
 
-        <p className="text-[11px] font-medium tracking-wide text-fg-subtle mb-3">Writing · Long form</p>
+        <p className="text-micro font-medium tracking-wide text-fg-subtle mb-3">Writing · Long form</p>
 
         <div className="flex items-baseline gap-3 mb-2">
           <h1 className="display-serif display-md text-fg">Case Studies</h1>
@@ -69,11 +69,11 @@ export default function CaseStudiesPage() {
         </p>
 
         <div className="flex flex-wrap gap-2 mt-4">
-          <span className="inline-flex items-center text-[11px] font-medium text-fg-muted bg-surface border border-border rounded-full px-3 py-1">
+          <span className="inline-flex items-center text-micro font-medium text-fg-muted bg-surface border border-border rounded-full px-3 py-1">
             {caseStudies.length} case stud{caseStudies.length === 1 ? "y" : "ies"}
           </span>
           {withPrototype > 0 && (
-            <span className="inline-flex items-center gap-1.5 text-[11px] font-medium text-accent bg-accent-light border border-accent/30 rounded-full px-3 py-1">
+            <span className="inline-flex items-center gap-1.5 text-micro font-medium text-accent bg-accent-light border border-accent/30 rounded-full px-3 py-1">
               <span className="w-1.5 h-1.5 rounded-full bg-accent" />
               {withPrototype} with a live prototype
             </span>
@@ -99,11 +99,11 @@ export default function CaseStudiesPage() {
                   {/* ── Body ─────────────────────────────────────────── */}
                   <div className="order-2 p-6 sm:p-8 lg:order-1">
                     <div className="mb-3 flex flex-wrap items-center gap-x-3 gap-y-1.5">
-                      <span className="font-mono text-[0.6875rem] tabular-nums text-fg-faint">
+                      <span className="font-mono text-micro tabular-nums text-fg-faint">
                         {String(i + 1).padStart(2, "0")}
                       </span>
                       <span className="h-3 w-px bg-border" aria-hidden />
-                      <span className="text-[11px] font-medium text-accent">{cs.context}</span>
+                      <span className="text-micro font-medium text-accent">{cs.context}</span>
                     </div>
 
                     <h2 className="display-serif text-xl sm:text-2xl leading-tight text-fg">
@@ -114,7 +114,7 @@ export default function CaseStudiesPage() {
                     </p>
 
                     {/* Dateline */}
-                    <div className="mt-3 flex flex-wrap items-center gap-x-3 gap-y-1 font-mono text-[0.6875rem] tabular-nums text-fg-faint">
+                    <div className="mt-3 flex flex-wrap items-center gap-x-3 gap-y-1 font-mono text-micro tabular-nums text-fg-faint">
                       {cs.role && <span>{cs.role}</span>}
                       {cs.role && <span aria-hidden>·</span>}
                       <span>{cs.date}</span>
@@ -130,7 +130,7 @@ export default function CaseStudiesPage() {
                     {cs.sections && cs.sections.length > 0 && (
                       <ol className="mt-5 flex flex-wrap gap-x-5 gap-y-2 border-t border-border-subtle pt-4">
                         {cs.sections.map((s, j) => (
-                          <li key={s} className="flex items-baseline gap-1.5 text-[0.6875rem] text-fg-subtle">
+                          <li key={s} className="flex items-baseline gap-1.5 text-micro text-fg-subtle">
                             <span className="font-mono tabular-nums text-fg-faint">{j + 1}</span>
                             {s}
                           </li>
@@ -141,7 +141,7 @@ export default function CaseStudiesPage() {
                     {cs.tags && cs.tags.length > 0 && (
                       <div className="mt-4 flex flex-wrap gap-1.5">
                         {cs.tags.map((t) => (
-                          <span key={t} className="rounded-full border border-border px-2.5 py-0.5 text-[10px] font-medium tracking-wide text-fg-subtle">
+                          <span key={t} className="rounded-full border border-border px-2.5 py-0.5 text-nano font-medium tracking-wide text-fg-subtle">
                             {t}
                           </span>
                         ))}
@@ -203,7 +203,7 @@ export default function CaseStudiesPage() {
       </ol>
 
       {/* Footer note — says out loud that the list is meant to grow. */}
-      <p className="mt-14 border-t border-border pt-6 text-[0.6875rem] leading-relaxed text-fg-faint">
+      <p className="mt-14 border-t border-border pt-6 text-micro leading-relaxed text-fg-faint">
         More case studies get added here as I work through new briefs. Each one is a
         self-contained deck with a working prototype, written to be read in one sitting.
       </p>

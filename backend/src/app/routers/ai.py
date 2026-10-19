@@ -11,7 +11,7 @@ from typing import Iterator, Literal
 import google.genai as genai
 from google.genai import types
 from fastapi import APIRouter, HTTPException
-from app.core.limiter import limiter
+from app.core.limiter import client_ip, limiter
 from fastapi.responses import StreamingResponse
 from pydantic import BaseModel
 
@@ -19,6 +19,7 @@ from fastapi import Request
 
 from app.core.settings import settings
 from app.db import analytics
+from app.db import answer_cache
 from app.obs.trace import Trace
 from app.rag import graph as rag_graph
 from app.rag import store as rag_store
@@ -36,12 +37,21 @@ _genai_client: genai.Client | None = None
 
 
 
+# SDK clients are built lazily under this lock. Both google-genai and openai
+# close their HTTP connection when a client object is garbage-collected, so two
+# threads racing to build one would leave a loser that closes mid-request
+# ("Cannot send a request, as the client has been closed").
+_client_lock = threading.Lock()
+
+
 def _get_client() -> genai.Client:
     global _genai_client
     if _genai_client is None:
         if not settings.google_api_key:
             raise HTTPException(status_code=503, detail="GOOGLE_API_KEY is not configured")
-        _genai_client = genai.Client(api_key=settings.google_api_key)
+        with _client_lock:
+            if _genai_client is None:
+                _genai_client = genai.Client(api_key=settings.google_api_key)
     return _genai_client
 
 
@@ -74,8 +84,11 @@ def _openai_client(provider: str):
         api_key = getattr(settings, key_attr, "")
         if not api_key:
             raise HTTPException(status_code=503, detail=f"{provider} API key is not configured")
-        client = openai.OpenAI(base_url=base_url, api_key=api_key)
-        _openai_clients[provider] = client
+        with _client_lock:
+            client = _openai_clients.get(provider)
+            if client is None:
+                client = openai.OpenAI(base_url=base_url, api_key=api_key)
+                _openai_clients[provider] = client
     return client
 
 
@@ -280,9 +293,30 @@ _CALENDAR_KEYWORDS = frozenset({
 })
 
 
+def _keyword_re(keywords) -> re.Pattern:
+    """Whole words only (plus plural / verb endings). Plain substring matching
+    read "technically" as a "call" and "chatbot" as a "chat"."""
+    forms = []
+    for k in sorted(keywords, key=len, reverse=True):
+        forms.append(re.escape(k) + "(?:s|es|d|ed|ing)?")
+        if k.endswith("e"):  # schedule → scheduling
+            forms.append(re.escape(k[:-1]) + "ing")
+    return re.compile(rf"\b(?:{'|'.join(forms)})\b")
+
+
+_CALENDAR_RE = _keyword_re(_CALENDAR_KEYWORDS)
+
+
 def _is_calendar_query(text: str) -> bool:
-    lower = text.lower()
-    return any(kw in lower for kw in _CALENDAR_KEYWORDS)
+    return bool(_CALENDAR_RE.search(text.lower()))
+
+
+_RESUME_KEYWORDS = {"resume", "cv", "curriculum", "download resume", "latest resume"}
+_RESUME_RE = _keyword_re(_RESUME_KEYWORDS)
+
+
+def _is_resume_query(text: str) -> bool:
+    return bool(_RESUME_RE.search(text.lower()))
 
 
 def _build_chat_prompt(req: ChatRequest, context: str, extra_blocks: dict[str, str] | None = None) -> str:
@@ -337,7 +371,9 @@ def _is_capacity_error(exc: Exception) -> bool:
     )
 
 
-def _generate(system: str, prompt: str) -> str:
+def _generate(system: str, prompt: str, used: list[str] | None = None) -> str:
+    """One-shot generation down the model chain. When `used` is given, the
+    serving `provider:model` entry is appended to it."""
     chain = settings.model_chain
     last_exc: Exception | None = None
     for entry in chain:
@@ -354,6 +390,8 @@ def _generate(system: str, prompt: str) -> str:
                 text = resp.choices[0].message.content or ""
             if entry != chain[0]:
                 logger.info("Generated via fallback: %s", entry)
+            if used is not None:
+                used.append(entry)
             return text
         except Exception as exc:
             if _is_capacity_error(exc):
@@ -459,10 +497,66 @@ class ChatResponse(BaseModel):
     sources: list[str]
 
 
-# ── /ai/chat (non-streaming fallback) ────────────────────────────────────────
+# ── Answer cache (first-turn questions) ──────────────────────────────────────
+# An opening question has no history, so its answer depends only on the
+# question, the persona and the knowledge base — db/answer_cache.py keeps it
+# until the knowledge version changes. Live-data questions are never cached.
 
-@router.post("/chat", response_model=ChatResponse)
-def ai_chat(req: ChatRequest) -> ChatResponse:
+def _cache_persona(req: ChatRequest) -> str | None:
+    return req.persona if req.persona in _PERSONA_GUIDANCE else None
+
+
+def _cacheable(req: ChatRequest) -> bool:
+    """First turn only, and not a calendar or resume question (both answer from
+    live data: free slots, the latest Drive resume)."""
+    msg = req.message.strip()
+    return (
+        not req.messages
+        and 0 < len(msg) <= 500
+        and not _is_calendar_query(msg)
+        and not _is_resume_query(msg)
+    )
+
+
+def _kb_version() -> str:
+    from app.rag.ingest import knowledge_version
+    return knowledge_version()
+
+
+def _cache_lookup(req: ChatRequest) -> tuple["answer_cache.Entry | None", list[float] | None]:
+    """(hit, question embedding). The embedding is returned so a miss can store
+    the live answer without embedding the question twice."""
+    try:
+        embedding = rag_store.embed_query(req.message.strip())
+    except Exception as exc:
+        logger.debug("Answer cache embedding failed (exact match only): %s", exc)
+        embedding = None
+    hit = answer_cache.lookup(req.message, _cache_persona(req), _kb_version(), embedding)
+    return hit, embedding
+
+
+# The persona's "I can't answer that" line (rag/persona.py). A deflection can
+# come from a weak retrieval or a small model rather than a truly off-topic
+# question, so it is never cached — the next visitor gets a fresh attempt.
+_DEFLECTION = "outside what i know"
+
+
+def _cache_store(req: ChatRequest, embedding, reply: str, sources: list[str], model: str) -> None:
+    if _DEFLECTION in reply.lower():
+        return
+    try:
+        if embedding is None:
+            embedding = rag_store.embed_query(req.message.strip())
+        answer_cache.store(
+            req.message, _cache_persona(req), _kb_version(), embedding, reply, sources, model,
+        )
+    except Exception as exc:
+        logger.warning("Answer cache store failed (non-fatal): %s", exc)
+
+
+def _simple_rag(req: ChatRequest) -> tuple[str, list[str]]:
+    """Synchronous retrieval + prompt build (no HyDE, no live blocks) — the
+    /ai/chat path, also used to pre-warm the starter answers. → (prompt, sources)"""
     queries = _build_rag_queries(req)
     dense = rag_store.query_batch(queries, n_per_query=6)
     bm25 = rag_store.bm25_query(req.message, n_results=15)
@@ -477,17 +571,148 @@ def ai_chat(req: ChatRequest) -> ChatResponse:
         top_chunks = top_chunks + graph_extras
     context = _build_context(top_chunks)
     sources = [f"{c['type']}:{c['id']}" for c in top_chunks]
-    prompt = _build_chat_prompt(req, context)
-    reply = _generate("", prompt)
-    return ChatResponse(reply=reply.strip(), sources=sources)
+    return _build_chat_prompt(req, context), sources
+
+
+# ── Starter-prompt pre-warm ──────────────────────────────────────────────────
+
+_PREWARM_DELAY_S = 3.0  # spacing between generations, to stay under per-minute limits
+_prewarm_lock = threading.Lock()
+
+
+def _starter_prompts() -> list[tuple[str | None, str]]:
+    """(persona, question) for every card on the /chat landing. The list lives in
+    backend/data/chat/starter_prompts.json; the frontend gets a synced copy."""
+    from app.rag.ingest import DATA_DIR
+    path = DATA_DIR.parent / "chat" / "starter_prompts.json"
+    try:
+        data = json.loads(path.read_text())
+    except (FileNotFoundError, json.JSONDecodeError) as exc:
+        logger.warning("Starter prompts unavailable (%s) — skipping pre-warm", exc)
+        return []
+    out: list[tuple[str | None, str]] = []
+    for group, prompts in data.items():
+        persona_id = group if group in _PERSONA_GUIDANCE else None
+        out += [(persona_id, p["full"]) for p in prompts if p.get("full")]
+    return out
+
+
+def prewarm_starter_answers() -> dict:
+    """Generate and cache the answer to every starter prompt that has none for
+    the current knowledge version. Idempotent — a restart or the second
+    blue-green container finds them cached and spends nothing. Stops at the
+    first quota error; the rest then fill as visitors ask them."""
+    if not _prewarm_lock.acquire(blocking=False):
+        return {"skipped": "already running"}
+    generated = cached = 0
+    try:
+        version = _kb_version()
+        for persona_id, question in _starter_prompts():
+            req = ChatRequest(message=question, persona=persona_id)
+            if not _cacheable(req) or answer_cache.has(question, persona_id, version):
+                cached += 1
+                continue
+            if generated:
+                time.sleep(_PREWARM_DELAY_S)
+            try:
+                prompt, sources = _simple_rag(req)
+                used: list[str] = []
+                reply = _generate("", prompt, used).strip()
+            except Exception as exc:
+                if _is_capacity_error(exc):
+                    logger.warning("Pre-warm stopped at quota after %d answers: %s", generated, exc)
+                    break
+                logger.warning("Pre-warm failed for %r: %s", question[:60], exc)
+                continue
+            _cache_store(req, None, reply, sources, used[0] if used else "")
+            generated += 1
+    finally:
+        _prewarm_lock.release()
+    logger.info("Starter answers pre-warmed: %d generated, %d already cached", generated, cached)
+    return {"generated": generated, "cached": cached}
+
+
+# ── /ai/chat (non-streaming fallback) ────────────────────────────────────────
+
+@router.post("/chat", response_model=ChatResponse)
+def ai_chat(req: ChatRequest) -> ChatResponse:
+    cacheable = _cacheable(req)
+    embedding = None
+    if cacheable:
+        hit, embedding = _cache_lookup(req)
+        if hit:
+            return ChatResponse(reply=hit.reply, sources=hit.sources)
+    prompt, sources = _simple_rag(req)
+    used: list[str] = []
+    reply = _generate("", prompt, used).strip()
+    if cacheable:
+        _cache_store(req, embedding, reply, sources, used[0] if used else "")
+    return ChatResponse(reply=reply, sources=sources)
 
 
 # ── /ai/chat/stream (SSE streaming) ──────────────────────────────────────────
+
+_REPLAY_WORDS = 3         # words per replayed token event
+_REPLAY_DELAY_S = 0.012   # pacing between events, so a cached answer still types out
+
+
+def _replay_cached(hit: "answer_cache.Entry", trace: Trace, identifier: str, ip: str) -> StreamingResponse:
+    """Serve a cached answer over the same SSE protocol as a live one."""
+    lookup_ms = trace.total_ms()
+    trace.add("cache", lookup_ms)
+    words = re.findall(r"\S+\s*", hit.reply)
+    chunks = [
+        "".join(words[i:i + _REPLAY_WORDS]) for i in range(0, len(words), _REPLAY_WORDS)
+    ]
+    logger.info("Answer cache %s hit (%.3f)", hit.match, hit.similarity)
+
+    async def replay():
+        for chunk in chunks:
+            yield f"data: {json.dumps({'token': chunk})}\n\n"
+            await asyncio.sleep(_REPLAY_DELAY_S)
+        # Latency is the lookup, not the typing pacing above.
+        latency_ms = int(lookup_ms)
+        stages = trace.as_list()
+        row_id = analytics.record(identifier, "cache", latency_ms)
+        yield "data: " + json.dumps({
+            "done": True, "sources": hit.sources, "model": hit.model or "cache",
+            "trace": stages, "latency_ms": latency_ms, "cached": True,
+        }) + "\n\n"
+        threading.Thread(
+            target=analytics.record_stage_timings, args=(row_id, stages), daemon=True,
+        ).start()
+        if row_id:
+            threading.Thread(
+                target=analytics.geo_update_sync,
+                args=("interactions", row_id, ip),
+                daemon=True,
+            ).start()
+
+    return StreamingResponse(
+        replay(),
+        media_type="text/event-stream",
+        headers={"Cache-Control": "no-cache", "X-Accel-Buffering": "no"},
+    )
+
 
 @router.post("/chat/stream")
 @limiter.limit("10/minute")
 async def ai_chat_stream(req: ChatRequest, request: Request) -> StreamingResponse:
     trace = Trace()  # glass-box: per-stage timing for the "how this answer was built" waterfall
+    ip = client_ip(request)
+    # Prefer the stable per-device UUID so unique chat users counts devices, not IPs.
+    identifier = request.headers.get("x-visitor-id", "").strip() or ip
+
+    # 0. Answer cache — a repeat first-turn question skips retrieval and the LLM.
+    cacheable = _cacheable(req)
+    cache_embedding = None
+    if cacheable:
+        loop = asyncio.get_running_loop()
+        hit, cache_embedding = await loop.run_in_executor(None, _cache_lookup, req)
+        if hit:
+            analytics.record_question(req.message)
+            return _replay_cached(hit, trace, identifier, ip)
+
     queries = _build_rag_queries(req)
     try:
         # 1. HyDE generation + original dense retrieval run in parallel.
@@ -599,8 +824,7 @@ async def ai_chat_stream(req: ChatRequest, request: Request) -> StreamingRespons
         )
 
     # Inject Drive resume context for resume-intent queries
-    _RESUME_KEYWORDS = {"resume", "cv", "curriculum", "download resume", "latest resume"}
-    if any(kw in req.message.lower() for kw in _RESUME_KEYWORDS):
+    if _is_resume_query(req.message):
         try:
             import json as _json
             from app.rag.ingest import DATA_DIR as _DATA_DIR
@@ -620,25 +844,21 @@ async def ai_chat_stream(req: ChatRequest, request: Request) -> StreamingRespons
     user_turn_count = sum(1 for m in req.messages if m.role == "user") + 1
     show_lead_capture = user_turn_count >= 3
 
-    ip = (
-        request.headers.get("x-forwarded-for", "").split(",")[0].strip()
-        or request.headers.get("x-real-ip", "").strip()
-        or (request.client.host if request.client else "unknown")
-    )
-    # Prefer the stable per-device UUID so unique chat users counts devices, not IPs.
-    identifier = request.headers.get("x-visitor-id", "").strip() or ip
     analytics.record_question(req.message)
 
     def event_stream():
         used_model: list[str] = []
         usage: dict = {}
+        reply_parts: list[str] = []  # the full answer, for the answer cache
         try:
             llm_start = time.perf_counter()
             first_token_seen = False
             for item in _stream_tokens(full_prompt, used_model, usage):
                 if item is _RESET_SENTINEL:
+                    reply_parts.clear()
                     yield f"data: {json.dumps({'reset': True})}\n\n"
                 else:
+                    reply_parts.append(item)
                     if not first_token_seen:
                         # Time-to-first-token: a key latency signal — the moment the
                         # visitor sees the answer start, not when it finishes.
@@ -670,6 +890,12 @@ async def ai_chat_stream(req: ChatRequest, request: Request) -> StreamingRespons
                 args=(row_id, stages),
                 daemon=True,
             ).start()
+            if cacheable and not booking_card:
+                threading.Thread(
+                    target=_cache_store,
+                    args=(req, cache_embedding, "".join(reply_parts), sources, model_used),
+                    daemon=True,
+                ).start()
             if row_id:
                 threading.Thread(
                     target=analytics.geo_update_sync,
@@ -812,11 +1038,7 @@ async def ai_chat_agentic(req: ChatRequest, request: Request) -> StreamingRespon
     this is opt-in 'Agent mode'."""
     from app.agent.tools import TOOLS_BY_NAME
 
-    ip = (
-        request.headers.get("x-forwarded-for", "").split(",")[0].strip()
-        or request.headers.get("x-real-ip", "").strip()
-        or (request.client.host if request.client else "unknown")
-    )
+    ip = client_ip(request)
     identifier = request.headers.get("x-visitor-id", "").strip() or ip
     analytics.record_question(req.message)
 

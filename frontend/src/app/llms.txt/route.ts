@@ -1,5 +1,6 @@
 import { getAllPosts } from "@/lib/content/blog";
 import { getAllLabEntries } from "@/lib/content/lab";
+import { fetchBuildContent } from "@/lib/content/buildApi";
 import { profile } from "@/data/profile";
 import { siteGroups } from "@/lib/portfolio/site-nav";
 
@@ -8,7 +9,6 @@ import { siteGroups } from "@/lib/portfolio/site-nav";
 export const revalidate = 3600;
 
 const BASE = "https://jayaremala.com";
-const API  = process.env.NEXT_PUBLIC_API_BASE_URL ?? "http://localhost:8000";
 
 interface Entry {
   slug: string;
@@ -18,41 +18,33 @@ interface Entry {
   sortKey: string;
 }
 
-/* ── API fetchers (silent on failure — MDX is the fallback) ───────────── */
+/* ── API fetchers (MDX is the fallback; CI fails if the API is down) ───── */
 
 async function fetchApiBlogPosts(): Promise<Entry[]> {
-  try {
-    const res = await fetch(`${API}/content/blog`, { next: { revalidate: 3600 } });
-    if (!res.ok) return [];
-    const posts = await res.json() as {
-      slug: string; title: string; description: string;
-      published_at: string; published?: boolean;
-    }[];
-    return posts
-      .filter((p) => p.published !== false)
-      .map((p) => ({
-        slug: p.slug,
-        title: p.title,
-        description: p.description ?? "",
-        sortKey: p.published_at ?? "",
-      }));
-  } catch { return []; }
+  const posts = await fetchBuildContent<{
+    slug: string; title: string; description: string;
+    published_at: string; published?: boolean;
+  }[]>("/content/blog");
+  return (posts ?? [])
+    .filter((p) => p.published !== false)
+    .map((p) => ({
+      slug: p.slug,
+      title: p.title,
+      description: p.description ?? "",
+      sortKey: p.published_at ?? "",
+    }));
 }
 
 async function fetchApiLabEntries(): Promise<Entry[]> {
-  try {
-    const res = await fetch(`${API}/content/lab`, { next: { revalidate: 3600 } });
-    if (!res.ok) return [];
-    const entries = await res.json() as {
-      slug: string; title: string; description: string; updated_at: string;
-    }[];
-    return entries.map((e) => ({
-      slug: e.slug,
-      title: e.title,
-      description: e.description ?? "",
-      sortKey: e.updated_at ?? "",
-    }));
-  } catch { return []; }
+  const entries = await fetchBuildContent<{
+    slug: string; title: string; description: string; updated_at: string;
+  }[]>("/content/lab");
+  return (entries ?? []).map((e) => ({
+    slug: e.slug,
+    title: e.title,
+    description: e.description ?? "",
+    sortKey: e.updated_at ?? "",
+  }));
 }
 
 /** Merge MDX + API entries, MDX winning on slug collision, newest first. */

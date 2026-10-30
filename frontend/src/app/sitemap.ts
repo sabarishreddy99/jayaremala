@@ -1,13 +1,13 @@
 import type { MetadataRoute } from "next";
 import { getAllPosts } from "@/lib/content/blog";
 import { getAllLabEntries } from "@/lib/content/lab";
+import { fetchBuildContent } from "@/lib/content/buildApi";
 import { siteGroups } from "@/lib/portfolio/site-nav";
 
 // Revalidate every hour so admin-published content appears without a rebuild
 export const revalidate = 3600;
 
 const BASE = "https://jayaremala.com";
-const API  = process.env.NEXT_PUBLIC_API_BASE_URL ?? "http://localhost:8000";
 
 type ChangeFreq = MetadataRoute.Sitemap[number]["changeFrequency"];
 
@@ -28,25 +28,16 @@ const ROUTE_META: Record<string, { priority: number; changeFrequency: ChangeFreq
 };
 const DEFAULT_META = { priority: 0.6, changeFrequency: "monthly" as const };
 
-/* ── API fetchers (silent on failure — MDX posts are the fallback) ─── */
+/* ── API fetchers (MDX posts are the fallback; CI fails if the API is down) ─── */
 
 async function fetchApiBlogPosts(): Promise<{ slug: string; published_at: string }[]> {
-  try {
-    const res = await fetch(`${API}/content/blog`, { next: { revalidate: 3600 } });
-    if (!res.ok) return [];
-    const posts = await res.json();
-    // only published posts belong in the sitemap
-    return (posts as { slug: string; published_at: string; published?: boolean }[])
-      .filter((p) => p.published !== false);
-  } catch { return []; }
+  const posts = await fetchBuildContent<{ slug: string; published_at: string; published?: boolean }[]>("/content/blog");
+  // only published posts belong in the sitemap
+  return (posts ?? []).filter((p) => p.published !== false);
 }
 
 async function fetchApiLabEntries(): Promise<{ slug: string; updated_at: string }[]> {
-  try {
-    const res = await fetch(`${API}/content/lab`, { next: { revalidate: 3600 } });
-    if (!res.ok) return [];
-    return await res.json();
-  } catch { return []; }
+  return (await fetchBuildContent<{ slug: string; updated_at: string }[]>("/content/lab")) ?? [];
 }
 
 export default async function sitemap(): Promise<MetadataRoute.Sitemap> {

@@ -6,6 +6,7 @@ import rehypeSlug from "rehype-slug";
 import remarkGfm from "remark-gfm";
 import { getAllSlugs, getPostBySlug } from "@/lib/content/blog";
 import { getMergedPosts } from "@/lib/content/merged";
+import { fetchBuildContent } from "@/lib/content/buildApi";
 import type { PostMeta } from "@/lib/content/blog";
 import Link from "next/link";
 import { mdxComponents } from "@/components/blog/MDXComponents";
@@ -232,16 +233,9 @@ function BlogPostApiView({ post, allPosts }: { post: ApiBlogPost; allPosts: Post
 
 export async function generateStaticParams() {
   const fsslugs = new Set(getAllSlugs());
-  try {
-    const apiUrl = process.env.NEXT_PUBLIC_API_BASE_URL ?? "http://localhost:8000";
-    const res = await fetch(`${apiUrl}/content/blog`, { signal: AbortSignal.timeout(5000) });
-    if (res.ok) {
-      const apiPosts: { slug: string }[] = await res.json();
-      for (const p of apiPosts) fsslugs.add(p.slug);
-    }
-  } catch {
-    // API not available during build — filesystem slugs are the baseline
-  }
+  // Filesystem slugs are the baseline; the API adds admin-published posts.
+  const apiPosts = (await fetchBuildContent<{ slug: string }[]>("/content/blog")) ?? [];
+  for (const p of apiPosts) fsslugs.add(p.slug);
   return Array.from(fsslugs).map((slug) => ({ slug }));
 }
 
@@ -255,32 +249,26 @@ export async function generateMetadata({ params }: Props) {
   const publishedAt = post ? (post.publishedAt ?? post.date) : "";
 
   if (!post) {
-    try {
-      const apiUrl = process.env.NEXT_PUBLIC_API_BASE_URL ?? "http://localhost:8000";
-      const res = await fetch(`${apiUrl}/content/blog/${slug}`, { signal: AbortSignal.timeout(5000) });
-      if (res.ok) {
-        const apiPost = await res.json();
-        const url = `${SITE_URL}/blog/${slug}`;
-        return {
-          title: apiPost.title,
-          description: apiPost.description,
-          keywords: apiPost.tags,
-          alternates: { canonical: url },
-          openGraph: {
-            type: "article" as const,
-            url,
-            title: apiPost.title,
-            description: apiPost.description,
-            siteName: "Jaya Sabarish Reddy Remala",
-            publishedTime: apiPost.published_at,
-            authors: ["Jaya Sabarish Reddy Remala"],
-            tags: apiPost.tags,
-            images: [{ url: `${SITE_URL}/og-image.png`, width: 1200, height: 630, alt: apiPost.title }],
-          },
-        };
-      }
-    } catch { /* silent */ }
-    return {};
+    const apiPost = await fetchBuildContent<ApiBlogPost>(`/content/blog/${slug}`);
+    if (!apiPost) return {};
+    const url = `${SITE_URL}/blog/${slug}`;
+    return {
+      title: apiPost.title,
+      description: apiPost.description,
+      keywords: apiPost.tags,
+      alternates: { canonical: url },
+      openGraph: {
+        type: "article" as const,
+        url,
+        title: apiPost.title,
+        description: apiPost.description,
+        siteName: "Jaya Sabarish Reddy Remala",
+        publishedTime: apiPost.published_at,
+        authors: ["Jaya Sabarish Reddy Remala"],
+        tags: apiPost.tags,
+        images: [{ url: `${SITE_URL}/og-image.png`, width: 1200, height: 630, alt: apiPost.title }],
+      },
+    };
   }
 
   const url = `${SITE_URL}/blog/${slug}`;
@@ -318,12 +306,7 @@ export default async function BlogPostPage({ params }: Props) {
 
   // If not an MDX post, try the content API (admin-published post)
   if (!post) {
-    let apiPost: ApiBlogPost | null = null;
-    try {
-      const apiUrl = process.env.NEXT_PUBLIC_API_BASE_URL ?? "http://localhost:8000";
-      const res = await fetch(`${apiUrl}/content/blog/${slug}`, { signal: AbortSignal.timeout(5000) });
-      if (res.ok) apiPost = await res.json();
-    } catch { /* fall through to notFound */ }
+    const apiPost = await fetchBuildContent<ApiBlogPost>(`/content/blog/${slug}`);
     if (!apiPost) notFound();
     return <BlogPostApiView post={apiPost} allPosts={allPosts} />;
   }

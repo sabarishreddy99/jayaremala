@@ -196,7 +196,7 @@ export default function ContentQuotesEditor() {
     <div className="space-y-8">
       <div className="rounded-2xl border border-border bg-surface p-6">
         <h2 className="text-base font-bold text-fg mb-1">Quotes, Content API</h2>
-        <p className="text-xs text-fg-faint mb-6">Changes are live immediately, no git push, no rebuild.</p>
+        <p className="text-xs text-fg-faint mb-6">Changes are live on /quotes immediately. With a GitHub token, each save also commits quotes.json (the build-time fallback), which redeploys the site and backend in ~3 min.</p>
 
         {/* Form */}
         <div className="space-y-4 mb-8">

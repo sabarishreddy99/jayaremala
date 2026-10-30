@@ -4,6 +4,7 @@ import Link from "next/link";
 import rehypeSlug from "rehype-slug";
 import { getAllLabSlugs, getLabEntryBySlug, LabStatus } from "@/lib/content/lab";
 import { getMergedLabEntries } from "@/lib/content/merged";
+import { fetchBuildContent } from "@/lib/content/buildApi";
 import type { LabMeta } from "@/lib/content/lab";
 import { labMDXComponents } from "@/components/lab/LabMDXComponents";
 import { TableOfContents, MobileTOC } from "@/components/blog/TableOfContents";
@@ -193,16 +194,9 @@ function LabEntryApiView({ entry, allEntries }: { entry: ApiLabEntry; allEntries
 
 export async function generateStaticParams() {
   const slugs = new Set(getAllLabSlugs());
-  try {
-    const apiUrl = process.env.NEXT_PUBLIC_API_BASE_URL ?? "http://localhost:8000";
-    const res = await fetch(`${apiUrl}/content/lab`, { signal: AbortSignal.timeout(5000) });
-    if (res.ok) {
-      const apiEntries: { slug: string }[] = await res.json();
-      for (const e of apiEntries) slugs.add(e.slug);
-    }
-  } catch {
-    // API not available during build — filesystem slugs are the baseline
-  }
+  // Filesystem slugs are the baseline; the API adds admin-created entries.
+  const apiEntries = (await fetchBuildContent<{ slug: string }[]>("/content/lab")) ?? [];
+  for (const e of apiEntries) slugs.add(e.slug);
   return Array.from(slugs).map((slug) => ({ slug }));
 }
 
@@ -211,15 +205,8 @@ export async function generateMetadata({ params }: Props) {
   const entry = getLabEntryBySlug(slug);
   if (entry) return { title: `${entry.title} · Lab | Jaya Sabarish Reddy Remala` };
 
-  try {
-    const apiUrl = process.env.NEXT_PUBLIC_API_BASE_URL ?? "http://localhost:8000";
-    const res = await fetch(`${apiUrl}/content/lab/${slug}`, { signal: AbortSignal.timeout(5000) });
-    if (res.ok) {
-      const apiEntry: ApiLabEntry = await res.json();
-      return { title: `${apiEntry.title} · Lab | Jaya Sabarish Reddy Remala` };
-    }
-  } catch { /* silent */ }
-  return {};
+  const apiEntry = await fetchBuildContent<ApiLabEntry>(`/content/lab/${slug}`);
+  return apiEntry ? { title: `${apiEntry.title} · Lab | Jaya Sabarish Reddy Remala` } : {};
 }
 
 export default async function LabEntryPage({ params }: Props) {
@@ -231,12 +218,7 @@ export default async function LabEntryPage({ params }: Props) {
 
   // If not an MDX entry, try the content API (admin-created entry)
   if (!entry) {
-    let apiEntry: ApiLabEntry | null = null;
-    try {
-      const apiUrl = process.env.NEXT_PUBLIC_API_BASE_URL ?? "http://localhost:8000";
-      const res = await fetch(`${apiUrl}/content/lab/${slug}`, { signal: AbortSignal.timeout(5000) });
-      if (res.ok) apiEntry = await res.json();
-    } catch { /* fall through to notFound */ }
+    const apiEntry = await fetchBuildContent<ApiLabEntry>(`/content/lab/${slug}`);
     if (!apiEntry) notFound();
     return <LabEntryApiView entry={apiEntry} allEntries={allEntries} />;
   }

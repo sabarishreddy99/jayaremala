@@ -20,9 +20,13 @@ permissions:
   id-token: write
   packages: write
 
-concurrency:
-  group: pages
-  cancel-in-progress: false
+# Concurrency is per job, not per run. GitHub keeps one pending entry per group
+# and cancels the older one, so with a single run-wide group a frontend-only
+# rebuild (every admin save) could cancel a queued push run, and with it the
+# backend deploy that push needed. Avocado would then serve stale knowledge
+# until the next backend change. Separate groups mean a run is only ever
+# superseded by a newer run of the same half, whose checkout already holds the
+# older one's changes.
 
 jobs:
   detect-changes:
@@ -78,6 +82,10 @@ jobs:
     needs: detect-changes
     if: needs.detect-changes.outputs.frontend == 'true' || github.event_name == 'workflow_dispatch'
     runs-on: ubuntu-latest
+    # Also serialises the rsync to Lightsail, so two builds never write it at once.
+    concurrency:
+      group: frontend-build
+      cancel-in-progress: false
     steps:
       - uses: actions/checkout@v4
         with:
@@ -127,6 +135,9 @@ jobs:
           # Absent = the verification meta tag is simply omitted.
           NEXT_PUBLIC_GOOGLE_SITE_VERIFICATION: ${{ secrets.NEXT_PUBLIC_GOOGLE_SITE_VERIFICATION }}
           NEXT_PUBLIC_GOOGLE_CLIENT_ID: ${{ secrets.NEXT_PUBLIC_GOOGLE_CLIENT_ID }}
+          # Fail the build if the content API is unreachable instead of shipping
+          # a site whose admin-written posts have no pages (lib/content/buildApi.ts).
+          REQUIRE_CONTENT_API: "1"
           NODE_ENV: production
 
       - name: Upload Pages artifact
@@ -149,6 +160,9 @@ jobs:
   deploy:
     needs: build
     runs-on: ubuntu-latest
+    concurrency:
+      group: pages
+      cancel-in-progress: false
     environment:
       name: github-pages
       url: ${{ steps.deployment.outputs.page_url }}
@@ -163,6 +177,9 @@ jobs:
   sync-knowledge:
     needs: deploy
     runs-on: ubuntu-latest
+    concurrency:
+      group: knowledge-sync
+      cancel-in-progress: false
     permissions:
       contents: write
     steps:
@@ -187,6 +204,11 @@ jobs:
     needs: detect-changes
     if: needs.detect-changes.outputs.backend == 'true' || (github.event_name == 'workflow_dispatch' && inputs.target != 'frontend')
     runs-on: ubuntu-latest
+    # Frontend-only dispatches skip this job; their own group name guarantees
+    # they can never displace a queued backend build even so.
+    concurrency:
+      group: backend-build${{ (github.event_name == 'workflow_dispatch' && inputs.target == 'frontend') && '-skipped' || '' }}
+      cancel-in-progress: false
     permissions:
       contents: read
       packages: write
@@ -224,6 +246,9 @@ jobs:
     needs: [detect-changes, build-backend]
     if: needs.detect-changes.outputs.backend == 'true' || (github.event_name == 'workflow_dispatch' && inputs.target != 'frontend')
     runs-on: ubuntu-latest
+    concurrency:
+      group: backend-deploy${{ (github.event_name == 'workflow_dispatch' && inputs.target == 'frontend') && '-skipped' || '' }}
+      cancel-in-progress: false
     steps:
       - name: Deploy backend via SSH
         env:

@@ -1,4 +1,5 @@
 import { getAllPosts } from "@/lib/content/blog";
+import { fetchBuildContent } from "@/lib/content/buildApi";
 
 // Revalidate hourly — picks up admin-published posts without a rebuild
 export const revalidate = 3600;
@@ -8,7 +9,6 @@ const SITE_TITLE = "Jaya Sabarish Reddy Remala | Blog";
 const SITE_DESC  = "Notes on AI systems, distributed infrastructure, and software craft.";
 const AUTHOR     = "Jaya Sabarish Reddy Remala";
 const AUTHOR_EMAIL = "sabarishreddyrj@gmail.com";
-const API        = process.env.NEXT_PUBLIC_API_BASE_URL ?? "http://localhost:8000";
 
 function escapeXml(str: string) {
   return str
@@ -28,23 +28,19 @@ interface FeedPost {
 }
 
 async function fetchApiPosts(): Promise<FeedPost[]> {
-  try {
-    const res = await fetch(`${API}/content/blog`, { next: { revalidate: 3600 } });
-    if (!res.ok) return [];
-    const posts = await res.json() as {
-      slug: string; title: string; description: string;
-      tags: string[]; published_at: string; published?: boolean;
-    }[];
-    return posts
-      .filter((p) => p.published !== false)
-      .map((p) => ({
-        slug: p.slug,
-        title: p.title,
-        description: p.description,
-        tags: p.tags ?? [],
-        publishedAt: p.published_at,
-      }));
-  } catch { return []; }
+  const posts = await fetchBuildContent<{
+    slug: string; title: string; description: string;
+    tags: string[]; published_at: string; published?: boolean;
+  }[]>("/content/blog");
+  return (posts ?? [])
+    .filter((p) => p.published !== false)
+    .map((p) => ({
+      slug: p.slug,
+      title: p.title,
+      description: p.description,
+      tags: p.tags ?? [],
+      publishedAt: p.published_at,
+    }));
 }
 
 export async function GET() {

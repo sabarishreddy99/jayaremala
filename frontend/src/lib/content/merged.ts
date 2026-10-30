@@ -17,15 +17,10 @@ import {
   type ApiLabEntry,
 } from "@/lib/api/content";
 
-const API = process.env.NEXT_PUBLIC_API_BASE_URL ?? "http://localhost:8000";
+import { fetchBuildContent } from "./buildApi";
 
 async function fetchList<T>(path: string): Promise<T[]> {
-  try {
-    const res = await fetch(`${API}${path}`, { signal: AbortSignal.timeout(5000) });
-    return res.ok ? ((await res.json()) as T[]) : [];
-  } catch {
-    return []; // API not reachable at build time: MDX alone
-  }
+  return (await fetchBuildContent<T[]>(path)) ?? []; // null locally when the API is down: MDX alone
 }
 
 // One request per build worker, however many pages ask.

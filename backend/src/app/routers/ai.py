@@ -252,6 +252,27 @@ def _rerank_chunks(chunks: list[dict], user_message: str) -> list[dict]:
     return sorted(chunks, key=lambda c: c.get("_rank", c["score"]), reverse=True)
 
 
+# Section label per document type, in the order sections appear in the prompt.
+# A type missing here (a new knowledge file) still renders, after these, under
+# its own name.
+_CONTEXT_SECTIONS = {
+    "faq":         "Key Facts",
+    "profile":     "Profile",
+    "experience":  "Work Experience",
+    "project":     "Projects",
+    "case_study":  "Case Studies",
+    "education":   "Education",
+    "skills":      "Skills",
+    "testimonial": "Testimonials",
+    "app":         "Hosted Apps",
+    "blog":        "Blog Posts",
+    "lab":         "Lab / System Design",
+    "site":        "Site Pages",
+    "quote":       "Quotes",
+    "gallery":     "Gallery",
+}
+
+
 def _build_context(chunks: list[dict]) -> str:
     """Format retrieved chunks into a clean, structured context block.
     Returns empty string when nothing is retrieved — the system prompt's ABOUT
@@ -263,25 +284,15 @@ def _build_context(chunks: list[dict]) -> str:
     # Group by type for cleaner context
     by_type: dict[str, list[str]] = {}
     for c in chunks:
-        t = c["type"]
-        by_type.setdefault(t, []).append(c["text"])
+        by_type.setdefault(c["type"], []).append(c["text"])
 
+    known = [t for t in _CONTEXT_SECTIONS if t in by_type]
+    unknown = [t for t in by_type if t not in _CONTEXT_SECTIONS]
     sections = []
-    type_labels = {
-        "profile":    "Profile",
-        "experience": "Work Experience",
-        "education":  "Education",
-        "project":    "Projects",
-        "skills":     "Skills",
-        "faq":        "Key Facts",
-        "blog":       "Blog Posts",
-        "lab":        "Lab / System Design",
-    }
-    for t in ["faq", "profile", "experience", "project", "education", "skills", "blog", "lab"]:
-        if t in by_type:
-            label = type_labels.get(t, t.title())
-            content = "\n".join(f"• {text}" for text in by_type[t])
-            sections.append(f"[{label}]\n{content}")
+    for t in known + unknown:
+        label = _CONTEXT_SECTIONS.get(t) or t.replace("_", " ").title()
+        content = "\n".join(f"• {text}" for text in by_type[t])
+        sections.append(f"[{label}]\n{content}")
 
     return "\n\n".join(sections)
 
@@ -371,6 +382,24 @@ def _is_capacity_error(exc: Exception) -> bool:
     )
 
 
+def _is_transient_error(exc: Exception) -> bool:
+    """Whether the chain should try the next model: capacity errors, plus
+    provider-side failures (5xx, timeouts, dropped connections) the next
+    provider is unlikely to share. A request error (4xx other than 429) stays
+    fatal, since every model would reject the same prompt. Kept apart from
+    _is_capacity_error, which also decides whether the visitor is told the
+    daily quota ran out."""
+    import httpx
+    import openai
+    from google.genai import errors as genai_errors
+
+    return (
+        _is_capacity_error(exc)
+        or isinstance(exc, (genai_errors.ServerError, httpx.TransportError, openai.APIConnectionError))
+        or (isinstance(exc, openai.APIStatusError) and exc.status_code >= 500)
+    )
+
+
 def _generate(system: str, prompt: str, used: list[str] | None = None) -> str:
     """One-shot generation down the model chain. When `used` is given, the
     serving `provider:model` entry is appended to it."""
@@ -394,7 +423,7 @@ def _generate(system: str, prompt: str, used: list[str] | None = None) -> str:
                 used.append(entry)
             return text
         except Exception as exc:
-            if _is_capacity_error(exc):
+            if _is_transient_error(exc):
                 logger.warning("%s unavailable (%s), trying next...", entry, exc)
                 last_exc = exc
             else:
@@ -447,8 +476,8 @@ def _stream_tokens(full_prompt: str, used_model: list[str], usage: dict | None =
                 logger.info("Streamed via fallback: %s", entry)
             return
         except Exception as exc:
-            if _is_capacity_error(exc):
-                logger.warning("%s capacity error (%s), trying next...", entry, exc)
+            if _is_transient_error(exc):
+                logger.warning("%s unavailable (%s), trying next...", entry, exc)
                 if yielded_any:
                     # Partial tokens already sent — tell the frontend to discard them
                     yield _RESET_SENTINEL
@@ -509,7 +538,8 @@ class ChatResponse(BaseModel):
 # ── Answer cache (first-turn questions) ──────────────────────────────────────
 # An opening question has no history, so its answer depends only on the
 # question, the persona and the knowledge base — db/answer_cache.py keeps it
-# until the knowledge version changes. Live-data questions are never cached.
+# until the knowledge version changes. Only starter prompts are stored; any
+# first turn may be served one by semantic match. Live-data questions never are.
 
 def _cache_persona(req: ChatRequest) -> str | None:
     return req.persona if req.persona in _PERSONA_GUIDANCE else None
@@ -527,9 +557,13 @@ def _cacheable(req: ChatRequest) -> bool:
     )
 
 
+# Bump whenever prompt or retrieval code changes, so answers cached by older code retire.
+_ANSWER_CACHE_VERSION = 2
+
+
 def _kb_version() -> str:
     from app.rag.ingest import knowledge_version
-    return knowledge_version()
+    return f"{knowledge_version()}:p{_ANSWER_CACHE_VERSION}"
 
 
 def _cache_lookup(req: ChatRequest) -> tuple["answer_cache.Entry | None", list[float] | None]:
@@ -550,8 +584,16 @@ def _cache_lookup(req: ChatRequest) -> tuple["answer_cache.Entry | None", list[f
 _DEFLECTION = "outside what i know"
 
 
+def _is_starter(req: ChatRequest) -> bool:
+    """Only the curated starter prompts are written to the cache. A visitor's own
+    question is answered live and never stored, so no one can plant an answer
+    that the semantic match would then replay to everyone who asks alike."""
+    asked = (_cache_persona(req), answer_cache.normalize(req.message))
+    return asked in {(p, answer_cache.normalize(q)) for p, q in _starter_prompts()}
+
+
 def _cache_store(req: ChatRequest, embedding, reply: str, sources: list[str], model: str) -> None:
-    if _DEFLECTION in reply.lower():
+    if _DEFLECTION in reply.lower() or not _is_starter(req):
         return
     try:
         if embedding is None:
@@ -806,17 +848,10 @@ async def ai_chat_stream(req: ChatRequest, request: Request) -> StreamingRespons
     if req.persona == "recruiter":
         async def _fetch_signals():
             try:
-                import json
-                from app.rag.ingest import DATA_DIR
-                signals_path = DATA_DIR / "inbox_signals.json"
-                if signals_path.exists():
-                    import time as _time
-                    age_days = (_time.time() - signals_path.stat().st_mtime) / 86400
-                    if age_days < 7:
-                        data = json.loads(signals_path.read_text())
-                        summary = data.get("summary_text", "")
-                        if summary:
-                            extra_blocks["Market Signals"] = summary
+                from app.rag.ingest import fresh_inbox_signals
+                summary = (fresh_inbox_signals() or {}).get("summary_text", "")
+                if summary:
+                    extra_blocks["Market Signals"] = summary
             except Exception as exc:
                 logger.debug("Inbox signals injection skipped: %s", exc)
         live_tasks.append(_fetch_signals())
@@ -1100,7 +1135,7 @@ async def ai_chat_agentic(req: ChatRequest, request: Request) -> StreamingRespon
             logger.warning("Agentic: blocking %s for this request (%s)", model, str(exc)[:120])
             blocked.add(model)
             return True
-        if _is_capacity_error(exc):
+        if _is_transient_error(exc):
             logger.warning("Agentic: %s unavailable (%s); trying next", model, str(exc)[:80])
             return True
         return False

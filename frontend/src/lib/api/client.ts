@@ -24,17 +24,42 @@ export async function apiPost<TResponse>(
   return (await res.json()) as TResponse;
 }
 
+/** A non-2xx response. `status` lets callers tell "not signed in" (401) from an outage. */
+export class ApiError extends Error {
+  readonly status: number;
+  constructor(message: string, status: number) {
+    super(message);
+    this.name = "ApiError";
+    this.status = status;
+  }
+}
+
+type ValidationIssue = { loc?: unknown[]; msg?: unknown };
+
+/** FastAPI sends `detail` as a string, or as a list of issues on a 422. */
+function detailMessage(detail: unknown): string {
+  if (typeof detail === "string") return detail;
+  if (!Array.isArray(detail)) return "";
+  return (detail as ValidationIssue[])
+    .filter((d) => typeof d?.msg === "string")
+    .map((d) => {
+      const field = d.loc && d.loc.length > 1 ? d.loc[d.loc.length - 1] : undefined;
+      return typeof field === "string" ? `${field}: ${d.msg}` : String(d.msg);
+    })
+    .join("; ");
+}
+
 async function _json<TResponse>(res: Response): Promise<TResponse> {
   if (!res.ok) {
     // Prefer FastAPI's { detail } message when present.
     let detail = "";
     try {
-      const data = (await res.clone().json()) as { detail?: string };
-      detail = data?.detail ?? "";
+      const data = (await res.clone().json()) as { detail?: unknown };
+      detail = detailMessage(data?.detail);
     } catch {
       detail = await res.text().catch(() => "");
     }
-    throw new Error(detail || `API ${res.status} ${res.statusText}`);
+    throw new ApiError(detail || `API ${res.status} ${res.statusText}`, res.status);
   }
   return (await res.json()) as TResponse;
 }

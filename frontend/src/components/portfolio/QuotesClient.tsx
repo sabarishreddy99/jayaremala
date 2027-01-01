@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useState, useSyncExternalStore } from "react";
 import type { Quote, QuoteCategory } from "@/data/quotes";
 import { profile } from "@/data/profile";
 
@@ -134,9 +134,19 @@ function FeaturedQuote({ quote }: { quote: Quote }) {
 
 // ── Quote of the Week ────────────────────────────────────────────────────────
 
-function getQuoteOfWeek(quotes: Quote[]): Quote {
-  const weekIndex = Math.floor(Date.now() / (7 * 24 * 60 * 60 * 1000));
-  return quotes[weekIndex % quotes.length];
+// The page is prerendered at build time, so the server can only know the build
+// week. useSyncExternalStore renders that week during hydration, then moves to
+// the visitor's week, with no hydration mismatch.
+const WEEK_MS = 7 * 24 * 60 * 60 * 1000;
+const BUILD_WEEK = Math.floor((Date.parse(process.env.NEXT_PUBLIC_BUILD_DATE ?? "") || 0) / WEEK_MS);
+const noSubscribe = () => () => {};
+
+function useWeekIndex(): number {
+  return useSyncExternalStore(noSubscribe, () => Math.floor(Date.now() / WEEK_MS), () => BUILD_WEEK);
+}
+
+function getQuoteOfWeek(quotes: Quote[], weekIndex: number): Quote | undefined {
+  return quotes[weekIndex % quotes.length]; // undefined for an empty list
 }
 
 function WeeklyQuote({ quote }: { quote: Quote }) {
@@ -169,8 +179,9 @@ function WeeklyQuote({ quote }: { quote: Quote }) {
 export default function QuotesClient({ quotes }: { quotes: Quote[] }) {
   const [activeCategory, setActiveCategory] = useState<QuoteCategory | "All">("All");
 
+  const weekIndex = useWeekIndex();
   const featured = quotes.find((q) => q.featured);
-  const weeklyQuote = getQuoteOfWeek(quotes);
+  const weeklyQuote = getQuoteOfWeek(quotes, weekIndex);
 
   const filtered = activeCategory === "All"
     ? quotes
@@ -220,10 +231,10 @@ export default function QuotesClient({ quotes }: { quotes: Quote[] }) {
       </div>
 
       {/* Quote of the Week */}
-      <WeeklyQuote quote={weeklyQuote} />
+      {weeklyQuote && <WeeklyQuote quote={weeklyQuote} />}
 
       {/* Featured quote */}
-      {featured && featured.id !== weeklyQuote.id && (
+      {featured && featured.id !== weeklyQuote?.id && (
         <div className="mb-12">
           <FeaturedQuote quote={featured} />
         </div>

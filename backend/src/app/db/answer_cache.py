@@ -1,9 +1,10 @@
 """SQLite-backed answer cache for Avocado's first-turn questions.
 
 A visitor's opening question has no history, so its answer depends only on the
-question, the persona and the knowledge base. Those answers are stored here and
-replayed for the next visitor who asks the same thing — exactly, or worded
-differently but semantically the same (cosine over bge-base embeddings).
+question, the persona and the knowledge base. The router stores answers to the
+curated starter prompts only, and replays one to any visitor who asks the same
+thing — exactly, or worded differently but semantically the same (cosine over
+bge-base embeddings).
 
 Every row carries the knowledge version it was generated against
 (`rag.ingest.knowledge_version()`); a row from another version is never served,

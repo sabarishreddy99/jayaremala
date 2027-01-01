@@ -587,7 +587,7 @@ def sync_blog_json_to_db() -> None:
                         slug,
                         post.get("title", ""),
                         post.get("date", ""),
-                        post.get("publishedAt", post.get("date", "")),
+                        post.get("publishedAt") or post.get("date", ""),
                         post.get("description", ""),
                         json.dumps(post.get("tags", [])),
                         post.get("content", ""),
@@ -597,15 +597,17 @@ def sync_blog_json_to_db() -> None:
             else:
                 # The MDX file owns this post (its page renders the file), so it
                 # wins — including over a row first created live under this slug.
+                # published_at is the immutable sort key: take it from the file,
+                # and keep the stored one when the file has none, never `date`.
                 conn.execute(
                     """UPDATE blog_posts SET
-                       title=?, date=?, published_at=?, description=?, tags=?,
+                       title=?, date=?, published_at=COALESCE(?, published_at), description=?, tags=?,
                        content=?, source='mdx'
                        WHERE slug=?""",
                     (
                         post.get("title", ""),
                         post.get("date", ""),
-                        post.get("publishedAt", post.get("date", "")),
+                        post.get("publishedAt") or None,
                         post.get("description", ""),
                         json.dumps(post.get("tags", [])),
                         post.get("content", ""),

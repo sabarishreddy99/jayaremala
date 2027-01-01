@@ -93,7 +93,7 @@ export default function GVFooter() {
         <div className="mt-12 flex flex-col gap-3 border-t border-border-subtle pt-6 sm:flex-row sm:items-center sm:justify-between">
           <div className="flex flex-col gap-0.5">
             <span className="font-mono text-[11px] font-semibold tracking-[0.06em] text-fg">
-              © {new Date().getFullYear()} grade<span className="text-accent">VIT</span>ian
+              © {process.env.NEXT_PUBLIC_BUILD_YEAR} grade<span className="text-accent">VIT</span>ian
             </span>
             <span className="font-mono text-[10px] tracking-[0.08em] text-fg-subtle">
               From the Class of 2021 · VIT, Vellore

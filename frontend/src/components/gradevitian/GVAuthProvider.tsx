@@ -1,6 +1,7 @@
 "use client";
 
 import { createContext, useCallback, useContext, useEffect, useState } from "react";
+import { ApiError } from "@/lib/api/client";
 import {
   apiGoogleAuth,
   apiLogin,
@@ -45,8 +46,10 @@ export function GVAuthProvider({ children }: { children: React.ReactNode }) {
       try {
         const res = await apiMe(stored);
         if (!cancelled) setUser(res.user);
-      } catch {
-        clearToken();
+      } catch (err) {
+        // Only a 401 means the session is gone. Offline, a timeout or a 5xx during a
+        // deploy keeps the stored token, so the next load signs the user back in.
+        if (err instanceof ApiError && err.status === 401) clearToken();
         if (!cancelled) setTokenState(null);
       } finally {
         if (!cancelled) setLoading(false);

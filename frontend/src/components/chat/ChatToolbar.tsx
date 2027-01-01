@@ -10,6 +10,7 @@ type ChatToolbarProps = {
   persona: string | null;
   onChoosePersona: (id: string) => void;
   onBook: () => void;
+  bookDisabled: boolean;
   activeModel: string | null;
 };
 
@@ -18,7 +19,7 @@ type ChatToolbarProps = {
  * promoted landing tiles (persona / book / links / model) reachable without
  * cluttering the message stream. Horizontally scrollable on mobile.
  */
-export default function ChatToolbar({ personas, persona, onChoosePersona, onBook, activeModel }: ChatToolbarProps) {
+export default function ChatToolbar({ personas, persona, onChoosePersona, onBook, bookDisabled, activeModel }: ChatToolbarProps) {
   const [menu, setMenu] = useState<null | "persona" | "links">(null);
   const rootRef = useRef<HTMLDivElement>(null);
 
@@ -79,7 +80,7 @@ export default function ChatToolbar({ personas, persona, onChoosePersona, onBook
       </div>
 
       {/* Book a call */}
-      <button onClick={onBook} className={`${chip} ${chipIdle}`}>
+      <button onClick={onBook} disabled={bookDisabled} className={`${chip} ${chipIdle} disabled:opacity-40`}>
         <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
           <rect x="3" y="4" width="18" height="18" rx="2" /><path d="M16 2v4M8 2v4M3 10h18" />
         </svg>

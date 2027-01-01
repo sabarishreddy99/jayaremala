@@ -7,7 +7,7 @@ import labData from "@/data/knowledge/lab.json";
 import { playClick } from "@/lib/sound";
 import JsonLd from "@/components/ui/JsonLd";
 import { PAGE_FRAME } from "@/components/portfolio/PageShell";
-import { SITE_URL } from "@/lib/portfolio/seo";
+import { siteUrl } from "@/lib/portfolio/seo";
 
 type Section = { group: string; label: string };
 
@@ -54,7 +54,7 @@ export default function Breadcrumbs() {
   // Every crumb that maps to a real route is a clickable link — including the
   // current page. The category (Work/Writing/…) has no page, so it stays a label.
   const crumbs: Crumb[] = [
-    { label: "Home", href: "/portfolio" },
+    { label: "Home", href: "/" },
     { label: section.group },
     { label: section.label, href: sectionPath },
   ];
@@ -84,7 +84,7 @@ export default function Breadcrumbs() {
         "@type": "ListItem",
         position: i + 1,
         name: c.label,
-        item: `${SITE_URL}${(c.href as string).replace(/\/+$/, "")}`,
+        item: siteUrl(c.href as string),
       })),
   };
 

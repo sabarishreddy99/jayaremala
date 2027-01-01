@@ -360,13 +360,16 @@ export function predictGrade(i: GradePredictorInput): CalcResult {
   }
 
   const total = theoryWeighted + labWeighted + jcompWeighted;
-  if (total < 50) {
+  // VIT rounds the grand total up to the next integer and grades that (reg §9.5).
+  // Rounding to the 4 dp shown first drops float noise, so 54.00000000000001 stays 54.
+  const rounded = Math.ceil(round(total, 4));
+  if (rounded < 50) {
     return failResult("Your total final marks across components are below 50%.");
   }
-  const grade = marksToGrade(total);
+  const grade = marksToGrade(rounded);
   return {
     value: round(total, 4),
-    message: `Your total final marks are ${total.toFixed(4)} ~ ${Math.ceil(total)}`,
+    message: `Your total final marks are ${total.toFixed(4)} ~ ${rounded}`,
     detail: `Under absolute grading, your grade is '${grade}'.`,
     tone: grade === "S" || grade === "A" ? "success" : "neutral",
   };

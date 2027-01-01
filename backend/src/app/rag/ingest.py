@@ -20,6 +20,7 @@ import re
 import threading
 import time
 from contextlib import contextmanager
+from datetime import datetime, timedelta, timezone
 from pathlib import Path
 
 from app.rag.store import EMBED_MODEL, build_bm25_index, clear_query_cache, get_collection, reset_collection
@@ -737,19 +738,36 @@ def _build_system_faq_documents(approx_content_docs: int) -> list[tuple[str, str
     return docs
 
 
+_SIGNALS_MAX_AGE = timedelta(days=7)
+
+
+def fresh_inbox_signals() -> dict | None:
+    """inbox_signals.json if its digest ran in the last 7 days, else None.
+
+    Age comes from the digest's own `updated_at`, not the file mtime: a git
+    checkout or an image build gives the file a new mtime, so a months-old
+    digest passed as fresh after every deploy.
+    """
+    try:
+        data = json.loads((DATA_DIR / "inbox_signals.json").read_text())
+        updated = datetime.fromisoformat(data["updated_at"])
+    except (OSError, json.JSONDecodeError, KeyError, TypeError, ValueError):
+        return None
+    if updated.tzinfo is None:
+        updated = updated.replace(tzinfo=timezone.utc)
+    if datetime.now(timezone.utc) - updated > _SIGNALS_MAX_AGE:
+        return None
+    return data
+
+
 def _build_inbox_signals_documents() -> list[tuple[str, str, str]]:
     """Build a single profile_signals chunk from inbox_signals.json (Feature 3).
-    File is written by POST /admin/gmail/digest. Skip if file is older than 7 days.
+    File is written by POST /admin/gmail/digest. Skipped once the digest is a week old.
     """
-    path = DATA_DIR / "inbox_signals.json"
-    if not path.exists():
+    data = fresh_inbox_signals()
+    if not data:
         return []
     try:
-        import time as _time
-        age_days = (_time.time() - path.stat().st_mtime) / 86400
-        if age_days > 7:
-            return []
-        data = json.loads(path.read_text())
         summary = data.get("summary_text", "")
         if not summary:
             return []

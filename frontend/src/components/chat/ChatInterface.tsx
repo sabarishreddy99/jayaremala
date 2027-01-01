@@ -6,6 +6,7 @@ import { API_BASE_URL } from "@/lib/api/client";
 import { getOrCreateVisitorId } from "@/lib/visitor";
 import { saveMessages, loadMessages, clearSession, MODEL_KEY, saveLastQuestions, loadLastQuestions } from "@/lib/session";
 import { useStoredState } from "@/lib/hooks";
+import { parseSSE } from "@/lib/sse";
 import ChatMessage from "./ChatMessage";
 import ChatInput from "./ChatInput";
 import LoadingGame from "./LoadingGame";
@@ -186,7 +187,7 @@ export default function ChatInterface() {
     const q = searchParams.get("q");
     if (q && !autoSentRef.current) {
       autoSentRef.current = true;
-      handleSend(decodeURIComponent(q));
+      handleSend(q);
     }
 
     return () => {
@@ -204,6 +205,8 @@ export default function ChatInterface() {
   const scrollRef = useRef<HTMLDivElement>(null);
   const abortRef = useRef<AbortController | null>(null);
   const [atBottom, setAtBottom] = useState(true);
+  // One guard for every way to send: the input and both Book buttons.
+  const sendBlocked = streaming || !!rateLimitUntil;
 
   /* Track whether the user is near the bottom of the scroll area */
   useEffect(() => {
@@ -243,6 +246,7 @@ export default function ChatInterface() {
   /* Book-a-call: reuse the existing chat path — a booking intent makes the
      backend emit a booking_card, which renders in-stream via <BookingCard>. */
   function handleBook() {
+    if (sendBlocked) return;
     handleSend("I'd like to book a 30-minute call with Jaya, what times work?");
   }
 
@@ -250,6 +254,11 @@ export default function ChatInterface() {
     const useAgent = agentModeRef.current && !forceClassic;
     const endpoint = useAgent ? "/ai/chat/agentic" : "/ai/chat/stream";
     const userMsg: Message = { role: "user", content: text };
+    // The backend reads `messages` as prior turns and `message` as this one.
+    const history = messagesRef.current
+      .filter((m) => m !== WELCOME)
+      .slice(-10)
+      .map((m) => ({ role: m.role, content: m.content }));
     const nextMessages = [...messagesRef.current, userMsg];
     setMessages(nextMessages);
     setStreaming(true);
@@ -270,10 +279,7 @@ export default function ChatInterface() {
           ...(vid ? { "x-visitor-id": vid } : {}),
         },
         body: JSON.stringify({
-          messages: nextMessages
-            .filter((m) => m !== WELCOME)
-            .slice(-10)
-            .map((m) => ({ role: m.role, content: m.content })),
+          messages: history,
           message: text,
           ...(personaRef.current ? { persona: personaRef.current } : {}),
         }),
@@ -294,6 +300,7 @@ export default function ChatInterface() {
 
       const reader = res.body.getReader();
       const decoder = new TextDecoder();
+      let buffer = "";
       let accumulated = "";
       let ragSources: string[] = [];
       let sseError: string | null = null;
@@ -305,31 +312,31 @@ export default function ChatInterface() {
 
       outer: while (true) {
         const { done, value } = await reader.read();
-        if (done) break;
-        for (const line of decoder.decode(value, { stream: true }).split("\n")) {
-          if (!line.startsWith("data: ")) continue;
-          try {
-            const data = JSON.parse(line.slice(6));
-            if (data.reset) { accumulated = ""; setStreamingContent(""); }
-            if (data.step_reset) { agentSteps.length = 0; setLiveSteps([]); }
-            if (data.step) {
-              const step = data.step as StepEvent;
-              agentSteps.splice(0, agentSteps.length, ...toolStepReduce(agentSteps, step));
-              setLiveSteps([...agentSteps]);
-            }
-            if (data.token) { accumulated += data.token; setStreamingContent(accumulated); }
-            if (data.booking_card) bookingCard = data.booking_card as BookingCardData;
-            if (data.error) { sseError = data.error as string; break outer; }
-            if (data.done) {
-              if (data.model) { setStoredModel(data.model as string); traceModel = data.model as string; }
-              if (data.sources) ragSources = data.sources as string[];
-              if (data.lead_capture_prompt) leadCapturePrompt = true;
-              if (Array.isArray(data.trace)) traceStages = data.trace as TraceStage[];
-              if (typeof data.latency_ms === "number") latencyMs = data.latency_ms;
-              break outer;
-            }
-          } catch { /* partial chunk */ }
+        buffer += done ? decoder.decode() : decoder.decode(value, { stream: true });
+        const { events, rest } = parseSSE(buffer, done);
+        buffer = rest;
+        for (const payload of events) {
+          const data = JSON.parse(payload);
+          if (data.reset) { accumulated = ""; setStreamingContent(""); }
+          if (data.step_reset) { agentSteps.length = 0; setLiveSteps([]); }
+          if (data.step) {
+            const step = data.step as StepEvent;
+            agentSteps.splice(0, agentSteps.length, ...toolStepReduce(agentSteps, step));
+            setLiveSteps([...agentSteps]);
+          }
+          if (data.token) { accumulated += data.token; setStreamingContent(accumulated); }
+          if (data.booking_card) bookingCard = data.booking_card as BookingCardData;
+          if (data.error) { sseError = data.error as string; break outer; }
+          if (data.done) {
+            if (data.model) { setStoredModel(data.model as string); traceModel = data.model as string; }
+            if (data.sources) ragSources = data.sources as string[];
+            if (data.lead_capture_prompt) leadCapturePrompt = true;
+            if (Array.isArray(data.trace)) traceStages = data.trace as TraceStage[];
+            if (typeof data.latency_ms === "number") latencyMs = data.latency_ms;
+            break outer;
+          }
         }
+        if (done) break;
       }
 
       if (sseError) {
@@ -407,6 +414,8 @@ export default function ChatInterface() {
   }
 
   function handleClear() {
+    // Abort first: an in-flight stream would otherwise write the old chat back.
+    abortRef.current?.abort();
     clearSession();
     setMessages([WELCOME]);
   }
@@ -714,13 +723,14 @@ export default function ChatInterface() {
               persona={persona}
               onChoosePersona={(id) => choosePersona(id as PersonaId)}
               onBook={handleBook}
+              bookDisabled={sendBlocked}
               activeModel={activeModel}
             />
           )}
 
           <ChatInput
             onSend={handleSend}
-            disabled={streaming || !!rateLimitUntil}
+            disabled={sendBlocked}
             prefill={prefill}
             onPrefillConsumed={() => setPrefill("")}
           />

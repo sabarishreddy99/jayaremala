@@ -7,7 +7,9 @@ type Props = { params: Promise<{ tag: string }> };
 export async function generateStaticParams() {
   const posts = await getMergedPosts();
   const tags = [...new Set(posts.flatMap((p) => p.tags))];
-  return tags.map((tag) => ({ tag: encodeURIComponent(tag) }));
+  // The raw tag: the export names the directory after it ("System Design/"),
+  // which is where the percent-encoded links resolve once a server decodes them.
+  return tags.map((tag) => ({ tag }));
 }
 
 export async function generateMetadata({ params }: Props) {
@@ -16,7 +18,7 @@ export async function generateMetadata({ params }: Props) {
   return {
     title: `#${decoded} | Blog`,
     description: `All posts tagged with ${decoded} by Jaya Sabarish Reddy Remala.`,
-    alternates: { canonical: `https://jayaremala.com/blog/tag/${tag}` },
+    alternates: { canonical: `https://jayaremala.com/blog/tag/${encodeURIComponent(decoded)}` },
   };
 }
 

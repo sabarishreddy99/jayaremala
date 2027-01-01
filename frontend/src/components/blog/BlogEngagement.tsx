@@ -42,6 +42,8 @@ function spawnConfetti(count = 18): ConfettiParticle[] {
 }
 
 const MAX_USER_CLAPS = 50;
+// The most claps one POST may carry (the backend's ClapRequest.count is 1–10).
+const MAX_CLAPS_PER_REQUEST = 10;
 
 function formatCount(n: number): string {
   if (n >= 1000) return `${(n / 1000).toFixed(1).replace(/\.0$/, "")}k`;
@@ -49,6 +51,9 @@ function formatCount(n: number): string {
 }
 
 export default function BlogEngagement({ slug }: { slug: string }) {
+  // `stats` is only ever the server's answer. `localClaps` are the claps shown
+  // on top of it that the server has not confirmed yet; `pendingRef` is the part
+  // of those not sent yet.
   const [stats, setStats] = useState<Stats | null>(null);
   const [localClaps, setLocalClaps] = useState(0);
   const [burst, setBurst] = useState(false);
@@ -56,6 +61,8 @@ export default function BlogEngagement({ slug }: { slug: string }) {
   const [confetti, setConfetti] = useState<ConfettiParticle[]>([]);
   const pendingRef = useRef(0);
   const timerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  // One request at a time, so a late response never overwrites a newer one.
+  const sendQueueRef = useRef<Promise<void>>(Promise.resolve());
   const nextFloatKey = useRef(0);
 
   useEffect(() => {
@@ -79,22 +86,26 @@ export default function BlogEngagement({ slug }: { slug: string }) {
       });
   }, [slug]);
 
-  const flushClaps = useCallback(async () => {
+  const flushClaps = useCallback(() => {
     const count = pendingRef.current;
     if (count === 0) return;
     pendingRef.current = 0;
-    try {
-      const res = await fetch(`${API_BASE_URL}/blog/${slug}/clap`, {
-        method: "POST",
-        headers: { "Content-Type": "application/json", "x-visitor-id": getOrCreateVisitorId() },
-        body: JSON.stringify({ count }),
-      });
-      if (!res.ok) throw new Error(`${res.status}`);
-      const data: Stats = await res.json();
-      setStats(data);
-    } catch {
-      // Clap sync failed — local optimistic state remains
-    }
+    sendQueueRef.current = sendQueueRef.current.then(async () => {
+      try {
+        const res = await fetch(`${API_BASE_URL}/blog/${slug}/clap`, {
+          method: "POST",
+          headers: { "Content-Type": "application/json", "x-visitor-id": getOrCreateVisitorId() },
+          body: JSON.stringify({ count }),
+        });
+        if (!res.ok) throw new Error(`${res.status}`);
+        const data: Stats = await res.json();
+        // The server's counts now include these claps, so stop adding them locally.
+        setStats(data);
+        setLocalClaps((c) => c - count);
+      } catch {
+        // Clap sync failed — local optimistic state remains
+      }
+    });
   }, [slug]);
 
   const handleClap = useCallback(() => {
@@ -103,7 +114,6 @@ export default function BlogEngagement({ slug }: { slug: string }) {
     if (totalUserClaps >= MAX_USER_CLAPS) return;
 
     setLocalClaps((c) => c + 1);
-    setStats((s) => s ? { ...s, claps: s.claps + 1 } : s);
 
     const key = nextFloatKey.current++;
     setFloats((f) => [...f, key]);
@@ -120,7 +130,8 @@ export default function BlogEngagement({ slug }: { slug: string }) {
 
     pendingRef.current += 1;
     if (timerRef.current) clearTimeout(timerRef.current);
-    timerRef.current = setTimeout(flushClaps, 1500);
+    if (pendingRef.current >= MAX_CLAPS_PER_REQUEST) flushClaps();
+    else timerRef.current = setTimeout(flushClaps, 1500);
   }, [stats, localClaps, flushClaps]);
 
   useEffect(() => () => { flushClaps(); }, [flushClaps]);
@@ -206,7 +217,7 @@ export default function BlogEngagement({ slug }: { slug: string }) {
           </button>
         </div>
         <span className="text-xs font-semibold text-fg-muted">
-          {stats ? formatCount(stats.claps) : "·"}
+          {stats ? formatCount(stats.claps + localClaps) : "·"}
         </span>
         <span className="text-nano text-fg-faint">claps</span>
         {userClapsTotal > 0 && (

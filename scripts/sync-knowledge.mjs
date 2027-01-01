@@ -86,6 +86,9 @@ for (const file of mdxBlogFiles) {
     slug,
     title:       meta.title || slug,
     date:        meta.date || "",
+    // The immutable sort key. Left out when the frontmatter has none, so the
+    // backend keeps the one it stored instead of rebuilding it from `date`.
+    ...(meta.publishedAt ? { publishedAt: meta.publishedAt } : {}),
     description: meta.description || "",
     tags:        Array.isArray(meta.tags) ? meta.tags : [],
     content:     stripMdx(body),

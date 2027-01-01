@@ -91,7 +91,7 @@ function Grade() {
 
       {v.labCredits > 0 && (
         <Section title="Lab component">
-          <Field label="Lab internals (out of 50)"><Input type="number" value={v.labInternal} onChange={(e) => set({ labInternal: numField(e) })} /></Field>
+          <Field label="Lab internals (out of 60)"><Input type="number" value={v.labInternal} onChange={(e) => set({ labInternal: numField(e) })} /></Field>
           <Field label="Lab FAT (out of 50)"><Input type="number" value={v.labFat} onChange={(e) => set({ labFat: numField(e) })} /></Field>
         </Section>
       )}

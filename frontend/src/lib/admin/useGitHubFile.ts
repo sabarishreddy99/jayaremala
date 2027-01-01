@@ -1,13 +1,11 @@
 import { useState } from "react";
-import { useGitHubStaging } from "@/lib/admin/githubStaging";
-
-const REPO    = "sabarishreddy99/jayaremala";
-const PAT_KEY = "avocado_github_pat";
-const BASE    = `https://api.github.com/repos/${REPO}/contents`;
+import { applyStaged, useGitHubStaging } from "@/lib/admin/githubStaging";
+import { github, GitHubError } from "@/lib/admin/github";
+import { getPat, setPat as storePat } from "@/lib/admin/tokens";
 
 export function useGitHubFile(filePath: string) {
   const staging = useGitHubStaging();
-  const [pat, setPat]           = useState(() => typeof window !== "undefined" ? localStorage.getItem(PAT_KEY) ?? "" : "");
+  const [pat, setPat]           = useState(getPat);
   const [patVisible, setPatVisible] = useState(false);
   const [loading, setLoading]   = useState(false);
   const [saving, setSaving]     = useState(false);
@@ -16,12 +14,8 @@ export function useGitHubFile(filePath: string) {
 
   function updatePat(v: string) {
     const t = v.trim();
-    if (typeof window !== "undefined") localStorage.setItem(PAT_KEY, t);
+    if (typeof window !== "undefined") storePat(t);
     setPat(t);
-  }
-
-  function gh() {
-    return { Authorization: `Bearer ${pat}`, Accept: "application/vnd.github+json" };
   }
 
   async function load<T = unknown>(): Promise<T | null> {
@@ -29,21 +23,15 @@ export function useGitHubFile(filePath: string) {
     setLoading(true);
     setResult(null);
     try {
-      const res = await fetch(`${BASE}/${filePath}`, { headers: gh() });
-      if (!res.ok) { setResult({ ok: false, message: `GitHub ${res.status}: ${res.statusText}` }); return null; }
-      const d = await res.json();
-      const bytes = Uint8Array.from(atob(d.content.replace(/\n/g, "")), c => c.charCodeAt(0));
-      let parsed = JSON.parse(new TextDecoder("utf-8").decode(bytes)) as T;
+      let parsed = JSON.parse((await github(pat).readFile(filePath)).text) as T;
       // Show what is already staged for this file, so switching editors never
       // appears to lose an unpublished change.
       const pending = staging?.staged[filePath];
-      if (pending) {
-        parsed = (pending.patch ? { ...(parsed as object), ...(pending.data as object) } : pending.data) as T;
-      }
+      if (pending) parsed = applyStaged(parsed, pending) as T;
       setLoaded(true);
       return parsed;
     } catch (e: unknown) {
-      setResult({ ok: false, message: `Error: ${(e as Error).message}` });
+      setResult({ ok: false, message: e instanceof GitHubError ? `GitHub ${e.status}: ${e.statusText}` : `Error: ${(e as Error).message}` });
       return null;
     } finally {
       setLoading(false);

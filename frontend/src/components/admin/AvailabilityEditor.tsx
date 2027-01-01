@@ -2,11 +2,10 @@
 
 import { useState } from "react";
 import { useLoadOnMount } from "@/lib/hooks";
+import { github, GitHubError } from "@/lib/admin/github";
+import { getPat, setPat as storePat } from "@/lib/admin/tokens";
 
-const REPO      = "sabarishreddy99/jayaremala";
 const FILE_PATH = "backend/data/knowledge/profile.json";
-const API_URL   = `https://api.github.com/repos/${REPO}/contents/${FILE_PATH}`;
-const PAT_KEY   = "avocado_github_pat";
 
 const WORK_TYPES = ["Full-time", "Part-time", "Contract", "Freelance"];
 const LOCATIONS  = ["Remote", "Dallas", "Hybrid", "On-site"];
@@ -19,9 +18,7 @@ interface Availability {
 }
 
 export default function AvailabilityEditor() {
-  const [pat, setPat]         = useState(() =>
-    typeof window !== "undefined" ? localStorage.getItem(PAT_KEY) ?? "" : ""
-  );
+  const [pat, setPat]         = useState(getPat);
   const [patVisible, setPatVisible] = useState(false);
   const [loading, setLoading]       = useState(false);
   const [saving, setSaving]         = useState(false);
@@ -34,7 +31,7 @@ export default function AvailabilityEditor() {
   const [locations, setLocations] = useState<string[]>(["Remote", "Hybrid"]);
 
   function savePat(value: string) {
-    localStorage.setItem(PAT_KEY, value.trim());
+    storePat(value.trim());
     setPat(value.trim());
   }
 
@@ -43,13 +40,7 @@ export default function AvailabilityEditor() {
     setLoading(true);
     setResult(null);
     try {
-      const res = await fetch(API_URL, {
-        headers: { Authorization: `Bearer ${pat.trim()}`, Accept: "application/vnd.github+json" },
-      });
-      if (!res.ok) { setResult({ ok: false, message: `GitHub ${res.status}: ${res.statusText}` }); return; }
-      const data  = await res.json();
-      const bytes = Uint8Array.from(atob(data.content.replace(/\n/g, "")), c => c.charCodeAt(0));
-      const profile = JSON.parse(new TextDecoder("utf-8").decode(bytes));
+      const profile = JSON.parse((await github(pat).readFile(FILE_PATH)).text);
       const avail: Partial<Availability> = profile.availability ?? {};
       setOpen(avail.open ?? true);
       setLabel(avail.label ?? "Available");
@@ -57,7 +48,7 @@ export default function AvailabilityEditor() {
       setLocations(avail.locations ?? ["Remote", "Hybrid"]);
       setLoaded(true);
     } catch (e: unknown) {
-      setResult({ ok: false, message: `Error: ${(e as Error).message}` });
+      setResult({ ok: false, message: e instanceof GitHubError ? `GitHub ${e.status}: ${e.statusText}` : `Error: ${(e as Error).message}` });
     } finally {
       setLoading(false);
     }
@@ -68,41 +59,17 @@ export default function AvailabilityEditor() {
     setSaving(true);
     setResult(null);
     try {
-      const getRes = await fetch(API_URL, {
-        headers: { Authorization: `Bearer ${pat.trim()}`, Accept: "application/vnd.github+json" },
-      });
-      if (!getRes.ok) throw new Error(`GET failed: ${getRes.status}`);
-      const data    = await getRes.json();
-      const bytes   = Uint8Array.from(atob(data.content.replace(/\n/g, "")), c => c.charCodeAt(0));
-      const profile = JSON.parse(new TextDecoder("utf-8").decode(bytes));
+      const gh = github(pat);
+      const current = await gh.readFile(FILE_PATH);
+      const profile = JSON.parse(current.text);
 
       profile.availability = { open, label, types, locations };
 
       const updated = JSON.stringify(profile, null, 2) + "\n";
-      const encoded = btoa(unescape(encodeURIComponent(updated)));
-
-      const putRes = await fetch(API_URL, {
-        method: "PUT",
-        headers: {
-          Authorization: `Bearer ${pat.trim()}`,
-          Accept: "application/vnd.github+json",
-          "Content-Type": "application/json",
-        },
-        body: JSON.stringify({
-          message: "chore: update availability status",
-          content: encoded,
-          sha: data.sha,
-          branch: "main",
-        }),
-      });
-      if (putRes.ok) {
-        setResult({ ok: true, message: "Saved! GH Actions rebuilds the site in ~2 min." });
-      } else {
-        const err = await putRes.json().catch(() => ({ message: putRes.statusText }));
-        setResult({ ok: false, message: `GitHub: ${(err as { message?: string }).message ?? putRes.statusText}` });
-      }
+      await gh.putFile(FILE_PATH, { text: updated }, "chore: update availability status", current.sha);
+      setResult({ ok: true, message: "Saved! GH Actions rebuilds the site in ~2 min." });
     } catch (e: unknown) {
-      setResult({ ok: false, message: `Error: ${(e as Error).message}` });
+      setResult({ ok: false, message: e instanceof GitHubError ? `GitHub: ${e.detail ?? e.statusText}` : `Error: ${(e as Error).message}` });
     } finally {
       setSaving(false);
     }

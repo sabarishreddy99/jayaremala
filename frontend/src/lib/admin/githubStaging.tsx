@@ -1,19 +1,8 @@
 "use client";
 
 import { createContext, useCallback, useContext, useState } from "react";
-
-const REPO = "sabarishreddy99/jayaremala";
-const PAT_KEY = "avocado_github_pat";
-const API = `https://api.github.com/repos/${REPO}`;
-
-function decodeBase64Utf8(b64: string): string {
-  const bytes = Uint8Array.from(atob(b64.replace(/\n/g, "")), (c) => c.charCodeAt(0));
-  return new TextDecoder("utf-8").decode(bytes);
-}
-
-export function getPat(): string {
-  return typeof window !== "undefined" ? localStorage.getItem(PAT_KEY) ?? "" : "";
-}
+import { github, GitHubError } from "./github";
+import { getPat } from "./tokens";
 
 export type RebuildResult = "started" | "no-token" | "failed";
 
@@ -30,12 +19,8 @@ export async function triggerSiteRebuild(): Promise<RebuildResult> {
   const pat = getPat().trim();
   if (!pat) return "no-token";
   try {
-    const res = await fetch(`${API}/actions/workflows/deploy.yml/dispatches`, {
-      method: "POST",
-      headers: { Authorization: `Bearer ${pat}`, Accept: "application/vnd.github+json", "Content-Type": "application/json" },
-      body: JSON.stringify({ ref: "main", inputs: { target: "frontend" } }),
-    });
-    return res.status === 204 ? "started" : "failed";
+    await github(pat).dispatchWorkflow("deploy.yml", { target: "frontend" });
+    return "started";
   } catch {
     return "failed";
   }
@@ -58,8 +43,24 @@ export function rebuildNote(r: RebuildResult): string {
  * other, and a direct commit made meanwhile (the Now / Availability editors)
  * is never reverted by an older staged copy.
  */
-type StagedFile = { data: unknown; message: string; patch?: boolean };
-type Staged = Record<string, StagedFile>;
+export type StagedFile = { data: unknown; message: string; patch?: boolean };
+export type Staged = Record<string, StagedFile>;
+
+/** Stage `patch` for `path`, folding it into whatever is already staged there. */
+export function stagePatchInto(staged: Staged, path: string, patch: Record<string, unknown>, message: string): Staged {
+  const before = staged[path];
+  if (before && !before.patch) {
+    // A whole-file edit is already staged: fold the patch into it.
+    return { ...staged, [path]: { data: { ...(before.data as object), ...patch }, message: `${before.message}; ${message}` } };
+  }
+  const data = { ...((before?.data as object) ?? {}), ...patch };
+  return { ...staged, [path]: { data, message: before ? `${before.message}; ${message}` : message, patch: true } };
+}
+
+/** The file once a staged change is applied: the patch over `current`, or the staged whole file. */
+export function applyStaged(current: unknown, file: StagedFile): unknown {
+  return file.patch ? { ...(current as object), ...(file.data as object) } : file.data;
+}
 
 interface StagingCtx {
   staged: Staged;
@@ -85,16 +86,7 @@ export function GitHubStagingProvider({ children }: { children: React.ReactNode 
     setStaged((prev) => ({ ...prev, [path]: { data, message } }));
   }, []);
   const stagePatch = useCallback((path: string, patch: Record<string, unknown>, message: string) => {
-    setStaged((prev) => {
-      const before = prev[path];
-      if (before && !before.patch) {
-        // A whole-file edit is already staged: fold the patch into it.
-        return { ...prev, [path]: { data: { ...(before.data as object), ...patch }, message: `${before.message}; ${message}` } };
-      }
-      const data = { ...((before?.data as object) ?? {}), ...patch };
-      const msg = before ? `${before.message}; ${message}` : message;
-      return { ...prev, [path]: { data, message: msg, patch: true } };
-    });
+    setStaged((prev) => stagePatchInto(prev, path, patch, message));
   }, []);
   const unstage = useCallback((path: string) => {
     setStaged((prev) => {
@@ -117,52 +109,27 @@ export function GitHubStagingProvider({ children }: { children: React.ReactNode 
 
     setPublishing(true);
     setResult(null);
-    const headers = {
-      Authorization: `Bearer ${pat}`,
-      Accept: "application/vnd.github+json",
-      "Content-Type": "application/json",
-    };
-    const j = async (res: Response) => {
-      const body = await res.json().catch(() => ({}));
-      if (!res.ok) throw new Error((body as { message?: string }).message || `GitHub ${res.status}`);
-      return body;
-    };
+    const gh = github(pat);
     try {
-      // 1. latest commit on main + its base tree
-      const ref = await j(await fetch(`${API}/git/ref/heads/main`, { headers }));
-      const latest = ref.object.sha as string;
-      const baseCommit = await j(await fetch(`${API}/git/commits/${latest}`, { headers }));
-      const baseTree = baseCommit.tree.sha as string;
-
-      // 2. one tree with every staged file (GitHub creates the blobs).
-      //    Patches are applied to the file as it is on main right now.
-      const tree = await Promise.all(entries.map(async ([path, { data, patch }]) => {
-        let content = data;
-        if (patch) {
-          // A patch is only staged after its editor loaded the file, so any
-          // failed read (404 included) aborts: treating it as {} would commit a
-          // file holding only the patched keys.
-          const res = await fetch(`${API}/contents/${path}?ref=${latest}`, { headers });
-          if (!res.ok) throw new Error(`could not read ${path} (GitHub ${res.status}), nothing was published`);
-          const current = JSON.parse(decodeBase64Utf8((await res.json()).content));
-          content = { ...current, ...(data as object) };
+      // One tree with every staged file, on top of main as it is right now.
+      // A patch is only staged after its editor loaded the file, so any failed
+      // read (404 included) aborts: treating it as {} would commit a file
+      // holding only the patched keys.
+      const head = await gh.head();
+      const tree = await Promise.all(entries.map(async ([path, file]) => {
+        let current: unknown;
+        if (file.patch) {
+          const onMain = await gh.readFile(path, head.commit).catch((e: unknown) => {
+            throw e instanceof GitHubError ? new Error(`could not read ${path} (GitHub ${e.status}), nothing was published`) : e;
+          });
+          current = JSON.parse(onMain.text);
         }
-        return { path, mode: "100644", type: "blob", content: JSON.stringify(content, null, 2) + "\n" };
+        return { path, content: JSON.stringify(applyStaged(current, file), null, 2) + "\n" };
       }));
-      const newTree = await j(
-        await fetch(`${API}/git/trees`, { method: "POST", headers, body: JSON.stringify({ base_tree: baseTree, tree }) }),
-      );
-
-      // 3. one commit, 4. move main to it
       const message =
         `chore(admin): update ${entries.length} section${entries.length > 1 ? "s" : ""}\n\n` +
         entries.map(([p, { message }]) => `- ${p}: ${message}`).join("\n");
-      const commit = await j(
-        await fetch(`${API}/git/commits`, { method: "POST", headers, body: JSON.stringify({ message, tree: newTree.sha, parents: [latest] }) }),
-      );
-      await j(
-        await fetch(`${API}/git/refs/heads/main`, { method: "PATCH", headers, body: JSON.stringify({ sha: commit.sha }) }),
-      );
+      await gh.commitTree(head, tree, message);
 
       setResult({ ok: true, message: `Published ${entries.length} change${entries.length > 1 ? "s" : ""} in one commit, CI redeploys in ~2 min.` });
       setStaged({});

@@ -6,6 +6,8 @@ import { useLoadOnMount } from "@/lib/hooks";
 import ReactMarkdown from "react-markdown";
 import remarkGfm from "remark-gfm";
 import { API_BASE_URL } from "@/lib/api/client";
+import { github } from "@/lib/admin/github";
+import { adminHeaders, getAdminToken, getPat } from "@/lib/admin/tokens";
 import { rebuildNote, triggerSiteRebuild } from "@/lib/admin/githubStaging";
 
 /* ── Types ─────────────────────────────────────────────────────────── */
@@ -39,12 +41,6 @@ const EMPTY_FORM = {
 };
 
 /* ── Helpers ────────────────────────────────────────────────────────── */
-function adminToken() {
-  return typeof window !== "undefined" ? localStorage.getItem("avocado_admin_token") ?? "" : "";
-}
-function authHeaders() {
-  return { "Content-Type": "application/json", Authorization: `Bearer ${adminToken()}` };
-}
 function slugify(title: string) {
   return title.toLowerCase().replace(/[^a-z0-9\s-]/g, "").replace(/\s+/g, "-").replace(/-+/g, "-").slice(0, 80);
 }
@@ -56,11 +52,6 @@ function readingTime(text: string) {
 }
 
 /* ── GitHub MDX sync ────────────────────────────────────────────────── */
-const GITHUB_BLOG_MDX_BASE = "https://api.github.com/repos/sabarishreddy99/jayaremala/contents/frontend/src/content/blog";
-
-function githubPat(): string {
-  return typeof window !== "undefined" ? localStorage.getItem("avocado_github_pat") ?? "" : "";
-}
 
 /**
  * Legacy cleanup. Live posts are owned by the content API: their static page
@@ -71,15 +62,13 @@ function githubPat(): string {
  * cannot bring the post back. A missing file is the normal case.
  */
 async function removeLegacyBlogMdx(slug: string): Promise<void> {
-  const pat = githubPat();
+  const pat = getPat();
   if (!pat.trim()) return;
   try {
-    const url = `${GITHUB_BLOG_MDX_BASE}/${slug}.mdx`;
-    const hdrs = { Authorization: `Bearer ${pat.trim()}`, Accept: "application/vnd.github+json", "Content-Type": "application/json" };
-    const getRes = await fetch(url, { headers: hdrs });
-    if (!getRes.ok) return;
-    const { sha } = await getRes.json() as { sha: string };
-    await fetch(url, { method: "DELETE", headers: hdrs, body: JSON.stringify({ message: `blog: remove legacy MDX copy of live post ${slug}`, sha, branch: "main" }) });
+    const gh = github(pat);
+    const path = `frontend/src/content/blog/${slug}.mdx`;
+    const sha = await gh.fileSha(path);
+    if (sha) await gh.deleteFile(path, sha, `blog: remove legacy MDX copy of live post ${slug}`);
   } catch { /* best-effort */ }
 }
 
@@ -293,7 +282,7 @@ export default function ContentBlogEditor() {
     setLoading(true);
     try {
       const res = await fetch(`${API_BASE_URL}/content/blog/drafts`, {
-        headers: { Authorization: `Bearer ${adminToken()}` },
+        headers: { Authorization: `Bearer ${getAdminToken()}` },
       });
       if (res.ok) setPosts(await res.json());
     } catch { /* silent */ }
@@ -351,7 +340,7 @@ export default function ContentBlogEditor() {
       const url = editingSlug ? `${API_BASE_URL}/content/blog/${editingSlug}` : `${API_BASE_URL}/content/blog`;
       const res = await fetch(url, {
         method: editingSlug ? "PUT" : "POST",
-        headers: authHeaders(),
+        headers: adminHeaders(),
         body: JSON.stringify(body),
       });
       if (res.ok) {
@@ -382,7 +371,7 @@ export default function ContentBlogEditor() {
     setSaving(true);
     try {
       const res = await fetch(`${API_BASE_URL}/content/blog/${slug}`, {
-        method: "DELETE", headers: authHeaders(),
+        method: "DELETE", headers: adminHeaders(),
       });
       if (res.ok || res.status === 204) {
         setConfirmDelete(null);
@@ -415,7 +404,7 @@ export default function ContentBlogEditor() {
     const slugsToDelete = [...selectedSlugs];
     for (const slug of slugsToDelete) {
       try {
-        const res = await fetch(`${API_BASE_URL}/content/blog/${slug}`, { method: "DELETE", headers: authHeaders() });
+        const res = await fetch(`${API_BASE_URL}/content/blog/${slug}`, { method: "DELETE", headers: adminHeaders() });
         if (res.ok || res.status === 204) {
           if (editingSlug === slug) resetForm();
           await removeLegacyBlogMdx(slug);

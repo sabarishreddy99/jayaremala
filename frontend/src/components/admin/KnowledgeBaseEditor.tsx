@@ -2,9 +2,8 @@
 
 import { useState } from "react";
 import { useLoadOnMount } from "@/lib/hooks";
-
-const REPO    = "sabarishreddy99/jayaremala";
-const PAT_KEY = "avocado_github_pat";
+import { github, GitHubError } from "@/lib/admin/github";
+import { getPat, setPat as storePat } from "@/lib/admin/tokens";
 
 interface Props {
   filePath: string;     // e.g. "backend/data/knowledge/profile.json"
@@ -13,11 +12,7 @@ interface Props {
 }
 
 export default function KnowledgeBaseEditor({ filePath, label, description }: Props) {
-  const apiUrl = `https://api.github.com/repos/${REPO}/contents/${filePath}`;
-
-  const [pat, setPat]       = useState(() =>
-    typeof window !== "undefined" ? localStorage.getItem(PAT_KEY) ?? "" : ""
-  );
+  const [pat, setPat]       = useState(getPat);
   const [text, setText]     = useState("");
   const [loading, setLoading] = useState(false);
   const [saving, setSaving]   = useState(false);
@@ -26,7 +21,7 @@ export default function KnowledgeBaseEditor({ filePath, label, description }: Pr
   const [jsonError, setJsonError] = useState<string | null>(null);
 
   function savePat(v: string) {
-    localStorage.setItem(PAT_KEY, v.trim());
+    storePat(v.trim());
     setPat(v.trim());
   }
 
@@ -52,19 +47,13 @@ export default function KnowledgeBaseEditor({ filePath, label, description }: Pr
     setLoading(true);
     setResult(null);
     try {
-      const res = await fetch(apiUrl, {
-        headers: { Authorization: `Bearer ${pat.trim()}`, Accept: "application/vnd.github+json" },
-      });
-      if (!res.ok) { setResult({ ok: false, message: `GitHub ${res.status}: ${res.statusText}` }); return; }
-      const data  = await res.json();
-      const bytes = Uint8Array.from(atob(data.content.replace(/\n/g, "")), c => c.charCodeAt(0));
-      const raw   = new TextDecoder("utf-8").decode(bytes);
-      const fmt   = JSON.stringify(JSON.parse(raw), null, 2) + "\n";
+      const raw = (await github(pat).readFile(filePath)).text;
+      const fmt = JSON.stringify(JSON.parse(raw), null, 2) + "\n";
       setText(fmt);
       setJsonError(null);
       setLoaded(true);
     } catch (e: unknown) {
-      setResult({ ok: false, message: `Error: ${(e as Error).message}` });
+      setResult({ ok: false, message: e instanceof GitHubError ? `GitHub ${e.status}: ${e.statusText}` : `Error: ${(e as Error).message}` });
     } finally {
       setLoading(false);
     }
@@ -75,30 +64,12 @@ export default function KnowledgeBaseEditor({ filePath, label, description }: Pr
     setSaving(true);
     setResult(null);
     try {
-      const getRes = await fetch(apiUrl, {
-        headers: { Authorization: `Bearer ${pat.trim()}`, Accept: "application/vnd.github+json" },
-      });
-      if (!getRes.ok) throw new Error(`GET failed: ${getRes.status}`);
-      const current = await getRes.json();
-      const encoded = btoa(unescape(encodeURIComponent(text)));
-      const putRes  = await fetch(apiUrl, {
-        method: "PUT",
-        headers: { Authorization: `Bearer ${pat.trim()}`, Accept: "application/vnd.github+json", "Content-Type": "application/json" },
-        body: JSON.stringify({
-          message: `data: update ${label.toLowerCase()}`,
-          content: encoded,
-          sha: current.sha,
-          branch: "main",
-        }),
-      });
-      if (putRes.ok) {
-        setResult({ ok: true, message: "Saved! GH Actions syncs & rebuilds the site in ~2 min." });
-      } else {
-        const err = await putRes.json().catch(() => ({ message: putRes.statusText }));
-        setResult({ ok: false, message: `GitHub: ${(err as { message?: string }).message ?? putRes.statusText}` });
-      }
+      const gh = github(pat);
+      const { sha } = await gh.readFile(filePath);
+      await gh.putFile(filePath, { text }, `data: update ${label.toLowerCase()}`, sha);
+      setResult({ ok: true, message: "Saved! GH Actions syncs & rebuilds the site in ~2 min." });
     } catch (e: unknown) {
-      setResult({ ok: false, message: `Error: ${(e as Error).message}` });
+      setResult({ ok: false, message: e instanceof GitHubError ? `GitHub: ${e.detail ?? e.statusText}` : `Error: ${(e as Error).message}` });
     } finally {
       setSaving(false);
     }

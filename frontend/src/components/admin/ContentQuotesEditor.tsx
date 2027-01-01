@@ -3,8 +3,10 @@
 import { useState } from "react";
 import { useLoadOnMount } from "@/lib/hooks";
 import { API_BASE_URL } from "@/lib/api/client";
+import { github } from "@/lib/admin/github";
+import { adminHeaders, getPat } from "@/lib/admin/tokens";
 
-const GITHUB_QUOTES_URL = "https://api.github.com/repos/sabarishreddy99/jayaremala/contents/backend/data/knowledge/quotes.json";
+const QUOTES_JSON = "backend/data/knowledge/quotes.json";
 
 interface QuoteRow {
   id: number;
@@ -20,17 +22,6 @@ interface QuoteRow {
 
 const CATEGORIES = ["Work", "Life", "Technology", "Philosophy", "Creativity", "Mindset"];
 const todayISO = new Date().toISOString().slice(0, 10);
-
-function adminToken(): string {
-  return typeof window !== "undefined" ? localStorage.getItem("avocado_admin_token") ?? "" : "";
-}
-
-function authHeaders() {
-  return {
-    "Content-Type": "application/json",
-    Authorization: `Bearer ${adminToken()}`,
-  };
-}
 
 function Result({ result }: { result: { ok: boolean; message: string } | null }) {
   if (!result) return null;
@@ -76,20 +67,16 @@ export default function ContentQuotesEditor() {
   }
 
   async function pushToGitHub(rows: QuoteRow[]) {
-    const pat = typeof window !== "undefined" ? localStorage.getItem("avocado_github_pat") ?? "" : "";
+    const pat = getPat();
     if (!pat.trim()) return;
     try {
       const output = rows.map((q) => ({
         id: q.quote_id, text: q.text, author: q.author, source: q.source ?? "",
         category: q.category, favorite: q.favorite, featured: q.featured ?? false, addedAt: q.added_at,
       }));
-      const hdrs = { Authorization: `Bearer ${pat.trim()}`, Accept: "application/vnd.github+json", "Content-Type": "application/json" };
-      const getRes = await fetch(GITHUB_QUOTES_URL, { headers: hdrs });
-      if (!getRes.ok && getRes.status !== 404) return;
-      const sha = getRes.ok ? (await getRes.json() as { sha: string }).sha : undefined;
-      const body: Record<string, string> = { message: "quotes: sync from admin", content: btoa(unescape(encodeURIComponent(JSON.stringify(output, null, 2)))), branch: "main" };
-      if (sha) body.sha = sha;
-      await fetch(GITHUB_QUOTES_URL, { method: "PUT", headers: hdrs, body: JSON.stringify(body) });
+      const gh = github(pat);
+      const sha = await gh.fileSha(QUOTES_JSON);
+      await gh.putFile(QUOTES_JSON, { text: JSON.stringify(output, null, 2) }, "quotes: sync from admin", sha);
     } catch { /* non-fatal — API save already succeeded */ }
   }
 
@@ -130,7 +117,7 @@ export default function ContentQuotesEditor() {
         : `${API_BASE_URL}/content/quotes`;
       const res = await fetch(url, {
         method: editingId ? "PUT" : "POST",
-        headers: authHeaders(),
+        headers: adminHeaders(),
         body: JSON.stringify(body),
       });
       if (res.ok) {
@@ -161,7 +148,7 @@ export default function ContentQuotesEditor() {
     const idsToDelete = [...selectedIds];
     for (const quote_id of idsToDelete) {
       try {
-        await fetch(`${API_BASE_URL}/content/quotes/${quote_id}`, { method: "DELETE", headers: authHeaders() });
+        await fetch(`${API_BASE_URL}/content/quotes/${quote_id}`, { method: "DELETE", headers: adminHeaders() });
       } catch { /* continue */ }
     }
     setSelectedIds(new Set());
@@ -176,7 +163,7 @@ export default function ContentQuotesEditor() {
     try {
       const res = await fetch(`${API_BASE_URL}/content/quotes/${quote_id}`, {
         method: "DELETE",
-        headers: authHeaders(),
+        headers: adminHeaders(),
       });
       if (res.ok || res.status === 204) {
         setResult({ ok: true, message: "Deleted." });

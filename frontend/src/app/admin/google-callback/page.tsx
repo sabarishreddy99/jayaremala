@@ -3,6 +3,7 @@
 import { useEffect, useState } from "react";
 import { useSearchParams } from "next/navigation";
 import { API_BASE_URL } from "@/lib/api/client";
+import { getAdminToken } from "@/lib/admin/tokens";
 import { Suspense } from "react";
 
 function CallbackHandler() {
@@ -26,9 +27,7 @@ function CallbackHandler() {
   useEffect(() => {
     if (early || !code || !state) return;
 
-    const token = typeof window !== "undefined"
-      ? localStorage.getItem("avocado_admin_token") ?? ""
-      : "";
+    const token = getAdminToken();
     const redirectUri = `${window.location.origin}/admin/google-callback`;
 
     fetch(`${API_BASE_URL}/admin/google-auth/callback`, {

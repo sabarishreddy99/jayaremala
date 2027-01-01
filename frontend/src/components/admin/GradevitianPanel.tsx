@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from "react";
 import { API_BASE_URL } from "@/lib/api/client";
+import { getAdminToken } from "@/lib/admin/tokens";
 import { StatCard, fmt } from "@/components/admin/StatCard";
 
 interface GvMetrics {
@@ -46,7 +47,7 @@ export default function GradevitianPanel() {
   useEffect(() => {
     (async () => {
       try {
-        const token = typeof window !== "undefined" ? localStorage.getItem("avocado_admin_token") ?? "" : "";
+        const token = getAdminToken();
         const res = await fetch(`${API_BASE_URL}/gv/admin/metrics`, {
           headers: { Authorization: `Bearer ${token}` },
         });

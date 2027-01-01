@@ -8,18 +8,23 @@ import { Suspense } from "react";
 function CallbackHandler() {
   const searchParams = useSearchParams();
   const code = searchParams.get("code");
+  // Signed by /google-auth/init; the backend refuses a code that arrives without it.
+  const state = searchParams.get("state");
   const denied = searchParams.get("error");
-  // A refusal or a missing code is known from the URL alone — no request, no state.
+  // A refusal or a missing code or state is known from the URL alone — no request,
+  // no React state.
   const early = denied
     ? `Google denied access: ${denied}`
-    : !code ? "No authorization code received from Google." : null;
+    : !code ? "No authorization code received from Google."
+    : !state ? "This sign-in link did not come from the admin panel. Start the connection again."
+    : null;
   const [result, setResult] = useState<{ status: "loading" | "success" | "error"; message: string }>({ status: "loading", message: "" });
   const { status, message } = early ? { status: "error" as const, message: early } : result;
   const setStatus = (s: "success" | "error") => setResult((r) => ({ ...r, status: s }));
   const setMessage = (m: string) => setResult((r) => ({ ...r, message: m }));
 
   useEffect(() => {
-    if (early || !code) return;
+    if (early || !code || !state) return;
 
     const token = typeof window !== "undefined"
       ? localStorage.getItem("avocado_admin_token") ?? ""
@@ -32,7 +37,7 @@ function CallbackHandler() {
         "Content-Type": "application/json",
         Authorization: `Bearer ${token}`,
       },
-      body: JSON.stringify({ code, redirect_uri: redirectUri }),
+      body: JSON.stringify({ code, state, redirect_uri: redirectUri }),
     })
       .then(async (res) => {
         if (res.ok) {

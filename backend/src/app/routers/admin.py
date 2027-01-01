@@ -205,6 +205,8 @@ def google_auth_init(request: Request) -> dict:
 class GoogleCallbackBody(BaseModel):
     code: str
     redirect_uri: str
+    # Echoed back by Google from the auth URL that /google-auth/init signed.
+    state: str
 
 
 @router.post("/google-auth/callback", dependencies=[Depends(_require_token)])
@@ -212,7 +214,7 @@ def google_auth_callback(body: GoogleCallbackBody) -> dict:
     """Exchange an OAuth code for tokens and persist them."""
     try:
         from app.integrations.google_auth import exchange_code
-        return exchange_code(body.code, body.redirect_uri)
+        return exchange_code(body.code, body.redirect_uri, body.state)
     except Exception as exc:
         raise HTTPException(status_code=400, detail=str(exc))
 

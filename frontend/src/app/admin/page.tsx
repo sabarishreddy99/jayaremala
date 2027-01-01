@@ -1504,18 +1504,33 @@ function SiteGuide() {
 
 // ── Blog Editor ───────────────────────────────────────────────────────────────
 
+// The preview is rendered with dangerouslySetInnerHTML, so every piece of
+// author text is escaped before it meets markup, and only web, mail and
+// relative URLs survive (browsers drop tabs and controls, so test without them).
+function escHtml(s: string): string {
+  return s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;").replace(/'/g, "&#39;");
+}
+function safeUrl(url: string): string {
+  const scheme = /^([a-z][a-z0-9+.-]*):/i.exec(url.replace(/[\u0000-\u0020]/g, ""))?.[1].toLowerCase();
+  return escHtml(scheme && !["http", "https", "mailto"].includes(scheme) ? "#" : url);
+}
+
+// One pass: each match is built from escaped parts and never scanned again.
 function inlineFmt(text: string): string {
-  return text
-    .replace(/&/g, "&amp;")
-    .replace(/</g, "&lt;")
-    .replace(/>/g, "&gt;")
-    .replace(/!\[([^\]]*)\]\(([^)"]+?)(?:\s+"([^"]+)")?\)/g, (_, alt, src, cap) =>
-      `<img src="${src}" alt="${alt}" style="max-width:100%;vertical-align:middle;border-radius:8px;display:inline-block" />${cap ? ` <em style="font-size:0.82em;color:#71717a">${cap}</em>` : ""}`
-    )
-    .replace(/\*\*(.+?)\*\*/g, "<strong>$1</strong>")
-    .replace(/\*(.+?)\*/g, "<em>$1</em>")
-    .replace(/`([^`]+)`/g, '<code style="background:#27272a;color:#e879f9;padding:0.1em 0.35em;border-radius:4px;font-size:0.85em">$1</code>')
-    .replace(/\[(.+?)\]\((.+?)\)/g, '<a href="$2" style="color:#818cf8;text-decoration:underline">$1</a>');
+  const re = /!\[([^\]]*)\]\(([^)"]+?)(?:\s+"([^"]+)")?\)|\*\*(.+?)\*\*|\*(.+?)\*|`([^`]+)`|\[(.+?)\]\((.+?)\)/g;
+  let html = "";
+  let last = 0;
+  for (const m of text.matchAll(re)) {
+    const [whole, alt, src, cap, bold, em, code, label, href] = m;
+    html += escHtml(text.slice(last, m.index));
+    if (src !== undefined) html += `<img src="${safeUrl(src)}" alt="${escHtml(alt)}" style="max-width:100%;vertical-align:middle;border-radius:8px;display:inline-block" />${cap ? ` <em style="font-size:0.82em;color:#71717a">${escHtml(cap)}</em>` : ""}`;
+    else if (bold !== undefined) html += `<strong>${inlineFmt(bold)}</strong>`;
+    else if (em !== undefined) html += `<em>${inlineFmt(em)}</em>`;
+    else if (code !== undefined) html += `<code style="background:#27272a;color:#e879f9;padding:0.1em 0.35em;border-radius:4px;font-size:0.85em">${escHtml(code)}</code>`;
+    else html += `<a href="${safeUrl(href)}" style="color:#818cf8;text-decoration:underline">${inlineFmt(label)}</a>`;
+    last = m.index + whole.length;
+  }
+  return html + escHtml(text.slice(last));
 }
 
 function mdxToHTML(md: string): string {
@@ -1532,7 +1547,7 @@ function mdxToHTML(md: string): string {
         i++;
       }
       const lang = line.slice(3).trim().split(/[\s{]/)[0] || "plaintext";
-      html += `<pre style="background:#f6f8fa;color:#24292e;padding:1em 1.2em;border-radius:0.75rem;overflow-x:auto;font-size:0.82em;line-height:1.6;border:1px solid #e1e4e8;margin:1em 0"><div style="font-size:9px;color:#57606a;margin-bottom:0.5em;font-family:monospace">[Shiki highlights on publish, ${lang} block]</div>${codeLines.join("\n")}</pre>`;
+      html += `<pre style="background:#f6f8fa;color:#24292e;padding:1em 1.2em;border-radius:0.75rem;overflow-x:auto;font-size:0.82em;line-height:1.6;border:1px solid #e1e4e8;margin:1em 0"><div style="font-size:9px;color:#57606a;margin-bottom:0.5em;font-family:monospace">[Shiki highlights on publish, ${escHtml(lang)} block]</div>${codeLines.join("\n")}</pre>`;
       i++; continue;
     }
     if (line.startsWith("#### ")) { html += `<h4 style="font-size:0.82rem;font-weight:700;text-transform:uppercase;letter-spacing:0.06em;color:#71717a;margin:1.4em 0 0.3em">${inlineFmt(line.slice(5))}</h4>`; i++; continue; }
@@ -1560,14 +1575,14 @@ function mdxToHTML(md: string): string {
       const altM = fullTag.match(/alt="([^"]*)"/);
       const capM = fullTag.match(/caption="([^"]*)"/);
       const iSrc = srcM?.[1] ?? ""; const iAlt = altM?.[1] ?? ""; const iCap = capM?.[1];
-      html += `<figure style="margin:1.5em 0;text-align:center"><div style="display:inline-block;max-width:100%;border-radius:1rem;border:1px solid #3f3f46;overflow:hidden;background:#18181b;padding:0.75rem"><img src="${iSrc}" alt="${iAlt}" style="max-width:100%;height:auto;display:block;border-radius:0.5rem" /></div>${iCap ? `<figcaption style="margin-top:0.5em;font-size:0.82rem;color:#71717a;font-style:italic">${iCap}</figcaption>` : ""}</figure>`;
+      html += `<figure style="margin:1.5em 0;text-align:center"><div style="display:inline-block;max-width:100%;border-radius:1rem;border:1px solid #3f3f46;overflow:hidden;background:#18181b;padding:0.75rem"><img src="${safeUrl(iSrc)}" alt="${escHtml(iAlt)}" style="max-width:100%;height:auto;display:block;border-radius:0.5rem" /></div>${iCap ? `<figcaption style="margin-top:0.5em;font-size:0.82rem;color:#71717a;font-style:italic">${escHtml(iCap)}</figcaption>` : ""}</figure>`;
       i++; continue;
     }
     // Standalone image line: ![alt](url) or ![alt](url "caption")
     const imgMatch = line.trim().match(/^!\[([^\]]*)\]\(([^)"]+?)(?:\s+"([^"]+)")?\)$/);
     if (imgMatch) {
       const [, iAlt, iSrc, iCap] = imgMatch;
-      html += `<figure style="margin:1.5em 0;text-align:center"><div style="display:inline-block;max-width:100%;border-radius:1rem;border:1px solid #3f3f46;overflow:hidden;background:#18181b;padding:0.75rem"><img src="${iSrc}" alt="${iAlt}" style="max-width:100%;height:auto;display:block;border-radius:0.5rem" /></div>${iCap ? `<figcaption style="margin-top:0.5em;font-size:0.82rem;color:#71717a;font-style:italic">${iCap}</figcaption>` : ""}</figure>`;
+      html += `<figure style="margin:1.5em 0;text-align:center"><div style="display:inline-block;max-width:100%;border-radius:1rem;border:1px solid #3f3f46;overflow:hidden;background:#18181b;padding:0.75rem"><img src="${safeUrl(iSrc)}" alt="${escHtml(iAlt)}" style="max-width:100%;height:auto;display:block;border-radius:0.5rem" /></div>${iCap ? `<figcaption style="margin-top:0.5em;font-size:0.82rem;color:#71717a;font-style:italic">${escHtml(iCap)}</figcaption>` : ""}</figure>`;
       i++; continue;
     }
     if (/^<\w/.test(line.trim()) && line.trim().endsWith("/>")) {
@@ -1597,10 +1612,26 @@ function parseFrontmatter(raw: string): { meta: Record<string, string>; content:
     const colon = line.indexOf(":");
     if (colon === -1) continue;
     const key = line.slice(0, colon).trim();
-    const val = line.slice(colon + 1).trim().replace(/^["']|["']$/g, "");
-    meta[key] = val;
+    meta[key] = readYamlStr(line.slice(colon + 1).trim());
   }
   return { meta, content: body };
+}
+
+// The writer quotes values with JSON.stringify, which is also a valid YAML
+// double-quoted string, so JSON.parse reads them back exactly. Hand-written
+// values that are not JSON just lose their quotes, as before.
+function readYamlStr(v: string): string {
+  if (v.startsWith('"')) {
+    try { return JSON.parse(v); } catch { /* not JSON, fall through */ }
+  }
+  return v.replace(/^["']|["']$/g, "");
+}
+function readYamlList(v: string): string[] {
+  try {
+    const list = JSON.parse(v);
+    if (Array.isArray(list)) return list.map(String);
+  } catch { /* unquoted YAML list, fall through */ }
+  return v.replace(/^\[|\]$/g, "").split(",").map((t) => readYamlStr(t.trim())).filter(Boolean);
 }
 
 // ── Format guide data ─────────────────────────────────────────────────────────
@@ -1889,6 +1920,7 @@ function BlogEditor() {
     setSlug(d.slug);
     setSlugEdited(true);
     setDate(d.date);
+    setPublishedAt(d.publishedAt);
     setDescription(d.description);
     setTags(d.tags.split(",").map((t) => t.trim()).filter(Boolean));
     setOgImage(d.ogImage);
@@ -1907,7 +1939,7 @@ function BlogEditor() {
   }
 
   function newPost() {
-    setTitle(""); setSlug(""); setSlugEdited(false); setDate(todayISO());
+    setTitle(""); setSlug(""); setSlugEdited(false); setDate(todayISO()); setPublishedAt(todayISO());
     setDescription(""); setTags([]); setTagInput(""); setOgImage(""); setContent("");
     setCurrentDraftId(null); setLastSaved(null); setShowTemplates(true);
     setResult(null); setShowDraftMenu(false); setActivePanel("write");
@@ -2039,18 +2071,22 @@ function BlogEditor() {
   }
 
   // === BUILD MDX ===
+  // JSON.stringify makes each value a YAML double-quoted string that gray-matter
+  // reads back exactly. A legacy post with no publishedAt keeps none.
   function buildFrontmatter() {
-    const tagsStr = tags.length > 0 ? `[${tags.map((t) => `"${t}"`).join(", ")}]` : "[]";
-    const lines   = ["---", `title: "${title}"`, `date: "${date}"`, `publishedAt: "${publishedAt}"`, `description: "${description}"`, `tags: ${tagsStr}`];
-    if (ogImage.trim()) lines.push(`image: "${ogImage.trim()}"`);
+    const q = (s: string) => JSON.stringify(s);
+    const tagsStr = tags.length > 0 ? `[${tags.map((t) => q(t)).join(", ")}]` : "[]";
+    const lines   = ["---", `title: ${q(title)}`, `date: ${q(date)}`, ...(publishedAt ? [`publishedAt: ${q(publishedAt)}`] : []), `description: ${q(description)}`, `tags: ${tagsStr}`];
+    if (ogImage.trim()) lines.push(`image: ${q(ogImage.trim())}`);
     lines.push("---", "");
     return lines.join("\n");
   }
 
   function buildFrontmatterPreview() {
-    const tagsStr = tags.length > 0 ? `[${tags.map((t) => `"${t}"`).join(", ")}]` : "[]";
-    const lines   = ["---", `title: "${title || "(untitled)"}"`, `date: "${date}"`, `publishedAt: "${publishedAt}"`, `description: "${description || "(none)"}"`, `tags: ${tagsStr}`];
-    if (ogImage.trim()) lines.push(`image: "${ogImage.trim()}"`);
+    const q = (s: string) => JSON.stringify(s);
+    const tagsStr = tags.length > 0 ? `[${tags.map((t) => q(t)).join(", ")}]` : "[]";
+    const lines   = ["---", `title: ${q(title || "(untitled)")}`, `date: ${q(date)}`, ...(publishedAt ? [`publishedAt: ${q(publishedAt)}`] : []), `description: ${q(description || "(none)")}`, `tags: ${tagsStr}`];
+    if (ogImage.trim()) lines.push(`image: ${q(ogImage.trim())}`);
     lines.push("---");
     return lines.join("\n");
   }
@@ -2140,13 +2176,13 @@ function BlogEditor() {
       const bytes = Uint8Array.from(atob(data.content.replace(/\n/g, "")), (c) => c.charCodeAt(0));
       const raw = new TextDecoder("utf-8").decode(bytes);
       const { meta, content: postContent } = parseFrontmatter(raw);
-      const parsedTags = meta.tags
-        ? meta.tags.replace(/^\[|\]$/g, "").split(",").map((t) => t.trim().replace(/^["']|["']$/g, "")).filter(Boolean)
-        : [];
+      const parsedTags = meta.tags ? readYamlList(meta.tags) : [];
       setTitle(meta.title ?? "");
       setSlug(slug);
       setSlugEdited(true);
       setDate(meta.date ?? todayISO());
+      // The immutable sort key: restore it as written, never from date or today.
+      setPublishedAt(meta.publishedAt ?? "");
       setDescription(meta.description ?? "");
       setTags(parsedTags);
       setOgImage(meta.image ?? "");

@@ -139,8 +139,12 @@ export function GitHubStagingProvider({ children }: { children: React.ReactNode 
       const tree = await Promise.all(entries.map(async ([path, { data, patch }]) => {
         let content = data;
         if (patch) {
+          // A patch is only staged after its editor loaded the file, so any
+          // failed read (404 included) aborts: treating it as {} would commit a
+          // file holding only the patched keys.
           const res = await fetch(`${API}/contents/${path}?ref=${latest}`, { headers });
-          const current = res.ok ? JSON.parse(decodeBase64Utf8((await res.json()).content)) : {};
+          if (!res.ok) throw new Error(`could not read ${path} (GitHub ${res.status}), nothing was published`);
+          const current = JSON.parse(decodeBase64Utf8((await res.json()).content));
           content = { ...current, ...(data as object) };
         }
         return { path, mode: "100644", type: "blob", content: JSON.stringify(content, null, 2) + "\n" };

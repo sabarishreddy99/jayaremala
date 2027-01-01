@@ -154,6 +154,7 @@ npm run build      # runs sync first, then static export → out/
 npm run sync       # sync backend JSON → frontend (run after editing backend JSON)
 npm run lint
 npx tsc --noEmit   # typecheck
+npm test           # vitest unit tests (calc, SSE parser)
 ```
 
 ### Backend (FastAPI, Python 3.11+)

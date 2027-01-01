@@ -134,5 +134,3 @@ export async function fetchQuotes(): Promise<ApiQuote[]> {
 export const BLOG_POSTS_KEY = `${API_BASE}/content/blog`;
 export const LAB_ENTRIES_KEY = `${API_BASE}/content/lab`;
 export const QUOTES_KEY = `${API_BASE}/content/quotes`;
-export const blogPostKey = (slug: string) => `${API_BASE}/content/blog/${slug}`;
-export const labEntryKey = (slug: string) => `${API_BASE}/content/lab/${slug}`;

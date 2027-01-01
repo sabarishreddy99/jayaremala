@@ -55,9 +55,6 @@ export const GV_GROUPS: GVGroup[] = [
   },
 ];
 
-/** Flat list of every feature page (handy for "is this route active" checks). */
-export const GV_ALL_FEATURES: GVFeature[] = GV_GROUPS.flatMap((g) => g.items);
-
 /** Footer-only link columns (account + legal) appended after the feature groups. */
 export const GV_FOOTER_LINKS: { title: string; links: { label: string; href: string }[] }[] = [
   { title: "gradeVITian", links: [

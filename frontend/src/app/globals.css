@@ -277,9 +277,8 @@ html:has(.publish-bar) .admin-main { padding-bottom: 7rem; }
   --font-mono:     var(--font-geist-mono);
   --font-blog:     var(--font-source-serif);  /* Source Serif 4 — long-form  */
   --font-garamond: var(--font-eb-garamond);   /* EB Garamond — editorial serif */
-  /* --font-cormorant and --font-caveat are deliberately NOT registered here.
-     Each has exactly one consumer (.signature-mark, .doodle-token) and is used
-     via var() directly; a @theme token would only mint an unused utility. */
+  /* --font-cormorant is deliberately NOT registered here. It is used via
+     var() directly; a @theme token would only mint an unused utility. */
 }
 
 /* Not `inline`: utilities reference var(--text-*) / var(--spacing-*) at
@@ -787,42 +786,6 @@ figcaption[data-rehype-pretty-code-title] + pre {
 .animate-avo-float  { animation: avo-float 4s ease-in-out infinite; }
 .animate-float      { animation: float    3.5s ease-in-out infinite; }
 
-/* Hero name — full-bleed marquee scrolling right → left */
-.hero-name-band {
-  -webkit-mask-image: linear-gradient(to right, transparent, #000 10%, #000 90%, transparent);
-          mask-image: linear-gradient(to right, transparent, #000 10%, #000 90%, transparent);
-}
-.hero-name-track {
-  /* Transform is driven per-frame in JS (HeroName.tsx) so the marquee can
-     react to scroll velocity — no CSS animation, which would override it. */
-  will-change: transform;
-}
-.hero-name-word {
-  letter-spacing: -0.035em;
-}
-.hero-name-dot {
-  transition: transform 0.6s cubic-bezier(0.22, 1, 0.36, 1), opacity 0.5s ease;
-}
-
-/* Hover — the title settles, breathes, and warms to life */
-.hero-name-band:hover { cursor: default; }
-.hero-name-band:hover .hero-name-word {
-  animation: hero-name-breathe 4.5s ease-in-out infinite;
-}
-.hero-name-band:hover .hero-name-dot {
-  transform: scale(1.4);
-  opacity: 0.85;
-}
-@keyframes hero-name-breathe {
-  0%, 100% { transform: translateY(0); }
-  50%      { transform: translateY(-1.2%); }
-}
-
-@media (prefers-reduced-motion: reduce) {
-  .hero-name-track { animation: none; }
-  .hero-name-band:hover .hero-name-word { animation: none; }
-}
-
 @keyframes bubble-in {
   from { opacity: 0; transform: translateY(10px) scale(0.96); }
   to   { opacity: 1; transform: translateY(0)    scale(1);    }
@@ -973,21 +936,6 @@ figcaption[data-rehype-pretty-code-title] + pre {
 .dark .hero-section-bg { background: var(--bg); }
 
 /* hero-dot-cursor removed — HeroDotGrid now uses a canvas  */
-
-/* ── Hero name — lift shadow + accent glow ──────────────── */
-/* Lift: subtle dark shadow to pop text off the dot bg      */
-.hero-name-lift {
-  text-shadow:
-    0 2px 16px rgba(0,0,0,0.10),
-    0 1px 3px  rgba(0,0,0,0.07);
-}
-/* Glow: accent-coloured halo around the surname            */
-/* Uses CSS relative-color so it follows every theme token  */
-.hero-name-glow {
-  filter:
-    drop-shadow(0 0 18px rgba(from var(--accent) r g b / 0.32))
-    drop-shadow(0 0  6px rgba(from var(--accent) r g b / 0.18));
-}
 
 /* ── Dot grid (footer + hero shared) ───────────────────── */
 .hero-dot-grid {
@@ -1446,111 +1394,6 @@ figcaption[data-rehype-pretty-code-title] + pre {
   .hope-panel:hover .hope-avo svg { transform: none; transition: none; }
 }
 
-/* ── Hero doodle field ─────────────────────────────────────────────────────
-   The margin of the hero: hand-written stances you can pick up and throw.
-
-   Every resting position lives HERE, in CSS (left/top percentages and
-   --doodle-rot), not in JS. That is what lets HeroDoodleField.tsx bail out on
-   line 1 under prefers-reduced-motion and still render a correct composition,
-   and what makes the first paint right before the bundle has even landed.
-   The rAF loop only ever adds a displacement on top of these.
-
-   Caveat is used via var(--font-caveat) directly rather than through a @theme
-   token — same precedent as .signature-mark and var(--font-cormorant), which
-   is likewise not registered. A face with exactly one consumer does not earn
-   a utility class.
-   ────────────────────────────────────────────────────────────────────────── */
-.doodle-field {
-  /* The field is a ~590x640 rectangle sitting in the first screen. If it took
-     pointer events it would swallow text selection and hover across a sixth of
-     the hero. Events still bubble up from the tokens, so delegation is fine. */
-  pointer-events: none;
-  contain: layout paint;
-}
-
-.doodle-token {
-  position: absolute;
-  pointer-events: auto;
-  /* Only the glyphs opt out of native touch panning. On the field it would
-     mean a touch user could not scroll through most of the right column. */
-  touch-action: none;
-  user-select: none;
-  -webkit-user-drag: none;
-  cursor: grab;
-  white-space: nowrap;
-  font-family: var(--font-caveat), "Segoe Print", "Bradley Hand", cursive;
-  line-height: 1.05;
-  /* Home transform. Identical to what the loop writes at dx=dy=0, so hydration
-     never produces a jump. */
-  transform: translate(-50%, -50%) rotate(var(--doodle-rot, 0deg));
-  /* Six elements, promoted for the life of the page. Toggling will-change per
-     drag would create and destroy layers on precisely the frames the drag loop
-     needs the headroom; a fixed, small, documented count is the cheaper trade. */
-  will-change: transform;
-}
-.doodle-token:active { cursor: grabbing; }
-
-/* Tones — the field should read as one hand writing at different pressures,
-   not as six equal labels. */
-.doodle-ink-strong { color: var(--fg-muted); }
-.doodle-ink-mid    { color: var(--fg-subtle); }
-.doodle-ink-faint  { color: var(--fg-faint); }
-.doodle-ink-accent { color: var(--accent); }
-
-/* While a token is in hand: the whole field adopts the grabbing cursor so the
-   pointer never flickers back to default over the gaps between glyphs. */
-html[data-doodle-drag] .doodle-token { cursor: grabbing; }
-html[data-doodle-drag] { cursor: grabbing; }
-
-.doodle-orn {
-  position: absolute;
-  pointer-events: none;
-  overflow: visible;
-}
-.doodle-orn-underline { left: -4%; top: 100%; width: 108%; height: 14px; }
-.doodle-orn-circle    { left: -10%; top: -34%; width: 120%; height: 168%; }
-
-/* Self-drawing ink. This is the only stroke-dasharray in the codebase.
-   Lengths are authored per path as --ink-len (viewBox user units, measured once
-   with getTotalLength() and rounded up ~3%) rather than measured at runtime: a
-   decorative stroke should not need JS, and reading lengths in an effect would
-   flash every path solid for one frame before the vars landed.
-   The `0` fallback is the correct degraded state — no dashing, solid stroke. */
-.doodle-ink {
-  stroke-dasharray:  var(--ink-len, 0);
-  stroke-dashoffset: var(--ink-len, 0);
-  animation: doodle-ink 820ms cubic-bezier(0.22, 1, 0.36, 1) both;
-  animation-delay: var(--ink-delay, 0ms);
-}
-@keyframes doodle-ink { to { stroke-dashoffset: 0; } }
-
-/* Free-floating accents drift in CSS, not in the rAF loop — nobody can grab
-   them, so extending the physics to cover them would be machinery for its own
-   sake. `alternate` so they never jump back to the start. */
-.doodle-float {
-  animation-name: doodle-float;
-  animation-timing-function: ease-in-out;
-  animation-iteration-count: infinite;
-  animation-direction: alternate;
-}
-@keyframes doodle-float {
-  from { transform: translate3d(0, 0, 0) rotate(var(--doodle-rot, 0deg)); }
-  to   { transform: translate3d(6px, -9px, 0) rotate(calc(var(--doodle-rot, 0deg) + 3deg)); }
-}
-
-@media (prefers-reduced-motion: reduce) {
-  /* The effect returns before attaching any listener, so nothing is draggable
-     and the grab affordance would be a lie. */
-  .doodle-token,
-  html[data-doodle-drag] .doodle-token { cursor: default; }
-  .doodle-float { animation: none; }
-  /* stroke-dashoffset MUST be reset, not just the animation killed. .doodle-ink
-     hides its stroke by offsetting a full-length dash, so `animation: none`
-     alone would leave every ornament permanently invisible — the same trap
-     .ink-rule sidesteps by resetting scaleX(1) rather than only the animation. */
-  .doodle-ink { animation: none; stroke-dashoffset: 0; }
-}
-
 /* ══════════════════════════════════════════════════════════════════════════
    PORTFOLIO  ·  jayaremala.com
    ══════════════════════════════════════════════════════════════════════════
@@ -1760,7 +1603,6 @@ html.dark:has(.portfolio) {
   --fg-faint:       #6f6a62;
 }
 html:has(.portfolio) .scroll-atmosphere { display: none; }
-html:has(.portfolio) .hero-name-word { font-weight: 600 !important; letter-spacing: -0.03em; }
 
 /* ── The back page (portfolio footer) ──────────────────────────────────
    A Skin band in both modes with Flesh as its accent, so it never blends

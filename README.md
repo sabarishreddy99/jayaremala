@@ -19,7 +19,7 @@ Avocado is also **agentic**: an opt-in "Agent mode" lets the model pick tools pe
 │  │   /chat                │        │  /  /blog  /experience             │   │
 │  │                        │        │  /education  /projects  /lab       │   │
 │  │  ChatInterface (SSE)   │        │  /quotes                           │   │
-│  │  ChatMessage (md)      │        │  BlogEngagement  BlogGuideDrawer   │   │
+│  │  ChatMessage (md)      │        │  BlogEngagement                    │   │
 │  │  Model badge + stats   │        │  QuotesFeed                        │   │
 │  └───────────┬────────────┘        └─────────────┬──────────────────────┘   │
 │              │                                   │                          │
@@ -530,7 +530,6 @@ Next.js outputs a fully static site (`output: "export"`) deployed to GitHub Page
 | `BlogIndexStats` | Card grid with sort controls (Latest / Oldest / Popular), tag filter with horizontal scroll on mobile, and per-post stats. Fetches engagement summary from `/blog/stats/summary`. |
 | `BlogCoverSVG` | Deterministic SVG cover art generated from slug — 4 pattern types (dot constellation, sine waves, geometric rings, circuit traces) selected by FNV-1a hash. All colours use CSS custom properties for light/dark mode. |
 | `BlogEngagement` | Client component on each post page — records view on mount, clap button with 1.5s debounce batching, max 50 claps/user/post, float-up animation |
-| `BlogGuideDrawer` | Floating button — MDX reference + live stats dashboard (`/stats/overview`) with 7d/30d/1y/all-time period table + per-post breakdown |
 
 ---
 
@@ -556,7 +555,7 @@ itsjaya/
 │   │   │   ├── chat/                       ChatInterface, ChatMessage, ChatInput
 │   │   │   ├── blog/                       BlogIndexStats (card grid + sort + SVG art),
 │   │   │   │                               BlogCoverSVG (4-pattern FNV-1a),
-│   │   │   │                               BlogEngagement, BlogGuideDrawer
+│   │   │   │                               BlogEngagement
 │   │   │   ├── lab/                        LabMDXComponents (Status, Decision,
 │   │   │   │                               Update, Stack, Metric, ArchBlock)
 │   │   │   ├── admin/                      ContentBlogEditor, ContentLabEditor,

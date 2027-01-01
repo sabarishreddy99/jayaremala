@@ -88,7 +88,7 @@ components/
   gradevitian/  vrfbricks/    the two subdomain sites
 
 lib/
-  api/          backend client (`apiPost`, content API)
+  api/          backend client (`apiGet`, `apiRequest`, content API)
   content/      MDX loaders — blog.ts, lab.ts
   portfolio/    seo.ts, searchIndex.ts, site-nav.tsx, pages.ts
   admin/        GitHub staging + file hooks

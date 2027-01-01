@@ -215,7 +215,7 @@ docker compose -f infra/compose.yml up --build
 
 | Prefix | Router | Notes |
 |---|---|---|
-| `/ai` | `ai.py` | `/chat`, `/chat/stream` (SSE), `/chat/agentic`, `/summarize`, `/draft`, `/rewrite`, `/followups`, `/lead-capture`, `/feedback`, `/warmup` |
+| `/ai` | `ai.py` | `/chat`, `/chat/stream` (SSE), `/chat/agentic`, `/followups`, `/lead-capture`, `/feedback`, `/warmup` |
 | `/blog` | `blog.py` | `/{slug}/view`, `/{slug}/clap`, `/{slug}/stats`, `/stats/summary` |
 | `/content` | `content.py` | CRUD for blog / lab / quotes (admin-authored, DB-backed) |
 | `/gv` | `gradevitian.py` | auth, calculators, comments, rulebook `/ask`, metrics |
@@ -335,7 +335,7 @@ detect-changes (paths-filter)
 │             └─ sync-knowledge job commits generated JSON with [skip ci]
 └─ backend  → build image → push to GHCR → ssh Lightsail → infra/scripts/deploy.sh
               (blue-green: new image in the idle slot, 127.0.0.1:8000 or :8001;
-               nginx flips its upstream after /health passes, old one drains)
+               nginx flips its upstream after /ready passes, old one drains)
 ```
 
 The admin's live editors (blog, lab) own their posts in the content API and

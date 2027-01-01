@@ -214,7 +214,7 @@ docker compose -f infra/compose.yml up --build
 
 | Prefix | Router | Notes |
 |---|---|---|
-| `/ai` | `ai.py` | `/chat`, `/chat/stream` (SSE), `/chat/agentic`, `/summarize`, `/draft`, `/rewrite`, `/followups`, `/lead-capture`, `/feedback`, `/warmup` |
+| `/ai` | `ai.py` | `/chat`, `/chat/stream` (SSE), `/chat/agentic`, `/followups`, `/lead-capture`, `/feedback`, `/warmup` |
 | `/blog` | `blog.py` | `/{slug}/view`, `/{slug}/clap`, `/{slug}/stats`, `/stats/summary` |
 | `/content` | `content.py` | CRUD for blog / lab / quotes (admin-authored, DB-backed) |
 | `/gv` | `gradevitian.py` | auth, calculators, comments, rulebook `/ask`, metrics |

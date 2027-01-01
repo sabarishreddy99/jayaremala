@@ -6,9 +6,9 @@ from pathlib import Path
 
 import httpx
 from fastapi import APIRouter, BackgroundTasks, Header, HTTPException, Request
-from pydantic import BaseModel
+from pydantic import BaseModel, Field
 
-from app.core.limiter import client_ip
+from app.core.limiter import client_ip, limiter
 from app.core.settings import settings
 from app.db import analytics, blog_stats
 
@@ -61,7 +61,7 @@ class ExperienceRatingIn(BaseModel):
 
 
 class VisitIn(BaseModel):
-    page: str = "/"
+    page: str = Field(default="/", max_length=512)  # a pathname, no query
 
 
 @router.get("")
@@ -155,6 +155,7 @@ def get_system_traces() -> dict:
 
 
 @router.post("/visit", status_code=204)
+@limiter.limit("60/minute")
 async def record_visit(
     request: Request,
     background_tasks: BackgroundTasks,

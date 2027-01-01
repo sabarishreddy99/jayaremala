@@ -13,7 +13,7 @@ from google.genai import types
 from fastapi import APIRouter, HTTPException
 from app.core.limiter import client_ip, limiter
 from fastapi.responses import StreamingResponse
-from pydantic import BaseModel
+from pydantic import BaseModel, Field
 
 from fastapi import Request
 
@@ -459,16 +459,25 @@ def _stream_tokens(full_prompt: str, used_model: list[str], usage: dict | None =
 
 
 # ── Models ────────────────────────────────────────────────────────────────────
+# Input caps for these public routes. The chat UI sends its last 10 turns;
+# real questions run ~100 chars and replies ~1.2K, so the caps leave room for a
+# pasted job description or an unusually long reply.
+
+_MAX_MESSAGE = 16_000
+_MAX_TURN = 32_000
+_MAX_HISTORY = 20
+_MAX_LABEL = 200
+
 
 class ChatMessage(BaseModel):
     role: Literal["user", "assistant"]
-    content: str
+    content: str = Field(max_length=_MAX_TURN)
 
 
 class ChatRequest(BaseModel):
-    messages: list[ChatMessage] = []
-    message: str
-    persona: str | None = None
+    messages: list[ChatMessage] = Field(default=[], max_length=_MAX_HISTORY)
+    message: str = Field(max_length=_MAX_MESSAGE)
+    persona: str | None = Field(default=None, max_length=32)
 
 
 _PERSONA_GUIDANCE = {
@@ -635,7 +644,8 @@ def prewarm_starter_answers() -> dict:
 # ── /ai/chat (non-streaming fallback) ────────────────────────────────────────
 
 @router.post("/chat", response_model=ChatResponse)
-def ai_chat(req: ChatRequest) -> ChatResponse:
+@limiter.limit("10/minute")
+def ai_chat(req: ChatRequest, request: Request) -> ChatResponse:
     cacheable = _cacheable(req)
     embedding = None
     if cacheable:
@@ -1307,70 +1317,29 @@ async def ai_booking(request: Request) -> dict:
 # ── /ai/feedback ──────────────────────────────────────────────────────────────
 
 class FeedbackRequest(BaseModel):
-    message_hash: str
+    message_hash: str = Field(max_length=64)  # the UI sends 16 hex chars
     rating: int  # 1 = thumbs up, -1 = thumbs down
 
 
 @router.post("/feedback")
-def ai_feedback(req: FeedbackRequest) -> dict:
+@limiter.limit("30/minute")
+def ai_feedback(req: FeedbackRequest, request: Request) -> dict:
     if req.rating not in (1, -1):
         raise HTTPException(status_code=422, detail="rating must be 1 or -1")
     analytics.record_feedback(req.message_hash, req.rating)
     return {"ok": True}
 
 
-# ── /ai/summarize ─────────────────────────────────────────────────────────────
-
-class SummarizeRequest(BaseModel):
-    text: str
-
-
-@router.post("/summarize")
-def ai_summarize(req: SummarizeRequest) -> dict:
-    reply = _generate(
-        "You are a concise writing assistant. Summarize clearly and briefly.",
-        f"Summarize:\n{req.text}",
-    )
-    return {"result": reply.strip()}
-
-
-# ── /ai/draft ─────────────────────────────────────────────────────────────────
-
-class DraftRequest(BaseModel):
-    prompt: str
-
-
-@router.post("/draft")
-def ai_draft(req: DraftRequest) -> dict:
-    reply = _generate("You are a writing assistant. Write clear, engaging prose.", req.prompt)
-    return {"result": reply.strip()}
-
-
-# ── /ai/rewrite ───────────────────────────────────────────────────────────────
-
-class RewriteRequest(BaseModel):
-    text: str
-    instruction: str = "Improve clarity and conciseness"
-
-
-@router.post("/rewrite")
-def ai_rewrite(req: RewriteRequest) -> dict:
-    reply = _generate(
-        "You are an expert editor. Rewrite the text according to the instruction.",
-        f"Instruction: {req.instruction}\n\nText:\n{req.text}",
-    )
-    return {"result": reply.strip()}
-
-
 # ── /ai/lead-capture ──────────────────────────────────────────────────────────
 
 class LeadCaptureRequest(BaseModel):
-    recruiter_name: str
-    recruiter_email: str
-    company: str
-    note: str = ""
-    messages: list[ChatMessage] = []
-    persona: str | None = None
+    recruiter_name: str = Field(max_length=_MAX_LABEL)
+    recruiter_email: str = Field(max_length=320)
+    company: str = Field(max_length=_MAX_LABEL)
+    note: str = Field(default="", max_length=_MAX_MESSAGE)
+    # The card sends the whole conversation, not the last 10 turns.
+    messages: list[ChatMessage] = Field(default=[], max_length=500)
+    persona: str | None = Field(default=None, max_length=32)
 
 
 @router.post("/lead-capture")
@@ -1417,8 +1386,8 @@ def ai_lead_capture(req: LeadCaptureRequest, request: Request) -> dict:
 # ── /ai/followups ──────────────────────────────────────────────────────────────
 
 class FollowUpsRequest(BaseModel):
-    message: str
-    response: str
+    message: str = Field(max_length=_MAX_MESSAGE)
+    response: str = Field(max_length=_MAX_TURN)
 
 
 class FollowUpsResponse(BaseModel):
@@ -1426,7 +1395,8 @@ class FollowUpsResponse(BaseModel):
 
 
 @router.post("/followups", response_model=FollowUpsResponse)
-def ai_followups(req: FollowUpsRequest) -> FollowUpsResponse:
+@limiter.limit("20/minute")
+def ai_followups(req: FollowUpsRequest, request: Request) -> FollowUpsResponse:
     """Generate 2-3 dynamic follow-up questions from the last exchange."""
     prompt = (
         "A recruiter is chatting with an AI assistant about a software engineer named Jaya.\n\n"

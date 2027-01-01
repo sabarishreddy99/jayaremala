@@ -143,7 +143,7 @@ export function SignupForm() {
         <ErrorNote msg={error} />
         <Field label="Name"><Input value={v.name} onChange={(e) => setV({ ...v, name: e.target.value })} required /></Field>
         <Field label="Email"><Input type="email" value={v.email} onChange={(e) => setV({ ...v, email: e.target.value })} autoComplete="email" required /></Field>
-        <Field label="Username" hint="Letters, numbers, . _ @"><Input value={v.username} onChange={(e) => setV({ ...v, username: e.target.value })} autoComplete="username" required minLength={3} /></Field>
+        <Field label="Username" hint="Letters, numbers, . _"><Input value={v.username} onChange={(e) => setV({ ...v, username: e.target.value })} autoComplete="username" required minLength={3} /></Field>
         <Field label="Password"><Input type="password" value={v.password} onChange={(e) => setV({ ...v, password: e.target.value })} autoComplete="new-password" required minLength={6} /></Field>
         <Field label="Confirm password"><Input type="password" value={v.confirm} onChange={(e) => setV({ ...v, confirm: e.target.value })} autoComplete="new-password" required /></Field>
         <Button type="submit" disabled={busy}>{busy ? "Creating…" : "Sign up"}</Button>

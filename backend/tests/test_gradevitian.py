@@ -4,6 +4,8 @@ Builds a fresh FastAPI app with only the gradevitian router + limiter wiring so 
 heavy portfolio lifespan (RAG ingest, MCP) isn't triggered. Email sending is
 best-effort and no-ops in tests (Gmail isn't connected).
 """
+import re
+
 import pytest
 from fastapi import FastAPI
 from fastapi.testclient import TestClient
@@ -11,7 +13,7 @@ from slowapi import _rate_limit_exceeded_handler
 from slowapi.errors import RateLimitExceeded
 from slowapi.middleware import SlowAPIMiddleware
 
-from app.core.gv_auth import hash_reset_token
+from app.core.gv_auth import hash_password, hash_reset_token
 from app.core.limiter import limiter
 from app.db import gradevitian as gv
 from app.routers.gradevitian import router as gv_router
@@ -20,6 +22,8 @@ from app.routers.gradevitian import router as gv_router
 @pytest.fixture()
 def client():
     gv.init_db()
+    # Every test gets a fresh DB, so give it fresh rate-limit buckets too.
+    limiter.reset()
     app = FastAPI()
     app.state.limiter = limiter
     app.add_exception_handler(RateLimitExceeded, _rate_limit_exceeded_handler)
@@ -35,6 +39,25 @@ def _signup(client, suffix=""):
         "username": f"testuser{suffix}",
         "password": "secret123",
     })
+
+
+def _auth(token):
+    return {"Authorization": f"Bearer {token}"}
+
+
+@pytest.fixture()
+def outbox(monkeypatch):
+    """Capture gradeVITian emails as (to, subject, html) instead of dropping them."""
+    import app.integrations.gmail as gmail
+    sent: list[tuple[str, str, str]] = []
+    monkeypatch.setattr(gmail, "send_gradevitian_email",
+                        lambda to, subject, html: sent.append((to, subject, html)))
+    return sent
+
+
+def _reset_tokens(outbox):
+    return [re.search(r"token=([\w-]+)", html).group(1)
+            for _, subject, html in outbox if subject.startswith("Reset")]
 
 
 def test_signup_login_me(client):
@@ -98,17 +121,79 @@ def test_google_signin_is_idempotent(client, google):
 
 
 def test_google_links_to_existing_password_account(client, google):
-    signed_up = _signup(client, "9").json()["user"]
+    """Signup never proves the email is yours; Google does. Linking keeps the account
+    but drops the unverified password and signs out every session it opened."""
+    signed_up = _signup(client, "9").json()
     r = google(client, email="test9@example.com", sub="google-sub-9")
     assert r.status_code == 200
     body = r.json()
     assert body["created"] is False
-    assert body["user"]["id"] == signed_up["id"]
-    # The password still works after linking.
-    assert body["user"]["has_password"] is True
+    assert body["user"]["id"] == signed_up["user"]["id"]
+    assert body["user"]["has_password"] is False
     assert client.post(
         "/gv/auth/login", json={"identifier": "testuser9", "password": "secret123"}
-    ).status_code == 200
+    ).status_code == 401
+    assert client.get("/gv/auth/me", headers=_auth(signed_up["token"])).status_code == 401
+    assert client.get("/gv/auth/me", headers=_auth(body["token"])).status_code == 200
+
+
+def test_google_avatar_refresh_keeps_password_and_session(client, google, outbox):
+    """A later Google sign-in that only brings a new avatar is not a fresh link, so a
+    password set through forgot-password since then must survive it."""
+    google(client, email="test9@example.com", sub="google-sub-9")
+    client.post("/gv/auth/forgot-password", json={"email": "test9@example.com"})
+    client.post("/gv/auth/reset-password", json={"token": _reset_tokens(outbox)[0], "password": "mine1234"})
+    token = client.post("/gv/auth/login", json={"identifier": "test9@example.com", "password": "mine1234"}).json()["token"]
+
+    r = google(client, email="test9@example.com", sub="google-sub-9", picture="https://lh3.googleusercontent.com/a/new")
+    assert r.json()["user"]["avatar_url"].endswith("/new")
+    assert r.json()["user"]["has_password"] is True
+    assert client.get("/gv/auth/me", headers=_auth(token)).status_code == 200
+
+
+# ── Identifier collisions (a username shaped like someone else's email) ─────────
+
+VICTIM = "victim@vitstudent.ac.in"
+
+
+def _legacy_squatter():
+    """A row from before usernames rejected `@`: another person's email as a username."""
+    return gv.create_user("Att", "att@evil.com", VICTIM, hash_password("attpw123"))
+
+
+def test_username_cannot_be_an_email(client):
+    r = client.post("/gv/auth/signup", json={
+        "name": "Att", "email": "att@evil.com", "username": VICTIM, "password": "attpw123",
+    })
+    assert r.status_code == 400
+
+
+def test_signup_refuses_an_email_held_as_a_legacy_username(client):
+    _legacy_squatter()
+    r = client.post("/gv/auth/signup", json={
+        "name": "Vic", "email": VICTIM, "username": "victimu", "password": "vicpw123",
+    })
+    assert r.status_code == 409
+
+
+def test_email_match_beats_a_legacy_username(client, outbox):
+    _legacy_squatter()
+    victim = gv.create_user("Vic", VICTIM, "victimu", hash_password("vicpw123"))
+
+    r = client.post("/gv/auth/login", json={"identifier": VICTIM, "password": "vicpw123"})
+    assert r.status_code == 200, r.text
+    assert r.json()["user"]["id"] == victim["id"]
+
+    client.post("/gv/auth/forgot-password", json={"email": VICTIM})
+    assert [to for to, _, _ in outbox] == [VICTIM]
+
+
+def test_google_never_links_through_a_username(client, google):
+    squatter = _legacy_squatter()
+    body = google(client, email=VICTIM, sub="victim-sub").json()
+    assert body["created"] is True
+    assert body["user"]["id"] != squatter["id"]
+    assert body["user"]["email"] == VICTIM
 
 
 def test_google_account_has_no_password_login(client, google):
@@ -287,6 +372,63 @@ def test_password_reset_flow(client):
     assert client.post("/gv/auth/login", json={"identifier": "testuser5", "password": "newpass123"}).status_code == 200
     # token can't be reused
     assert client.post("/gv/auth/reset-password", json={"token": raw, "password": "again123"}).status_code == 400
+
+
+def test_password_reset_signs_out_every_session_and_link(client, outbox):
+    signup_token = _signup(client, "r").json()["token"]
+    login_token = client.post(
+        "/gv/auth/login", json={"identifier": "testuserr", "password": "secret123"}
+    ).json()["token"]
+    for _ in range(2):
+        client.post("/gv/auth/forgot-password", json={"email": "testr@example.com"})
+    first, second = _reset_tokens(outbox)
+
+    assert client.post("/gv/auth/reset-password", json={"token": first, "password": "newpass123"}).status_code == 200
+    for token in (signup_token, login_token):
+        assert client.get("/gv/auth/me", headers=_auth(token)).status_code == 401
+    # The other link mailed before the reset is dead too.
+    assert client.post("/gv/auth/reset-password", json={"token": second, "password": "other123"}).status_code == 400
+
+    fresh = client.post("/gv/auth/login", json={"identifier": "testuserr", "password": "newpass123"})
+    assert client.get("/gv/auth/me", headers=_auth(fresh.json()["token"])).status_code == 200
+
+
+def test_token_from_before_auth_epoch_survives_until_a_reset(client, outbox):
+    """Tokens minted before the epoch claim existed read as epoch 0, so the deploy
+    signs nobody out; the first password reset still revokes them."""
+    import base64
+    import hashlib
+    import hmac
+    import json
+    import time
+
+    from app.core.settings import settings
+
+    def b64(raw: bytes) -> str:
+        return base64.urlsafe_b64encode(raw).rstrip(b"=").decode()
+
+    uid = _signup(client, "old").json()["user"]["id"]
+    body = b64(json.dumps({"uid": uid, "exp": int(time.time()) + 3600}).encode())
+    legacy = f"{body}.{b64(hmac.new(settings.gv_jwt_secret.encode(), body.encode(), hashlib.sha256).digest())}"
+    assert client.get("/gv/auth/me", headers=_auth(legacy)).status_code == 200
+
+    client.post("/gv/auth/forgot-password", json={"email": "testold@example.com"})
+    client.post("/gv/auth/reset-password", json={"token": _reset_tokens(outbox)[0], "password": "newpass123"})
+    assert client.get("/gv/auth/me", headers=_auth(legacy)).status_code == 401
+
+
+def test_emails_escape_the_users_name(client, outbox):
+    """The name is whatever the signup form (or a Google profile) said. It must reach
+    the owner's outgoing email as text, never as markup."""
+    name = '<a href="https://evil.example">Verify your account</a>'
+    client.post("/gv/auth/signup", json={
+        "name": name, "email": "esc@example.com", "username": "escuser", "password": "secret123",
+    })
+    client.post("/gv/auth/forgot-password", json={"email": "esc@example.com"})
+    assert [subject.split()[0] for _, subject, _ in outbox] == ["Welcome", "Reset"]
+    for _, _, html in outbox:
+        assert "<a href=\"https://evil" not in html
+        assert "&lt;a href=&quot;https://evil.example&quot;&gt;" in html
 
 
 def test_reset_token_hash_helper():

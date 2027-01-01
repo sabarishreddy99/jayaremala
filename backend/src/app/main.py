@@ -4,6 +4,7 @@ from contextlib import asynccontextmanager
 
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
+from fastapi.responses import JSONResponse
 from slowapi import _rate_limit_exceeded_handler
 from slowapi.errors import RateLimitExceeded
 from slowapi.middleware import SlowAPIMiddleware
@@ -36,13 +37,21 @@ except Exception as exc:  # noqa: BLE001
     _mcp_app = None
 
 
+# Where the startup ingest stands, for /ready: "pending" until the startup thread
+# has built the index, BM25 and the graph, then "ok", or "failed" if that raised.
+_startup_ingest = "pending"
+
+
 def _background_startup() -> None:
+    global _startup_ingest
     logger.info("Starting up — ingesting knowledge base...")
     try:
         result = run_ingest(trigger="startup")
         logger.info("Knowledge base ready: %s", result)
         rag_graph.build_graph()
+        _startup_ingest = "ok"
     except Exception as exc:
+        _startup_ingest = "failed"
         logger.warning("RAG ingest failed (non-fatal): %s", exc)
     try:
         rag_warmup()
@@ -180,8 +189,7 @@ if _mcp_app is not None:
     app.mount("/mcp", _mcp_app)
 
 
-@app.get("/health")
-def health() -> dict:
+def _subsystems() -> dict[str, str]:
     status: dict[str, str] = {
         "api": "ok",
         "analytics_db": "ok",
@@ -209,5 +217,24 @@ def health() -> dict:
         get_collection().count()
     except Exception:
         status["rag"] = "degraded"
+    return status
+
+
+def _with_overall(status: dict[str, str]) -> dict[str, str]:
     overall = "ok" if all(v == "ok" for v in status.values()) else "degraded"
     return {"status": overall, **status}
+
+
+@app.get("/health")
+def health() -> dict:
+    """Liveness: 200 whenever the process answers, with any degraded subsystem
+    named in the body. The chat UI pings it; deploys gate on /ready."""
+    return _with_overall(_subsystems())
+
+
+@app.get("/ready")
+def ready() -> JSONResponse:
+    """Readiness, the blue-green deploy gate: 503 until every database and the
+    Chroma collection open and the startup ingest has finished."""
+    body = _with_overall({**_subsystems(), "ingest": _startup_ingest})
+    return JSONResponse(body, status_code=200 if body["status"] == "ok" else 503)

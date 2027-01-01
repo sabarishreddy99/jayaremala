@@ -715,7 +715,7 @@ The only action required for any update — portfolio data, new blog post, or co
 
 | Practice | Implementation |
 |---|---|
-| Zero-downtime deploy | Blue-green slots on 127.0.0.1:8000/:8001; nginx switches to the new one only after it passes /health, then the old one drains |
+| Zero-downtime deploy | Blue-green slots on 127.0.0.1:8000/:8001; nginx switches to the new one only after it passes /ready (DBs open and startup ingest done), then the old one drains |
 | Automatic rollback | `bash infra/scripts/rollback.sh` → restarts `:previous` image |
 | Data backup | Daily S3 backup; auto-restored from S3 if `/data/analytics.db` missing on deploy |
 | Log rotation | Docker `json-file` driver, `max-size=10m`, `max-file=3` |

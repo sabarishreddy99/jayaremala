@@ -2,7 +2,8 @@
 
 Passwords: scrypt with a per-user random salt, stored as `scrypt$<salt_hex>$<hash_hex>`.
 Tokens: compact HMAC-SHA256 signed payload `<b64(json)>.<b64(sig)>`, JWT-like but
-minimal. Both use `hashlib`/`hmac` from the standard library.
+minimal, carrying the account's `auth_epoch` so bumping it revokes them all. Both
+use `hashlib`/`hmac` from the standard library.
 """
 from __future__ import annotations
 
@@ -72,15 +73,18 @@ def _b64d(s: str) -> bytes:
     return base64.urlsafe_b64decode(s + "=" * (-len(s) % 4))
 
 
-def create_token(user_id: int) -> str:
-    payload = {"uid": user_id, "exp": int(time.time()) + TOKEN_TTL_SECONDS}
+def create_token(user_id: int, auth_epoch: int) -> str:
+    payload = {"uid": user_id, "ep": auth_epoch, "exp": int(time.time()) + TOKEN_TTL_SECONDS}
     body = _b64e(json.dumps(payload, separators=(",", ":")).encode())
     sig = hmac.new(_secret(), body.encode(), hashlib.sha256).digest()
     return f"{body}.{_b64e(sig)}"
 
 
-def verify_token(token: str) -> int | None:
-    """Return the user_id if the token is valid and unexpired, else None."""
+def verify_token(token: str) -> tuple[int, int] | None:
+    """Return (user_id, auth_epoch) if the token is valid and unexpired, else None.
+
+    Tokens minted before the `ep` claim existed read as epoch 0, every account's
+    starting epoch, so adding it signed nobody out."""
     try:
         body, sig = token.split(".")
         expected = hmac.new(_secret(), body.encode(), hashlib.sha256).digest()
@@ -89,7 +93,7 @@ def verify_token(token: str) -> int | None:
         payload = json.loads(_b64d(body))
         if payload.get("exp", 0) < time.time():
             return None
-        return int(payload["uid"])
+        return int(payload["uid"]), int(payload.get("ep", 0))
     except Exception:
         return None
 
@@ -159,11 +163,11 @@ def _user_from_header(authorization: str | None) -> dict | None:
     if not authorization or not authorization.lower().startswith("bearer "):
         return None
     token = authorization[7:].strip()
-    uid = verify_token(token)
-    if uid is None:
+    claims = verify_token(token)
+    if claims is None:
         return None
     from app.db import gradevitian
-    return gradevitian.get_user_by_id(uid)
+    return gradevitian.get_user_by_session(*claims)
 
 
 def current_user(authorization: str | None = Header(default=None)) -> dict:

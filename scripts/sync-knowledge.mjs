@@ -31,6 +31,9 @@ function parseFrontmatter(content) {
     let val = line.slice(i + 1).trim();
     if (val.startsWith("[") && val.endsWith("]")) {
       val = val.slice(1, -1).split(",").map(s => s.trim().replace(/^['"]|['"]$/g, ""));
+    } else if (val.startsWith('"') && val.endsWith('"')) {
+      // The admin writers quote with JSON.stringify, so unescape the same way.
+      try { val = JSON.parse(val); } catch { val = val.slice(1, -1); }
     } else {
       val = val.replace(/^['"]|['"]$/g, "");
     }

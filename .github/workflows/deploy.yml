@@ -200,14 +200,19 @@ jobs:
           git add backend/data/knowledge/blog.json backend/data/knowledge/lab.json backend/data/knowledge/case-study-text.json backend/data/knowledge/mdx-index.json frontend/src/data/knowledge/
           git diff --staged --quiet || (git commit -m "chore: sync knowledge base [skip ci]" && git pull --rebase --autostash && git push)
 
+  # A push runs the backend half when its paths-filter says so. A dispatch runs
+  # it only when asked: paths-filter has no `before` on a dispatch and diffs
+  # HEAD~1..HEAD, which is usually a knowledge commit, so gating a "frontend"
+  # dispatch on the filter would redeploy the backend after every admin save.
+  # Each backend job has one static group, so runs queue behind each other
+  # instead of running side by side; deploy.sh also locks the box, which covers
+  # a manual rollback too.
   build-backend:
     needs: detect-changes
-    if: needs.detect-changes.outputs.backend == 'true' || (github.event_name == 'workflow_dispatch' && inputs.target != 'frontend')
+    if: (github.event_name == 'push' && needs.detect-changes.outputs.backend == 'true') || (github.event_name == 'workflow_dispatch' && inputs.target != 'frontend')
     runs-on: ubuntu-latest
-    # Frontend-only dispatches skip this job; their own group name guarantees
-    # they can never displace a queued backend build even so.
     concurrency:
-      group: backend-build${{ (github.event_name == 'workflow_dispatch' && inputs.target == 'frontend') && '-skipped' || '' }}
+      group: backend-build
       cancel-in-progress: false
     permissions:
       contents: read
@@ -244,10 +249,10 @@ jobs:
 
   deploy-backend:
     needs: [detect-changes, build-backend]
-    if: needs.detect-changes.outputs.backend == 'true' || (github.event_name == 'workflow_dispatch' && inputs.target != 'frontend')
+    if: (github.event_name == 'push' && needs.detect-changes.outputs.backend == 'true') || (github.event_name == 'workflow_dispatch' && inputs.target != 'frontend')
     runs-on: ubuntu-latest
     concurrency:
-      group: backend-deploy${{ (github.event_name == 'workflow_dispatch' && inputs.target == 'frontend') && '-skipped' || '' }}
+      group: backend-deploy
       cancel-in-progress: false
     steps:
       - name: Deploy backend via SSH

@@ -98,18 +98,33 @@ function slugify(title: string): string {
   return title.toLowerCase().replace(/[^a-z0-9\s-]/g, "").trim().replace(/\s+/g, "-").replace(/-+/g, "-").slice(0, 80);
 }
 
+// The preview is rendered with dangerouslySetInnerHTML, so every piece of
+// author text is escaped before it meets markup, and only web, mail and
+// relative URLs survive (browsers drop tabs and controls, so test without them).
+function escHtml(s: string): string {
+  return s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;").replace(/'/g, "&#39;");
+}
+function safeUrl(url: string): string {
+  const scheme = /^([a-z][a-z0-9+.-]*):/i.exec(url.replace(/[\u0000-\u0020]/g, ""))?.[1].toLowerCase();
+  return escHtml(scheme && !["http", "https", "mailto"].includes(scheme) ? "#" : url);
+}
+
+// One pass: each match is built from escaped parts and never scanned again.
 function inlineFmt(text: string): string {
-  return text
-    .replace(/&/g, "&amp;")
-    .replace(/</g, "&lt;")
-    .replace(/>/g, "&gt;")
-    .replace(/!\[([^\]]*)\]\(([^)"]+?)(?:\s+"([^"]+)")?\)/g, (_, alt, src, cap) =>
-      `<img src="${src}" alt="${alt}" style="max-width:100%;vertical-align:middle;border-radius:8px;display:inline-block" />${cap ? ` <em style="font-size:0.82em;color:#71717a">${cap}</em>` : ""}`
-    )
-    .replace(/\*\*(.+?)\*\*/g, "<strong>$1</strong>")
-    .replace(/\*(.+?)\*/g, "<em>$1</em>")
-    .replace(/`([^`]+)`/g, '<code style="background:#27272a;color:#e879f9;padding:0.1em 0.35em;border-radius:4px;font-size:0.85em">$1</code>')
-    .replace(/\[(.+?)\]\((.+?)\)/g, '<a href="$2" style="color:#818cf8;text-decoration:underline">$1</a>');
+  const re = /!\[([^\]]*)\]\(([^)"]+?)(?:\s+"([^"]+)")?\)|\*\*(.+?)\*\*|\*(.+?)\*|`([^`]+)`|\[(.+?)\]\((.+?)\)/g;
+  let html = "";
+  let last = 0;
+  for (const m of text.matchAll(re)) {
+    const [whole, alt, src, cap, bold, em, code, label, href] = m;
+    html += escHtml(text.slice(last, m.index));
+    if (src !== undefined) html += `<img src="${safeUrl(src)}" alt="${escHtml(alt)}" style="max-width:100%;vertical-align:middle;border-radius:8px;display:inline-block" />${cap ? ` <em style="font-size:0.82em;color:#71717a">${escHtml(cap)}</em>` : ""}`;
+    else if (bold !== undefined) html += `<strong>${inlineFmt(bold)}</strong>`;
+    else if (em !== undefined) html += `<em>${inlineFmt(em)}</em>`;
+    else if (code !== undefined) html += `<code style="background:#27272a;color:#e879f9;padding:0.1em 0.35em;border-radius:4px;font-size:0.85em">${escHtml(code)}</code>`;
+    else html += `<a href="${safeUrl(href)}" style="color:#818cf8;text-decoration:underline">${inlineFmt(label)}</a>`;
+    last = m.index + whole.length;
+  }
+  return html + escHtml(text.slice(last));
 }
 
 // Approximate preview renderer — mirrors the blog one, with lab niceties
@@ -132,7 +147,7 @@ function mdxToHTML(md: string): string {
       if (lang === "arch") {
         html += `<pre style="background:#09090b;color:#d4d4d8;padding:1em 1.2em;border-radius:0.75rem;overflow-x:auto;font-size:0.7rem;line-height:1.65;border:1px solid #27272a;margin:1em 0"><div style="font-size:9px;color:#52525b;margin-bottom:0.5em;font-family:monospace;text-transform:uppercase;letter-spacing:0.1em">architecture</div>${codeLines.join("\n")}</pre>`;
       } else {
-        html += `<pre style="background:#f6f8fa;color:#24292e;padding:1em 1.2em;border-radius:0.75rem;overflow-x:auto;font-size:0.82em;line-height:1.6;border:1px solid #e1e4e8;margin:1em 0"><div style="font-size:9px;color:#57606a;margin-bottom:0.5em;font-family:monospace">[Shiki highlights on publish, ${lang} block]</div>${codeLines.join("\n")}</pre>`;
+        html += `<pre style="background:#f6f8fa;color:#24292e;padding:1em 1.2em;border-radius:0.75rem;overflow-x:auto;font-size:0.82em;line-height:1.6;border:1px solid #e1e4e8;margin:1em 0"><div style="font-size:9px;color:#57606a;margin-bottom:0.5em;font-family:monospace">[Shiki highlights on publish, ${escHtml(lang)} block]</div>${codeLines.join("\n")}</pre>`;
       }
       i++; continue;
     }
@@ -157,7 +172,7 @@ function mdxToHTML(md: string): string {
     const imgMatch = line.trim().match(/^!\[([^\]]*)\]\(([^)"]+?)(?:\s+"([^"]+)")?\)$/);
     if (imgMatch) {
       const [, iAlt, iSrc, iCap] = imgMatch;
-      html += `<figure style="margin:1.5em 0;text-align:center"><div style="display:inline-block;max-width:100%;border-radius:1rem;border:1px solid #3f3f46;overflow:hidden;background:#18181b;padding:0.75rem"><img src="${iSrc}" alt="${iAlt}" style="max-width:100%;height:auto;display:block;border-radius:0.5rem" /></div>${iCap ? `<figcaption style="margin-top:0.5em;font-size:0.82rem;color:#71717a;font-style:italic">${iCap}</figcaption>` : ""}</figure>`;
+      html += `<figure style="margin:1.5em 0;text-align:center"><div style="display:inline-block;max-width:100%;border-radius:1rem;border:1px solid #3f3f46;overflow:hidden;background:#18181b;padding:0.75rem"><img src="${safeUrl(iSrc)}" alt="${escHtml(iAlt)}" style="max-width:100%;height:auto;display:block;border-radius:0.5rem" /></div>${iCap ? `<figcaption style="margin-top:0.5em;font-size:0.82rem;color:#71717a;font-style:italic">${escHtml(iCap)}</figcaption>` : ""}</figure>`;
       i++; continue;
     }
     // Lab JSX components (Status / Decision / Update / Stack / Metric) — placeholder
@@ -182,13 +197,15 @@ function mdxToHTML(md: string): string {
   return html;
 }
 
+// JSON.stringify makes each value a YAML double-quoted string that gray-matter
+// reads back exactly, whatever characters it holds.
 function buildLabMdx(b: { title: string; status: string; description: string; startedAt: string; updatedAt: string; tech: string[]; links: LabLink[]; content: string }): string {
-  const esc = (s: string) => s.replace(/"/g, '\\"');
-  const techYaml = `[${b.tech.join(", ")}]`;
+  const q = (s: string) => JSON.stringify(s);
+  const techYaml = `[${b.tech.map((t) => q(t)).join(", ")}]`;
   const linksYaml = b.links.length > 0
-    ? `links:\n${b.links.map((l) => `  - label: ${l.label}\n    url: ${l.url}`).join("\n")}`
+    ? `links:\n${b.links.map((l) => `  - label: ${q(l.label)}\n    url: ${q(l.url)}`).join("\n")}`
     : "links: []";
-  return `---\ntitle: "${esc(b.title)}"\nstatus: "${b.status}"\ndescription: "${esc(b.description)}"\nstartedAt: "${b.startedAt}"\nupdatedAt: "${b.updatedAt}"\ntech: ${techYaml}\n${linksYaml}\n---\n\n${b.content}`;
+  return `---\ntitle: ${q(b.title)}\nstatus: ${q(b.status)}\ndescription: ${q(b.description)}\nstartedAt: ${q(b.startedAt)}\nupdatedAt: ${q(b.updatedAt)}\ntech: ${techYaml}\n${linksYaml}\n---\n\n${b.content}`;
 }
 
 /* ── Lab format reference ─────────────────────────────────────────────────── */
@@ -535,20 +552,21 @@ export default function LabEditor() {
 
   // === FRONTMATTER PREVIEW ===
   function buildFrontmatterPreview() {
-    const techStr = tech.length > 0 ? `[${tech.join(", ")}]` : "[]";
+    const q = (s: string) => JSON.stringify(s);
+    const techStr = tech.length > 0 ? `[${tech.map((t) => q(t)).join(", ")}]` : "[]";
     const linkLines = links.filter((l) => l.label.trim() && l.url.trim());
     const lines = [
       "---",
-      `title: "${title || "(untitled)"}"`,
-      `status: "${status}"`,
-      `description: "${description || "(none)"}"`,
-      `startedAt: "${startedAt}"`,
-      `updatedAt: "${updatedAt}"`,
+      `title: ${q(title || "(untitled)")}`,
+      `status: ${q(status)}`,
+      `description: ${q(description || "(none)")}`,
+      `startedAt: ${q(startedAt)}`,
+      `updatedAt: ${q(updatedAt)}`,
       `tech: ${techStr}`,
     ];
     if (linkLines.length > 0) {
       lines.push("links:");
-      linkLines.forEach((l) => { lines.push(`  - label: ${l.label}`); lines.push(`    url: ${l.url}`); });
+      linkLines.forEach((l) => { lines.push(`  - label: ${q(l.label)}`); lines.push(`    url: ${q(l.url)}`); });
     } else {
       lines.push("links: []");
     }

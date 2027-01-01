@@ -5,7 +5,7 @@ import logging
 import time
 from concurrent.futures import Future, ThreadPoolExecutor
 from concurrent.futures import TimeoutError as _FutureTimeout
-from datetime import datetime, timedelta, timezone
+from datetime import datetime, timedelta
 
 logger = logging.getLogger(__name__)
 
@@ -38,6 +38,8 @@ def get_free_slots(days_ahead: int = 7) -> list[dict]:
 
     Uses the Freebusy API so only busy periods are transferred — no event content.
     """
+    import pytz
+
     from app.core.settings import settings
 
     service = _calendar_service()
@@ -45,10 +47,9 @@ def get_free_slots(days_ahead: int = 7) -> list[dict]:
     calendar_id = settings.calendar_id
 
     try:
-        import pytz
         tz = pytz.timezone(tz_name)
-    except Exception:
-        tz = timezone.utc
+    except pytz.UnknownTimeZoneError:
+        tz = pytz.utc
 
     now = datetime.now(tz)
     # Round up to the next 30-min boundary
@@ -78,45 +79,35 @@ def get_free_slots(days_ahead: int = 7) -> list[dict]:
     ]
 
     free_slots = []
-    current = now
     end_window = now + timedelta(days=days_ahead)
+    slot = timedelta(minutes=SLOT_MINUTES)
+    slots_per_day = (WORK_HOUR_END - WORK_HOUR_START) * 60 // SLOT_MINUTES
 
-    while current < end_window and len(free_slots) < 5:
-        # Skip outside working hours
-        local_hour = current.astimezone(tz).hour
-        if local_hour < WORK_HOUR_START:
-            current = current.replace(hour=WORK_HOUR_START, minute=0) + timedelta()
+    # Each slot is built from its wall-clock time and localized on its own.
+    # Adding hours to a pytz datetime keeps its old UTC offset, so across a DST
+    # change "9 AM" used to land at 8 or 10 AM, and the fall-back weekend looped
+    # forever. Both loops are bounded by the window.
+    for day_offset in range(days_ahead + 1):
+        day = now.date() + timedelta(days=day_offset)
+        if day.weekday() >= 5:
             continue
-        if local_hour >= WORK_HOUR_END:
-            # Jump to next day 9 AM
-            next_day = (current + timedelta(days=1)).replace(hour=WORK_HOUR_START, minute=0)
-            current = next_day
-            continue
-        # Skip weekends
-        if current.weekday() >= 5:
-            next_monday = current + timedelta(days=(7 - current.weekday()))
-            current = next_monday.replace(hour=WORK_HOUR_START, minute=0)
-            continue
-
-        slot_end = current + timedelta(minutes=SLOT_MINUTES)
-        # Check overlap with busy
-        is_busy = any(
-            not (slot_end <= bs or current >= be)
-            for bs, be in busy_ranges
-        )
-
-        if not is_busy:
-            local_start = current.astimezone(tz)
-            local_end = slot_end.astimezone(tz)
+        opening = datetime(day.year, day.month, day.day, WORK_HOUR_START)
+        for n in range(slots_per_day):
+            wall_start = opening + n * slot
+            start, end = tz.localize(wall_start), tz.localize(wall_start + slot)
+            if start < now:
+                continue
+            if start >= end_window or len(free_slots) >= 5:
+                return free_slots
+            if any(start < be and end > bs for bs, be in busy_ranges):
+                continue
             free_slots.append({
-                "date": local_start.strftime("%A, %B %-d"),
-                "start": local_start.strftime("%-I:%M %p"),
-                "end": local_end.strftime("%-I:%M %p"),
+                "date": start.strftime("%A, %B %-d"),
+                "start": start.strftime("%-I:%M %p"),
+                "end": end.strftime("%-I:%M %p"),
                 "tz": tz_name.split("/")[-1],
-                "iso_start": current.isoformat(),
+                "iso_start": start.isoformat(),
             })
-
-        current = slot_end
 
     return free_slots
 

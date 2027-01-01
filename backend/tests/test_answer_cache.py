@@ -160,6 +160,7 @@ def test_stream_replays_a_cached_answer_without_retrieval(client, stub_ai, monke
 
 def test_chat_miss_generates_then_second_ask_is_cached(client, stub_ai, monkeypatch):
     calls = []
+    monkeypatch.setattr(ai, "_starter_prompts", lambda: [(None, "What powers Avocado?")])
     monkeypatch.setattr(ai, "_simple_rag", lambda req: ("PROMPT", ["project:avocado"]))
 
     def fake_generate(system, prompt, used=None):
@@ -213,8 +214,9 @@ def test_starter_prompts_file_matches_the_landing():
     assert all(ai._cacheable(ai.ChatRequest(message=q, persona=p)) for p, q in prompts)
 
 
-def test_deflections_are_never_cached(stub_ai):
+def test_deflections_are_never_cached(stub_ai, monkeypatch):
     req = ai.ChatRequest(message="Tell me about Jaya's React experience")
+    monkeypatch.setattr(ai, "_starter_prompts", lambda: [(None, req.message)])
     ai._cache_store(req, vec(1, 0, 0, 0),
                     "That's outside what I know — feel free to reach him directly", [], "local:q")
     assert not cache.has(req.message, None, V1)

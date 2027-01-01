@@ -101,7 +101,7 @@ def test_student_token_cannot_be_replayed_as_admin(monkeypatch):
     from app.core import gv_auth
     monkeypatch.setattr(settings, "admin_jwt_secret", "", raising=False)
     monkeypatch.setattr(settings, "gv_jwt_secret", "shared-secret", raising=False)
-    assert admin_auth.verify_admin_token(gv_auth.create_token(1)) is None
+    assert admin_auth.verify_admin_token(gv_auth.create_token(1, 0)) is None
 
 
 def test_tampered_session_is_refused(google):

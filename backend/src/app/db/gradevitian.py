@@ -44,6 +44,7 @@ def init_db() -> None:
                 pwd_hash   TEXT    NOT NULL,
                 google_sub TEXT,
                 avatar_url TEXT    NOT NULL DEFAULT '',
+                auth_epoch INTEGER NOT NULL DEFAULT 0,
                 created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
             )
         """)
@@ -55,6 +56,10 @@ def init_db() -> None:
             conn.execute("ALTER TABLE gv_users ADD COLUMN google_sub TEXT")
         if "avatar_url" not in user_cols:
             conn.execute("ALTER TABLE gv_users ADD COLUMN avatar_url TEXT NOT NULL DEFAULT ''")
+        # Stamped into every session token; bumping it signs out all of the account's
+        # sessions at once (password reset, Google taking over an unverified signup).
+        if "auth_epoch" not in user_cols:
+            conn.execute("ALTER TABLE gv_users ADD COLUMN auth_epoch INTEGER NOT NULL DEFAULT 0")
         conn.execute("""
             CREATE TABLE IF NOT EXISTS gv_password_resets (
                 id         INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -312,20 +317,35 @@ def get_user_by_id(user_id: int) -> dict | None:
 
 def get_user_by_login(identifier: str) -> dict | None:
     """Look up a user by email OR username (case-insensitive). Includes pwd_hash —
-    for auth use only, never return directly to clients."""
+    for auth use only, never return directly to clients.
+
+    An email match wins. New usernames can't hold an `@`, but older rows may carry
+    someone else's email as a username, and that must never answer for the email."""
     with _connect() as conn:
         row = conn.execute(
-            "SELECT * FROM gv_users WHERE lower(email)=lower(?) OR lower(username)=lower(?)",
-            (identifier, identifier),
+            "SELECT * FROM gv_users WHERE lower(email)=lower(:i) OR lower(username)=lower(:i) "
+            "ORDER BY lower(email)=lower(:i) DESC LIMIT 1",
+            {"i": identifier},
         ).fetchone()
     return dict(row) if row else None
 
 
+def get_user_by_email(email: str) -> dict | None:
+    """Look up a user by email alone, for flows that key on owning the address (Google
+    sign-in, password reset). Includes pwd_hash — auth use only."""
+    with _connect() as conn:
+        row = conn.execute("SELECT * FROM gv_users WHERE lower(email)=lower(?)", (email,)).fetchone()
+    return dict(row) if row else None
+
+
 def email_or_username_taken(email: str, username: str) -> bool:
+    """Checks both values against both columns, so a new email can't collide with an
+    older email-shaped username."""
     with _connect() as conn:
         row = conn.execute(
-            "SELECT 1 FROM gv_users WHERE lower(email)=lower(?) OR lower(username)=lower(?)",
-            (email, username),
+            "SELECT 1 FROM gv_users WHERE lower(email) IN (lower(:e), lower(:u)) "
+            "OR lower(username) IN (lower(:e), lower(:u))",
+            {"e": email, "u": username},
         ).fetchone()
     return row is not None
 
@@ -349,8 +369,29 @@ def create_user(
 
 
 def set_user_password(user_id: int, pwd_hash: str) -> None:
+    """Replace the password and revoke what the old one could reach: every session
+    token (bumped auth_epoch) and every other outstanding reset link."""
     with _connect() as conn:
-        conn.execute("UPDATE gv_users SET pwd_hash=? WHERE id=?", (pwd_hash, user_id))
+        conn.execute(
+            "UPDATE gv_users SET pwd_hash=?, auth_epoch=auth_epoch+1 WHERE id=?", (pwd_hash, user_id)
+        )
+        conn.execute("UPDATE gv_password_resets SET used=1 WHERE user_id=? AND used=0", (user_id,))
+
+
+def get_auth_epoch(user_id: int) -> int:
+    with _connect() as conn:
+        row = conn.execute("SELECT auth_epoch FROM gv_users WHERE id=?", (user_id,)).fetchone()
+    return row["auth_epoch"] if row else 0
+
+
+def get_user_by_session(user_id: int, auth_epoch: int) -> dict | None:
+    """The user a session token names, or None once auth_epoch has moved past the
+    token's — which is how a reset or Google link signs out older sessions."""
+    with _connect() as conn:
+        row = conn.execute(
+            "SELECT * FROM gv_users WHERE id=? AND auth_epoch=?", (user_id, auth_epoch)
+        ).fetchone()
+    return _public_user(row) if row else None
 
 
 # ── Google Sign-In ────────────────────────────────────────────────────────────
@@ -364,16 +405,23 @@ def get_user_by_google_sub(google_sub: str) -> dict | None:
 
 
 def link_google_account(user_id: int, google_sub: str, avatar_url: str = "") -> None:
-    """Attach a Google identity to an existing account (and refresh its avatar).
-    An empty avatar_url leaves whatever is already stored untouched."""
+    """Attach a Google identity to an existing account found by its email.
+
+    Google has just proven the caller owns that email; password signup never did, so
+    the password on the row may be a squatter's. Drop it and bump auth_epoch, which
+    signs out every session it opened. The owner can set a new one through
+    forgot-password. An empty avatar_url leaves the stored one untouched."""
     with _connect() as conn:
-        if avatar_url:
-            conn.execute(
-                "UPDATE gv_users SET google_sub=?, avatar_url=? WHERE id=?",
-                (google_sub, avatar_url, user_id),
-            )
-        else:
-            conn.execute("UPDATE gv_users SET google_sub=? WHERE id=?", (google_sub, user_id))
+        conn.execute(
+            "UPDATE gv_users SET google_sub=?, pwd_hash='', auth_epoch=auth_epoch+1, "
+            "avatar_url=COALESCE(NULLIF(?, ''), avatar_url) WHERE id=?",
+            (google_sub, avatar_url, user_id),
+        )
+
+
+def set_avatar_url(user_id: int, avatar_url: str) -> None:
+    with _connect() as conn:
+        conn.execute("UPDATE gv_users SET avatar_url=? WHERE id=?", (avatar_url, user_id))
 
 
 def unique_username(preferred: str) -> str:

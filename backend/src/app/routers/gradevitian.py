@@ -8,6 +8,7 @@ from __future__ import annotations
 import logging
 import re
 from datetime import datetime, timedelta, timezone
+from html import escape
 from typing import Any
 
 from fastapi import APIRouter, Depends, HTTPException, Request
@@ -32,7 +33,8 @@ logger = logging.getLogger(__name__)
 
 router = APIRouter(prefix="/gv", tags=["gradevitian"])
 
-_USERNAME_RE = re.compile(r"^[a-zA-Z0-9._@]+$")
+# No `@`, so a username can never be spelled like someone else's email.
+_USERNAME_RE = re.compile(r"^[a-zA-Z0-9._]+$")
 
 _bearer = HTTPBearer(auto_error=False)
 
@@ -104,7 +106,7 @@ class ModerateRequest(BaseModel):
 @limiter.limit("10/hour")
 def signup(body: SignupRequest, request: Request) -> dict:
     if not _USERNAME_RE.match(body.username):
-        raise HTTPException(status_code=400, detail="Username may only contain letters, numbers, . _ @")
+        raise HTTPException(status_code=400, detail="Username may only contain letters, numbers, . _")
     if gv.email_or_username_taken(body.email, body.username):
         raise HTTPException(status_code=409, detail="That email or username is already registered.")
 
@@ -115,7 +117,7 @@ def signup(body: SignupRequest, request: Request) -> dict:
         pwd_hash=hash_password(body.password),
     )
     _send_welcome_email(user)
-    return {"token": create_token(user["id"]), "user": user}
+    return {"token": create_token(user["id"], 0), "user": user}  # a new account starts at epoch 0
 
 
 @router.post("/auth/login")
@@ -125,7 +127,7 @@ def login(body: LoginRequest, request: Request) -> dict:
     if not record or not verify_password(body.password, record["pwd_hash"]):
         raise HTTPException(status_code=401, detail="Incorrect login credentials.")
     user = gv.get_user_by_id(record["id"])
-    return {"token": create_token(record["id"]), "user": user}
+    return {"token": create_token(record["id"], record["auth_epoch"]), "user": user}
 
 
 @router.post("/auth/google")
@@ -135,8 +137,9 @@ def google_auth(body: GoogleAuthRequest, request: Request) -> dict:
 
     Matching is by the Google subject id first, then by verified email — so a
     student who signed up with a password and later taps "Continue with Google"
-    lands back in the same account instead of a duplicate. Accounts created here
-    have no password until they run the forgot-password flow.
+    lands back in the same account instead of a duplicate. Signup never proved that
+    email was theirs, so linking drops the password (see link_google_account). Like
+    accounts created here, it has none until the forgot-password flow sets one.
     """
     claims = verify_google_credential(body.credential)
     sub = str(claims["sub"])
@@ -148,7 +151,7 @@ def google_auth(body: GoogleAuthRequest, request: Request) -> dict:
     created = False
 
     if user is None:
-        existing = gv.get_user_by_login(email)
+        existing = gv.get_user_by_email(email)
         if existing:
             gv.link_google_account(existing["id"], sub, avatar)
             user = gv.get_user_by_id(existing["id"])
@@ -164,16 +167,17 @@ def google_auth(body: GoogleAuthRequest, request: Request) -> dict:
             created = True
             _send_welcome_email(user)
     elif avatar and user.get("avatar_url") != avatar:
-        gv.link_google_account(user["id"], sub, avatar)
+        gv.set_avatar_url(user["id"], avatar)
         user = gv.get_user_by_id(user["id"])
 
-    return {"token": create_token(user["id"]), "user": user, "created": created}
+    token = create_token(user["id"], gv.get_auth_epoch(user["id"]))
+    return {"token": token, "user": user, "created": created}
 
 
 def _username_from_email(email: str) -> str:
     """Seed a username from an email local part, keeping only characters the signup
     form allows. VIT addresses look like `firstname.lastname2021@vitstudent.ac.in`."""
-    stem = re.sub(r"[^a-zA-Z0-9._@]", "", email.split("@")[0]).strip("._@").lower()
+    stem = re.sub(r"[^a-zA-Z0-9._]", "", email.split("@")[0]).strip("._").lower()
     return (stem or "vitian")[:36].ljust(3, "0")
 
 
@@ -186,7 +190,7 @@ def me(user: dict = Depends(current_user)) -> dict:
 @limiter.limit("5/hour")
 def forgot_password(body: ForgotPasswordRequest, request: Request) -> dict:
     # Always succeed regardless of whether the email exists (no account enumeration).
-    record = gv.get_user_by_login(str(body.email))
+    record = gv.get_user_by_email(str(body.email))
     if record:
         raw, token_hash = new_reset_token()
         expires = (datetime.now(timezone.utc) + timedelta(hours=1)).strftime("%Y-%m-%d %H:%M:%S")
@@ -425,7 +429,7 @@ def _send_welcome_email(user: dict) -> None:
         send_gradevitian_email(
             user["email"],
             "Welcome to gradeVITian — Happy Learning!",
-            _WELCOME_HTML.format(name=user["name"]),
+            _WELCOME_HTML.format(name=escape(user["name"])),
         )
     except Exception as exc:
         logger.warning("welcome email skipped: %s", exc)
@@ -454,7 +458,7 @@ def _send_reset_email(email: str, name: str, raw_token: str) -> None:
         send_gradevitian_email(
             email,
             "Reset your gradeVITian password",
-            _RESET_HTML.format(name=name, link=link),
+            _RESET_HTML.format(name=escape(name), link=link),
         )
     except Exception as exc:
         logger.warning("reset email skipped: %s", exc)

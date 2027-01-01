@@ -4,6 +4,7 @@ from __future__ import annotations
 import base64
 import email.mime.text
 import logging
+from html import escape
 
 logger = logging.getLogger(__name__)
 
@@ -51,7 +52,7 @@ def build_digest_html(stats: dict) -> str:
         pass
 
     qs_html = "".join(
-        f"<li style='margin:4px 0;font-size:13px;color:#555'>{q['text'][:80]} <span style='color:#999'>({q['count']}×)</span></li>"
+        f"<li style='margin:4px 0;font-size:13px;color:#555'>{escape(q['text'][:80])} <span style='color:#999'>({q['count']}×)</span></li>"
         for q in top_qs
     ) if top_qs else "<li style='color:#999;font-size:13px'>No questions this week</li>"
 
@@ -67,7 +68,7 @@ def build_digest_html(stats: dict) -> str:
   </div>
 
   <div style="padding:28px 32px">
-    {"<p style='font-size:14px;color:#444;line-height:1.6;background:#f0fdf4;border-radius:8px;padding:14px 16px;margin-bottom:24px'>" + ai_commentary + "</p>" if ai_commentary else ""}
+    {"<p style='font-size:14px;color:#444;line-height:1.6;background:#f0fdf4;border-radius:8px;padding:14px 16px;margin-bottom:24px'>" + escape(ai_commentary) + "</p>" if ai_commentary else ""}
 
     <div style="display:grid;grid-template-columns:1fr 1fr 1fr;gap:12px;margin-bottom:24px">
       <div style="text-align:center;background:#f8fafc;border-radius:8px;padding:16px 8px">

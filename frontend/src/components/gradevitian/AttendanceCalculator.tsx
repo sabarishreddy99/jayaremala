@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 import { attendanceFmt1, attendanceFmt2, type CalcResult } from "@/lib/gradevitian/calc";
+import { attendanceFmt1Form, attendanceFmt2Form } from "@/lib/gradevitian/calcInput";
 import { Button, Card, Field, Input, Segmented } from "@/components/gradevitian/ui";
 import GVResultModal from "@/components/gradevitian/GVResultModal";
 import AttendanceBar from "@/components/gradevitian/AttendanceBar";
@@ -28,7 +29,7 @@ export default function AttendanceCalculator() {
 }
 
 function Fmt1() {
-  const [v, setV] = usePersistentCalc("attendance_fmt1", { present: "", absent: "" });
+  const [v, setV] = usePersistentCalc("attendance_fmt1", attendanceFmt1Form);
   const [result, setResult] = useState<CalcResult | null>(null);
 
   return (
@@ -40,7 +41,7 @@ function Fmt1() {
       </div>
       <div className="mt-5 flex flex-wrap gap-3">
         <Button onClick={() => setResult(attendanceFmt1(Number(v.present) || 0, Number(v.absent) || 0))}>Calculate</Button>
-        <Button variant="ghost" onClick={() => { setV({ present: "", absent: "" }); setResult(null); }}>Reset</Button>
+        <Button variant="ghost" onClick={() => { setV(attendanceFmt1Form.empty()); setResult(null); }}>Reset</Button>
         {result?.value != null && <SaveCalcButton calcType="attendance" payload={v} result={result.message} />}
       </div>
       <GVResultModal result={result} onClose={() => setResult(null)}>
@@ -52,7 +53,7 @@ function Fmt1() {
 }
 
 function Fmt2() {
-  const [v, setV] = usePersistentCalc("attendance_fmt2", { total: "", present: "", absent: "" });
+  const [v, setV] = usePersistentCalc("attendance_fmt2", attendanceFmt2Form);
   const [result, setResult] = useState<CalcResult | null>(null);
 
   return (
@@ -67,7 +68,7 @@ function Fmt2() {
       </div>
       <div className="mt-5 flex flex-wrap gap-3">
         <Button onClick={() => setResult(attendanceFmt2(Number(v.total), v.present === "" ? "" : Number(v.present), v.absent === "" ? "" : Number(v.absent)))}>Calculate</Button>
-        <Button variant="ghost" onClick={() => { setV({ total: "", present: "", absent: "" }); setResult(null); }}>Reset</Button>
+        <Button variant="ghost" onClick={() => { setV(attendanceFmt2Form.empty()); setResult(null); }}>Reset</Button>
         {result?.value != null && <SaveCalcButton calcType="attendance" payload={v} result={result.message} />}
       </div>
       <GVResultModal result={result} onClose={() => setResult(null)}>

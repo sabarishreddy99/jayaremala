@@ -1,10 +1,11 @@
 "use client";
 
 import { useCallback, useEffect, useRef, useState } from "react";
-import { useClientValue, useMounted } from "@/lib/hooks";
+import { readStored, useClientValue, useMounted, writeStored } from "@/lib/hooks";
 import Link from "next/link";
 import { profile } from "@/data/profile";
 import { API_BASE_URL } from "@/lib/api/client";
+import { timeGreeting } from "@/lib/greeting";
 import SparkleIcon from "@/components/ui/SparkleIcon";
 
 // ─── constants ────────────────────────────────────────────────────────────────
@@ -17,8 +18,7 @@ const STORAGE_KEY = "itsjaya_intro_seen";
 let introDecision: boolean | null = null;
 function decideIntro(): boolean {
   if (introDecision === null) {
-    let seen = false;
-    try { seen = !!localStorage.getItem(STORAGE_KEY); } catch { /* storage blocked */ }
+    const seen = !!readStored(STORAGE_KEY);
     introDecision =
       !window.location.pathname.startsWith("/blog") &&
       (new URLSearchParams(window.location.search).has("intro") || !seen);
@@ -31,15 +31,6 @@ const QUICK_LINKS = [
   { label: "Projects",   href: "/projects"   },
   { label: "Blog",       href: "/blog"        },
 ];
-
-// ─── helpers ──────────────────────────────────────────────────────────────────
-
-function getGreeting() {
-  const h = new Date().getHours();
-  if (h < 12) return "Good morning";
-  if (h < 18) return "Good afternoon";
-  return "Good evening";
-}
 
 // ─── component ────────────────────────────────────────────────────────────────
 
@@ -76,7 +67,7 @@ export default function IntroScreen() {
     document.body.style.overflow = "hidden";
     // Mark seen immediately — if the user reloads before dismissing
     // the curtain would re-appear without this
-    if (!isPreview.current) localStorage.setItem(STORAGE_KEY, "1");
+    if (!isPreview.current) writeStored(STORAGE_KEY, "1");
     const t = setTimeout(() => dialogRef.current?.focus(), 60);
     return () => clearTimeout(t);
   }, [shouldShow]);
@@ -232,7 +223,7 @@ export default function IntroScreen() {
         <div className="mb-6 flex items-center gap-2.5 opacity-0 animate-[fadeUp_0.6s_ease_0.15s_forwards]">
           <span className="w-1.5 h-1.5 rounded-full bg-accent animate-pulse" aria-hidden />
           <span className="text-micro font-bold uppercase tracking-[0.24em] text-fg-faint">
-            {getGreeting()}, Portfolio
+            {timeGreeting()}, Portfolio
           </span>
         </div>
 

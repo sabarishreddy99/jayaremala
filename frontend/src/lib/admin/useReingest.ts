@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useRef, useState } from "react";
 import { API_BASE_URL } from "@/lib/api/client";
+import { adminHeaders } from "@/lib/admin/tokens";
 
 export type ReingestResult = {
   added: number;
@@ -14,10 +15,6 @@ export type ReingestResult = {
 
 const POLL_MS = 1500;
 const GIVE_UP_MS = 5 * 60 * 1000;
-
-function authHeaders() {
-  return { Authorization: `Bearer ${localStorage.getItem("avocado_admin_token") ?? ""}` };
-}
 
 /**
  * Start a knowledge-base sync and follow it to the end.
@@ -55,7 +52,7 @@ export function useReingest(onDone?: () => void) {
     try {
       const res = await fetch(`${API_BASE_URL}/admin/reingest${full ? "?force=true" : ""}`, {
         method: "POST",
-        headers: authHeaders(),
+        headers: adminHeaders(),
       });
       if (!res.ok) return fail(res.status === 401 ? "Your session expired. Sign in again." : `Could not start (HTTP ${res.status}).`);
       // If another sync is already in flight ("already_running"), the polling
@@ -70,7 +67,7 @@ export function useReingest(onDone?: () => void) {
       if (!alive.current) return;
       if (Date.now() - started > GIVE_UP_MS) return fail("Still running after five minutes. Check the backend logs.");
       try {
-        const sr = await fetch(`${API_BASE_URL}/admin/reingest/status`, { headers: authHeaders() });
+        const sr = await fetch(`${API_BASE_URL}/admin/reingest/status`, { headers: adminHeaders() });
         if (!sr.ok) return fail(`Status check failed (HTTP ${sr.status}).`);
         const s = await sr.json();
         if (!alive.current) return;

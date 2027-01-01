@@ -1,6 +1,7 @@
 #!/usr/bin/env node
 /**
- * Generates the VRF Bricks subdomain sitemap.
+ * Generates the VRF Bricks subdomain sitemap from the page registry in
+ * frontend/src/data/vrfbricks/pages.json (the same list the nav and footer use).
  * Output: frontend/public/vrfbricks/sitemap.xml — served at the subdomain root
  * by nginx. Run automatically via the frontend prebuild/predev hooks.
  *
@@ -9,28 +10,27 @@
  * <lastmod> rather than claiming "modified today", which is the signal Google
  * learns to distrust.
  */
-import { writeFileSync, existsSync, mkdirSync } from "node:fs";
+import { readFileSync, writeFileSync, existsSync, mkdirSync } from "node:fs";
 import { execFileSync } from "node:child_process";
 import { fileURLToPath } from "node:url";
 import { dirname, resolve } from "node:path";
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), "..");
+const pagesPath = resolve(root, "frontend/src/data/vrfbricks/pages.json");
 const outDir = resolve(root, "frontend/public/vrfbricks");
 const outPath = resolve(outDir, "sitemap.xml");
 const BASE = "https://vrfbricks.jayaremala.com";
 
 /**
- * The home page and the product page are what a buyer searches for, so they
- * carry the crawl priority. Nothing here changes often — a brick yard's sizes
- * and hours are stable — so changefreq is honest rather than optimistic.
+ * Each page's `sitemap` block sets its crawl priority. The home page and the
+ * product page are what a buyer searches for, so they carry it. Nothing here
+ * changes often — a brick yard's sizes and hours are stable — so changefreq is
+ * honest rather than optimistic.
  */
-const PAGES = [
-  { route: "", priority: 1.0, changefreq: "monthly" },
-  { route: "/bricks", priority: 0.9, changefreq: "monthly" },
-  { route: "/why-fly-ash", priority: 0.8, changefreq: "yearly" },
-  { route: "/delivery", priority: 0.8, changefreq: "yearly" },
-  { route: "/visit", priority: 0.8, changefreq: "yearly" },
-];
+const PAGES = JSON.parse(readFileSync(pagesPath, "utf8")).map((p) => ({
+  route: p.href.replace(/\/+$/, ""), // "/bricks/" → "/bricks", "/" → ""
+  ...p.sitemap,
+}));
 
 /** Route → the source file whose git history dates the page. */
 function pageFile(route) {

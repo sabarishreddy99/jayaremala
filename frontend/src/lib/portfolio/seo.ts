@@ -11,17 +11,6 @@ export function siteUrl(path: string): string {
   return clean === "" ? `${SITE_URL}/` : `${SITE_URL}${clean}`;
 }
 
-export function breadcrumbLd(path: string, name: string) {
-  return {
-    "@context": "https://schema.org",
-    "@type": "BreadcrumbList",
-    itemListElement: [
-      { "@type": "ListItem", position: 1, name: "Home", item: `${SITE_URL}/` },
-      { "@type": "ListItem", position: 2, name, item: siteUrl(path) },
-    ],
-  };
-}
-
 /** Sitewide WebSite entity + sitelinks search box (the /?q= target is handled by
  *  SearchModal, which opens the command palette pre-filled with the query). */
 export function webSiteLd() {

@@ -2,6 +2,10 @@
 name = "portfolio-backend"
 version = "0.1.0"
 requires-python = ">=3.11"
+# These are ranges. The image installs the exact, hashed versions in
+# requirements.txt, and CI tests against requirements-dev.txt. After editing
+# either list, regenerate both with the commands in their headers (run from
+# backend/, requirements.txt first). Add --upgrade to move existing pins.
 dependencies = [
   "fastapi>=0.115",
   "uvicorn[standard]>=0.30",

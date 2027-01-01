@@ -23,6 +23,8 @@ from contextlib import contextmanager
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
 
+from app.core import knowledge_files
+from app.rag.doc_types import DocType
 from app.rag.store import EMBED_MODEL, build_bm25_index, clear_query_cache, get_collection, reset_collection
 
 # Number of documents sent to the embedding model per ChromaDB upsert call.
@@ -34,7 +36,6 @@ _INGEST_BATCH_SIZE = 16
 
 logger = logging.getLogger(__name__)
 
-DATA_DIR = Path(__file__).parents[3] / "data" / "knowledge"
 SITE_URL = "https://jayaremala.com"
 
 # ── Per-document hash helpers ──────────────────────────────────────────────────
@@ -125,7 +126,7 @@ def _entity_type(doc_id: str, doc_type: str) -> str:
 # ── Document loaders ───────────────────────────────────────────────────────────
 
 def _load(filename: str) -> dict | list | None:
-    path = DATA_DIR / filename
+    path = knowledge_files.path(filename)
     if not path.exists():
         logger.warning("Missing knowledge file: %s", path)
         return None
@@ -217,7 +218,7 @@ def _chunked_body_docs(prefix: str, label: str, body: str, doc_type: str) -> lis
 
 def _build_blog_documents() -> list[tuple[str, str, str]]:
     """A summary document per post plus its full body, chunked by section."""
-    path = DATA_DIR / "blog.json"
+    path = knowledge_files.path("blog.json")
     if not path.exists():
         return []
     docs = []
@@ -234,9 +235,9 @@ def _build_blog_documents() -> list[tuple[str, str, str]]:
             f"Blog post by Jaya: '{title}' (published {date}). {desc} Tags: {tags}. "
             + (f"It covers: {sections}. " if sections else "")
             + f"Read it at {SITE_URL}/blog/{slug}.",
-            "blog",
+            DocType.BLOG,
         ))
-        docs.extend(_chunked_body_docs(f"blog_{slug}", f"Jaya's blog post '{title}'", body, "blog"))
+        docs.extend(_chunked_body_docs(f"blog_{slug}", f"Jaya's blog post '{title}'", body, DocType.BLOG))
     return docs
 
 
@@ -244,7 +245,7 @@ def _build_testimonial_documents() -> list[tuple[str, str, str]]:
     """One document per testimonial — lets Avocado answer 'What do people say about Jaya?'
     IDs are stable (name + date slug) so adding a new testimonial only upserts that one doc.
     """
-    path = DATA_DIR / "testimonials.json"
+    path = knowledge_files.path("testimonials.json")
     if not path.exists():
         return []
     docs = []
@@ -260,14 +261,14 @@ def _build_testimonial_documents() -> list[tuple[str, str, str]]:
             f"testimonial_{stable_key}_{date_key}",
             f'{name} ({designation} at {company}) gave this recommendation about Jaya: '
             f'"{description}" — written on {given_at}.',
-            "testimonial",
+            DocType.TESTIMONIAL,
         ))
     return docs
 
 
 def _build_quotes_documents() -> list[tuple[str, str, str]]:
     """One document per curated quote from quotes.json."""
-    path = DATA_DIR / "quotes.json"
+    path = knowledge_files.path("quotes.json")
     if not path.exists():
         return []
     docs = []
@@ -284,14 +285,14 @@ def _build_quotes_documents() -> list[tuple[str, str, str]]:
         docs.append((
             f"quote_{stable}",
             f'A quote in Jaya\'s curated collection ({category}{fav_note}): "{text}" — {author}{src_note}.',
-            "quote",
+            DocType.QUOTE,
         ))
     return docs
 
 
 def _build_gallery_documents() -> list[tuple[str, str, str]]:
     """One document per gallery item from gallery.json — milestones, events, achievements."""
-    path = DATA_DIR / "gallery.json"
+    path = knowledge_files.path("gallery.json")
     if not path.exists():
         return []
     docs = []
@@ -306,7 +307,7 @@ def _build_gallery_documents() -> list[tuple[str, str, str]]:
         docs.append((
             f"gallery_{stable}",
             f"Gallery milestone for Jaya: {' — '.join(parts)}.",
-            "gallery",
+            DocType.GALLERY,
         ))
     return docs
 
@@ -336,7 +337,7 @@ def _sync_content_db() -> None:
 
 def _build_lab_documents() -> list[tuple[str, str, str]]:
     """A summary document per lab entry plus its full body, chunked by section."""
-    path = DATA_DIR / "lab.json"
+    path = knowledge_files.path("lab.json")
     if not path.exists():
         return []
     docs = []
@@ -360,9 +361,9 @@ def _build_lab_documents() -> list[tuple[str, str, str]]:
                 + (f"Links: {links}. " if links else "")
                 + f"Read it at {SITE_URL}/lab/{slug}."
             ),
-            "lab",
+            DocType.LAB,
         ))
-        docs.extend(_chunked_body_docs(f"lab_{slug}", f"Jaya's lab build log '{title}'", body, "lab"))
+        docs.extend(_chunked_body_docs(f"lab_{slug}", f"Jaya's lab build log '{title}'", body, DocType.LAB))
     return docs
 
 
@@ -373,7 +374,7 @@ def _build_apps_documents() -> list[tuple[str, str, str]]:
     itself, Gradevitian, and any future products/sub-domains). Read fresh each
     ingest, so new entries appear automatically with no code change.
     """
-    path = DATA_DIR / "apps.json"
+    path = knowledge_files.path("apps.json")
     if not path.exists():
         return []
     apps = json.loads(path.read_text())
@@ -396,7 +397,7 @@ def _build_apps_documents() -> list[tuple[str, str, str]]:
                 f"(jayaremala.com). Live at {url} (status: {status}, category: {cat}). "
                 f"{tag}. {desc} Tech stack: {tech}."
             ),
-            "app",
+            DocType.APP,
         ))
     # Summary doc — answers "what else has Jaya built / what's hosted on his domain".
     names = ", ".join(f"{a.get('name', '')} ({a.get('url', '')})" for a in apps)
@@ -408,7 +409,7 @@ def _build_apps_documents() -> list[tuple[str, str, str]]:
             "These are independent apps he designed, built, and operates — ask about "
             "any of them by name for details."
         ),
-        "app",
+        DocType.APP,
     ))
     return docs
 
@@ -454,7 +455,7 @@ def _build_faq_documents(
             f"{bio} "
             f"{award_str}{edu_str}{exp_str}"
             f"He is based in {location}."
-        ), "faq"))
+        ), DocType.FAQ))
 
     # ── EXPERIENCE SUMMARY ────────────────────────────────────────────────────
     if exp_list:
@@ -467,7 +468,7 @@ def _build_faq_documents(
             )
         docs.append(("faq_experience_summary", (
             "Jaya's work experience: " + ". ".join(parts) + "."
-        ), "faq"))
+        ), DocType.FAQ))
 
     # ── PROJECTS SUMMARY ──────────────────────────────────────────────────────
     if proj_list:
@@ -480,7 +481,7 @@ def _build_faq_documents(
             parts.append(f"{pr['title']}{note} — {_first_sentence(pr.get('description', ''))}")
         docs.append(("faq_projects_summary", (
             "Jaya's projects: " + ". ".join(parts)
-        ), "faq"))
+        ), DocType.FAQ))
 
     # ── EDUCATION SUMMARY ─────────────────────────────────────────────────────
     if edu_list:
@@ -497,7 +498,7 @@ def _build_faq_documents(
             )
         docs.append(("faq_education_summary", (
             "Jaya's education: " + " ".join(parts)
-        ), "faq"))
+        ), DocType.FAQ))
 
     # ── AWARDS ───────────────────────────────────────────────────────────────
     if proj_list:
@@ -509,7 +510,7 @@ def _build_faq_documents(
             ]
             docs.append(("faq_awards", (
                 "Jaya's awards and recognition: " + ". ".join(parts)
-            ), "faq"))
+            ), DocType.FAQ))
 
     # ── PER-COMPANY FAQ (one per experience entry) ───────────────────────────
     if exp_list:
@@ -523,7 +524,7 @@ def _build_faq_documents(
                 f"Jaya was {e['role']} at {e['company']} ({e['start']}–{e['end']}). "
                 f"{e.get('description', '')} "
                 f"{bullet_str}"
-            ).strip(), "faq"))
+            ).strip(), DocType.FAQ))
 
     # ── RESUME ────────────────────────────────────────────────────────────────
     if p:
@@ -535,7 +536,7 @@ def _build_faq_documents(
                 f"Jaya's resume/CV is available at: {resume}. "
                 f"For direct contact: {email}"
                 + (f" or {phone}." if phone else ".")
-            ), "faq"))
+            ), DocType.FAQ))
 
     # ── CONTACT / HIRE ────────────────────────────────────────────────────────
     if p:
@@ -559,10 +560,10 @@ def _build_faq_documents(
                 f"{', '.join(avail.get('types', []))} in {', '.join(avail.get('locations', []))}."
                 if avail else ""
             )
-        ), "faq"))
+        ), DocType.FAQ))
 
     # ── BLOG ─────────────────────────────────────────────────────────────────
-    blog_path = DATA_DIR / "blog.json"
+    blog_path = knowledge_files.path("blog.json")
     if blog_path.exists():
         blog_data = json.loads(blog_path.read_text())
         count = len(blog_data)
@@ -573,10 +574,10 @@ def _build_faq_documents(
             f"Jaya's blog at jayaremala.com/blog has {count} published posts. "
             + (f"{page_desc} " if page_desc else "")
             + recent_str
-        ), "faq"))
+        ), DocType.FAQ))
 
     # ── LAB ──────────────────────────────────────────────────────────────────
-    lab_path = DATA_DIR / "lab.json"
+    lab_path = knowledge_files.path("lab.json")
     if lab_path.exists():
         lab_data = json.loads(lab_path.read_text())
         count = len(lab_data)
@@ -590,10 +591,10 @@ def _build_faq_documents(
             f"Jaya's Lab at jayaremala.com/lab documents {count} projects. "
             + (f"{page_desc} " if page_desc else "")
             + active_str
-        ), "faq"))
+        ), DocType.FAQ))
 
     # ── QUOTES COLLECTION ─────────────────────────────────────────────────────
-    quotes_path = DATA_DIR / "quotes.json"
+    quotes_path = knowledge_files.path("quotes.json")
     if quotes_path.exists():
         qdata = json.loads(quotes_path.read_text())
         count = len(qdata)
@@ -601,7 +602,7 @@ def _build_faq_documents(
         docs.append(("faq_quotes_collection", (
             f"Jaya curates a collection of {count} quotes at jayaremala.com/quotes. "
             + (page_desc if page_desc else "")
-        ), "faq"))
+        ), DocType.FAQ))
 
     return docs
 
@@ -624,7 +625,7 @@ def _build_system_faq_documents(approx_content_docs: int) -> list[tuple[str, str
         "and the response streams token-by-token back to the browser via Server-Sent Events. "
         "The knowledge base is fully dynamic — every blog post, lab entry, quote, gallery item, and bullet point "
         "from each job is its own document, auto-synced on every ingest."
-    ), "faq"))
+    ), DocType.FAQ))
 
     docs.append(("faq_services_connected", (
         "How are the services connected in this portfolio? What is the system architecture? "
@@ -639,7 +640,7 @@ def _build_system_faq_documents(approx_content_docs: int) -> list[tuple[str, str
         "All data (blog views, claps, chat analytics, blog/lab/quotes CRUD) is stored in SQLite on the Lightsail SSD, "
         "backed up daily to Amazon S3 with 7-day retention. "
         "ChromaDB vector database persists at /data/chroma_db and auto-rebuilds from knowledge JSON on deploy if the content hash changed."
-    ), "faq"))
+    ), DocType.FAQ))
 
     docs.append(("faq_rag_pipeline", (
         "How does Avocado retrieve information? What RAG pipeline does it use? "
@@ -654,7 +655,7 @@ def _build_system_faq_documents(approx_content_docs: int) -> list[tuple[str, str
         "Stage 4 — Top 5 by RRF score injected into Gemini's system prompt as context. "
         f"The knowledge base has {approx_content_docs}+ atomic documents: each bullet point, blog post, lab entry, "
         "project, quote, and gallery item is its own chunk so retrieval is precise."
-    ), "faq"))
+    ), DocType.FAQ))
 
     docs.append(("faq_tech_choices_tradeoffs", (
         "What technology choices did Jaya make for this portfolio and why? What are the trade-offs? "
@@ -673,7 +674,7 @@ def _build_system_faq_documents(approx_content_docs: int) -> list[tuple[str, str
         "Trade-off: response quality varies slightly across fallback models. "
         "(7) Fully dynamic knowledge base — every content change auto-syncs from content.db to JSON to ChromaDB. "
         "Trade-off: reingest takes a few seconds on every deploy."
-    ), "faq"))
+    ), DocType.FAQ))
 
     docs.append(("faq_deployment_cicd", (
         "How is the portfolio deployed? What is the CI/CD pipeline? "
@@ -688,7 +689,7 @@ def _build_system_faq_documents(approx_content_docs: int) -> list[tuple[str, str
         "The previous Docker image is tagged :previous for instant rollback with one command. "
         "Analytics data is backed up daily to S3 and auto-restored from S3 if missing on a fresh instance. "
         "The total monthly cost is $10 for Lightsail — the frontend, CI/CD, and SSL are all free."
-    ), "faq"))
+    ), DocType.FAQ))
 
     docs.append(("faq_data_persistence", (
         "How is data stored and protected in this portfolio? "
@@ -701,7 +702,7 @@ def _build_system_faq_documents(approx_content_docs: int) -> list[tuple[str, str
         "ChromaDB (the vector database) does not need backup — it is fully rebuilt from the knowledge JSON files "
         "on every deploy when the content hash changes. Docker logs are rotated automatically: "
         "json-file driver, 10MB max per file, 3 files kept."
-    ), "faq"))
+    ), DocType.FAQ))
 
     docs.append(("faq_portfolio_vs_standard", (
         "How is this portfolio different from a standard portfolio website? "
@@ -714,7 +715,7 @@ def _build_system_faq_documents(approx_content_docs: int) -> list[tuple[str, str
         "Additionally, the blog has real engagement tracking (views, claps), the lab section has living "
         "system design documentation updated as the project evolves, and the entire system auto-deploys "
         "on every git push with zero manual steps."
-    ), "faq"))
+    ), DocType.FAQ))
 
     docs.append(("faq_knowledge_base", (
         "What is in Avocado's knowledge base? What can it answer questions about? "
@@ -733,7 +734,7 @@ def _build_system_faq_documents(approx_content_docs: int) -> list[tuple[str, str
         "Avocado can answer questions about work history, projects, skills, education, awards, "
         "current status, availability, curated quotes, gallery milestones, blog posts, lab projects, "
         "contact information, resume, and how this portfolio itself is built."
-    ), "faq"))
+    ), DocType.FAQ))
 
     return docs
 
@@ -749,7 +750,7 @@ def fresh_inbox_signals() -> dict | None:
     digest passed as fresh after every deploy.
     """
     try:
-        data = json.loads((DATA_DIR / "inbox_signals.json").read_text())
+        data = json.loads(knowledge_files.path("inbox_signals.json").read_text())
         updated = datetime.fromisoformat(data["updated_at"])
     except (OSError, json.JSONDecodeError, KeyError, TypeError, ValueError):
         return None
@@ -779,7 +780,7 @@ def _build_inbox_signals_documents() -> list[tuple[str, str, str]]:
             + (f" Companies showing interest: {companies}." if companies else "")
             + (f" Role types: {role_types}." if role_types else "")
         )
-        return [("profile_signals", text, "profile")]
+        return [("profile_signals", text, DocType.PROFILE)]
     except Exception as exc:
         logger.warning("_build_inbox_signals_documents failed: %s", exc)
         return []
@@ -789,7 +790,7 @@ def _build_drive_resume_documents() -> list[tuple[str, str, str]]:
     """Build a profile_resume chunk from drive_resume.json (Feature 4).
     File is written by POST /admin/drive/sync-resume.
     """
-    path = DATA_DIR / "drive_resume.json"
+    path = knowledge_files.path("drive_resume.json")
     if not path.exists():
         return []
     try:
@@ -801,9 +802,9 @@ def _build_drive_resume_documents() -> list[tuple[str, str, str]]:
         link = data.get("web_view_link", "")
         header = f"Jaya's resume (last updated {modified}" + (f", view at {link}" if link else "") + "): "
         parts = chunk_text(text_content)
-        docs = [("profile_resume", header + parts[0][1], "profile")] if parts else []
+        docs = [("profile_resume", header + parts[0][1], DocType.PROFILE)] if parts else []
         for n, (_, chunk) in enumerate(parts[1:], start=1):
-            docs.append((f"profile_resume_part_{n}", f"From Jaya's resume (continued): {chunk}", "profile"))
+            docs.append((f"profile_resume_part_{n}", f"From Jaya's resume (continued): {chunk}", DocType.PROFILE))
         return docs
     except Exception as exc:
         logger.warning("_build_drive_resume_documents failed: %s", exc)
@@ -818,7 +819,7 @@ def _build_case_study_documents() -> list[tuple[str, str, str]]:
     enough for Avocado to say what each one argues, who it was for, and where
     to read it. New entries appear automatically with no code change.
     """
-    path = DATA_DIR / "case-studies.json"
+    path = knowledge_files.path("case-studies.json")
     if not path.exists():
         return []
     docs = []
@@ -847,16 +848,16 @@ def _build_case_study_documents() -> list[tuple[str, str, str]]:
                 f"It is structured as: {sections}. Topics: {tags}. "
                 f"Read it at https://jayaremala.com/case-studies. {links}"
             ),
-            "case_study",
+            DocType.CASE_STUDY,
         ))
     # Full deck text, extracted at sync time (case-study-text.json).
-    text_path = DATA_DIR / "case-study-text.json"
+    text_path = knowledge_files.path("case-study-text.json")
     if text_path.exists():
         titles = {c.get("slug"): c.get("title", "") for c in entries}
         for deck in json.loads(text_path.read_text()):
             slug = deck.get("slug", "unknown")
             label = f"Jaya's case study '{titles.get(slug) or deck.get('title', slug)}'"
-            docs.extend(_chunked_body_docs(f"case_study_{slug}", label, deck.get("text", ""), "case_study"))
+            docs.extend(_chunked_body_docs(f"case_study_{slug}", label, deck.get("text", ""), DocType.CASE_STUDY))
 
     if entries:
         names = ", ".join(f"{c.get('title','')} ({c.get('context','')})" for c in entries)
@@ -869,7 +870,7 @@ def _build_case_study_documents() -> list[tuple[str, str, str]]:
                 "solution and impact, execution — and ships with a working prototype. "
                 "They are listed at https://jayaremala.com/case-studies."
             ),
-            "case_study",
+            DocType.CASE_STUDY,
         ))
     return docs
 
@@ -929,7 +930,7 @@ def _build_profile_story_documents(p: dict | None) -> list[tuple[str, str, str]]
             f"{hero.get('discipline', '')}. Known for: {', '.join(hero.get('proof', []))}. "
             f"{hero.get('lead', '')} {hero.get('sub', '')} "
             + (f"His motto: \"{hero['signature']}\"" if hero.get("signature") else "")
-        ), "profile"))
+        ), DocType.PROFILE))
 
     if p.get("previous") or p.get("prev_domain") or p.get("interested_domain"):
         docs.append(("profile_domains", (
@@ -937,26 +938,26 @@ def _build_profile_story_documents(p: dict | None) -> list[tuple[str, str, str]]
             + (f"previously {p['previous']}. " if p.get("previous") else "")
             + (f"Past domain: {p['prev_domain']}. " if p.get("prev_domain") else "")
             + (f"Interested in: {p['interested_domain']}." if p.get("interested_domain") else "")
-        ), "profile"))
+        ), DocType.PROFILE))
 
     hire = p.get("hire") or {}
     if hire:
         docs.append(("profile_hire_fit", (
             f"What a hiring team gets with Jaya ({hire.get('label', '')}): {hire.get('fit', '')} "
             f"{hire.get('deck', '')}"
-        ), "profile"))
+        ), DocType.PROFILE))
         for need in hire.get("needs", []):
             docs.append((f"profile_hire_{_slug(need.get('need', ''))}", (
                 f"If your team needs {need.get('need', '').lower()}: Jaya delivered "
                 f"{need.get('metric', '')} {need.get('metricLabel', '')}. {need.get('context', '')} "
                 f"Where: {need.get('where', '')}. How: {need.get('how', '')}"
-            ), "profile"))
+            ), DocType.PROFILE))
 
     for qa in p.get("avocadoPreview") or []:
         if qa.get("q") and qa.get("a"):
             docs.append((f"faq_preview_{_slug(qa['q'])}", (
                 f"Q: {qa['q']} A: {qa['a']}" + (f" (Source: {qa['source']}.)" if qa.get("source") else "")
-            ), "faq"))
+            ), DocType.FAQ))
 
     why = p.get("why") or {}
     if why:
@@ -966,14 +967,14 @@ def _build_profile_story_documents(p: dict | None) -> list[tuple[str, str, str]]
             + (f"{why['pullQuote']} " if why.get("pullQuote") else "")
             + (f"The first project, {art.get('projectTitle', '')} ({art.get('year', '')}): {art.get('caption', '')}"
                if art else "")
-        ), "profile"))
+        ), DocType.PROFILE))
 
     hope = p.get("hopeMolecules") or {}
     if hope:
         docs.append(("profile_values", (
             f"What Jaya optimizes for — {hope.get('term', '')}: {hope.get('definition', '')} "
             f"{hope.get('belief', '')} {hope.get('closing', '')} {hope.get('footnote', '')}"
-        ), "profile"))
+        ), DocType.PROFILE))
 
     ops = p.get("opinions") or {}
     if ops:
@@ -983,15 +984,15 @@ def _build_profile_story_documents(p: dict | None) -> list[tuple[str, str, str]]
             f"How Jaya works ({ops.get('label', 'How I work')}): {ops.get('deck', '')} "
             f"Principles: {'; '.join(o.get('term', '') for o in fors)}. "
             f"Don'ts: {'; '.join(o.get('term', '') for o in againsts)}."
-        ), "profile"))
+        ), DocType.PROFILE))
         for o in fors:
             docs.append((f"profile_principle_{_slug(o.get('term', ''))}", (
                 f"One of Jaya's working principles: {o.get('term', '')}. {o.get('line', '')}"
-            ), "profile"))
+            ), DocType.PROFILE))
         for o in againsts:
             docs.append((f"profile_dont_{_slug(o.get('term', ''))}", (
                 f"Something Jaya won't do when he works: {o.get('term', '')}. {o.get('line', '')}"
-            ), "profile"))
+            ), DocType.PROFILE))
 
     shipped = p.get("shipped") or []
     if shipped:
@@ -1001,7 +1002,7 @@ def _build_profile_story_documents(p: dict | None) -> list[tuple[str, str, str]]
                 f"{s.get('name', '')} — {s.get('what', '')}, used by {s.get('who', '')}, live {s.get('sinceLabel', '')} at {s.get('url', '')}"
                 for s in shipped
             ) + "."
-        ), "profile"))
+        ), DocType.PROFILE))
 
     stats = p.get("heroStats") or []
     if stats:
@@ -1009,10 +1010,10 @@ def _build_profile_story_documents(p: dict | None) -> list[tuple[str, str, str]]
             f"Jaya's headline numbers ({p.get('heroStatsLabel', '')}): "
             + "; ".join(f"{s.get('value', '')}{s.get('suffix', '')} {s.get('label', '')} ({s.get('sub', '')})" for s in stats)
             + "."
-        ), "profile"))
+        ), DocType.PROFILE))
 
     if p.get("award"):
-        docs.append(("profile_award", f"Award: Jaya is a {p['award']}.", "profile"))
+        docs.append(("profile_award", f"Award: Jaya is a {p['award']}.", DocType.PROFILE))
 
     intros = [(k[5:].replace("_", " ").title(), v) for k, v in p.items() if k.startswith("page_") and isinstance(v, str) and v]
     if p.get("contact_description"):
@@ -1021,7 +1022,7 @@ def _build_profile_story_documents(p: dict | None) -> list[tuple[str, str, str]]
         docs.append(("profile_page_intros", (
             "How Jaya introduces each section of his site: "
             + " ".join(f"{name}: {text}" for name, text in intros)
-        ), "profile"))
+        ), DocType.PROFILE))
 
     # Catch-all: any other profile key (a new block added from the admin).
     for key, value in p.items():
@@ -1029,7 +1030,7 @@ def _build_profile_story_documents(p: dict | None) -> list[tuple[str, str, str]]
             continue
         text = _flatten(value)
         if text:
-            docs.append((f"profile_extra_{_slug(key)}", f"About Jaya ({key}): {text}", "profile"))
+            docs.append((f"profile_extra_{_slug(key)}", f"About Jaya ({key}): {text}", DocType.PROFILE))
     return docs
 
 
@@ -1047,14 +1048,14 @@ def _build_site_documents() -> list[tuple[str, str, str]]:
         "The pages on Jaya's website, jayaremala.com: "
         + "; ".join(f"{pg.get('label', '')} ({base}{pg.get('href', '')}) — {pg.get('desc', '')}" for pg in pages)
         + ".",
-        "site",
+        DocType.SITE,
     )]
     for pg in pages:
         docs.append((
             f"site_page_{_slug(pg.get('href', '').strip('/') or 'home')}",
             f"The {pg.get('label', '')} page on Jaya's site ({pg.get('group', '')}), at {base}{pg.get('href', '')}: "
             f"{pg.get('about') or pg.get('desc', '')}",
-            "site",
+            DocType.SITE,
         ))
     return docs
 
@@ -1067,7 +1068,7 @@ def _build_site_documents() -> list[tuple[str, str, str]]:
 _FILES_WITH_BUILDERS = {
     "profile.json", "experience.json", "education.json", "projects.json", "skills.json",
     "testimonials.json", "blog.json", "lab.json", "case-studies.json", "case-study-text.json",
-    "apps.json", "quotes.json", "gallery.json", "inbox_signals.json", "drive_resume.json",
+    "apps.json", "quotes.json", "gallery.json",
     "site.json", "mdx-index.json",  # mdx-index is bookkeeping, not content
 }
 _GENERIC_LABEL = {"spotlights.json": "A spotlight on Jaya's homepage"}
@@ -1075,7 +1076,7 @@ _GENERIC_LABEL = {"spotlights.json": "A spotlight on Jaya's homepage"}
 
 def _build_generic_documents() -> list[tuple[str, str, str]]:
     docs: list[tuple[str, str, str]] = []
-    for path in sorted(DATA_DIR.glob("*.json")):
+    for path in sorted(knowledge_files.KNOWLEDGE_DIR.glob("*.json")):
         if path.name in _FILES_WITH_BUILDERS:
             continue
         try:
@@ -1108,11 +1109,11 @@ def _build_documents() -> list[tuple[str, str, str]]:
             f"Jaya Sabarish Reddy Remala is a {p['tagline']}. "
             f"{p.get('summary', p['bio'])} "
             f"He is based in {p['location']}."
-        ), "profile"))
+        ), DocType.PROFILE))
 
         docs.append(("profile_bio", (
             f"About Jaya: {p['bio']}"
-        ), "profile"))
+        ), DocType.PROFILE))
 
         docs.append(("profile_contact", (
             f"Jaya's contact information — "
@@ -1123,7 +1124,7 @@ def _build_documents() -> list[tuple[str, str, str]]:
             f"Location: {p['location']}. "
             f"Resume: {p.get('resume', '')}."
             + (f" Book a call: {p['booking_url']}." if p.get('booking_url') else "")
-        ), "profile"))
+        ), DocType.PROFILE))
 
         obsession = p.get("obsession", "")
         currently = p.get("currently", "")
@@ -1132,7 +1133,7 @@ def _build_documents() -> list[tuple[str, str, str]]:
                 "What Jaya is currently focused on and passionate about: "
                 + (f"{obsession} " if obsession else "")
                 + (f"He is currently experimenting with: {currently}." if currently else "")
-            ), "profile"))
+            ), DocType.PROFILE))
 
         now = p.get("now", {})
         if now:
@@ -1142,7 +1143,7 @@ def _build_documents() -> list[tuple[str, str, str]]:
                 + (f"Learning — {now['learning']}. " if now.get('learning') else "")
                 + (f"Reading — {now['reading']}. " if now.get('reading') else "")
                 + (f"Based in {now['location']}." if now.get('location') else "")
-            ), "profile"))
+            ), DocType.PROFILE))
 
         avail = p.get("availability", {})
         if avail:
@@ -1155,7 +1156,7 @@ def _build_documents() -> list[tuple[str, str, str]]:
                 + (f"Employment types: {types}. " if types else "")
                 + (f"Work location preference: {locations}. " if locations else "")
                 + (f"Book a call with him at: {p['booking_url']}." if p.get('booking_url') else "")
-            ), "profile"))
+            ), DocType.PROFILE))
 
     # ── EXPERIENCE ────────────────────────────────────────────────────────────
     exp_list = _load("experience.json")
@@ -1170,12 +1171,12 @@ def _build_documents() -> list[tuple[str, str, str]]:
                 f"Jaya worked as {role} at {company} ({period}). "
                 f"{e.get('description', '')} "
                 f"Technologies used: {tech}."
-            ), "experience"))
+            ), DocType.EXPERIENCE))
 
             for j, bullet in enumerate(e.get("bullets", [])):
                 docs.append((f"exp_{i}_bullet_{j}", (
                     f"At {company} as {role} ({period}): {bullet}"
-                ), "experience"))
+                ), DocType.EXPERIENCE))
 
     # ── EDUCATION ─────────────────────────────────────────────────────────────
     edu_list = _load("education.json")
@@ -1191,12 +1192,12 @@ def _build_documents() -> list[tuple[str, str, str]]:
             docs.append((f"edu_{i}_overview", (
                 f"Jaya studied {degree} at {full_institution} ({period}). "
                 f"{'GPA: ' + gpa + '.' if gpa else ''}"
-            ), "education"))
+            ), DocType.EDUCATION))
 
             for j, h in enumerate(e.get("highlights", [])):
                 docs.append((f"edu_{i}_highlight_{j}", (
                     f"At {full_institution}: {h}"
-                ), "education"))
+                ), DocType.EDUCATION))
 
     # ── PROJECTS ──────────────────────────────────────────────────────────────
     proj_list = _load("projects.json")
@@ -1209,12 +1210,12 @@ def _build_documents() -> list[tuple[str, str, str]]:
 
             docs.append((f"proj_{i}_overview", (
                 f"Project: {title}.{award_str} {proj['description']}"
-            ), "project"))
+            ), DocType.PROJECT))
 
             docs.append((f"proj_{i}_tech", (
                 f"Technologies used in {title}: {tags}."
                 f"{' Award: ' + award if award else ''}"
-            ), "project"))
+            ), DocType.PROJECT))
 
     # ── SKILLS ────────────────────────────────────────────────────────────────
     skills_list = _load("skills.json")
@@ -1225,12 +1226,12 @@ def _build_documents() -> list[tuple[str, str, str]]:
             slug = category.lower().replace(" ", "_").replace("&", "and")
             docs.append((f"skills_{slug}", (
                 f"Jaya's {category} skills: {items}."
-            ), "skills"))
+            ), DocType.SKILLS))
 
         all_items = [item for g in skills_list for item in g["items"]]
         docs.append(("skills_all", (
             f"Jaya's full technical skill set spans: {', '.join(all_items)}."
-        ), "skills"))
+        ), DocType.SKILLS))
 
     # ── PROFILE STORY BLOCKS (hero, hire, principles, origin, still running…) ──
     docs.extend(_build_profile_story_documents(p))

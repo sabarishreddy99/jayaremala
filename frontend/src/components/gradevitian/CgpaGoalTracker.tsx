@@ -2,23 +2,16 @@
 
 import { useState } from "react";
 import { projectTrajectory, type CalcResult } from "@/lib/gradevitian/calc";
+import { goalForm } from "@/lib/gradevitian/calcInput";
 import { Button, Card, Field, Input } from "@/components/gradevitian/ui";
 import GVResultModal from "@/components/gradevitian/GVResultModal";
 import SaveCalcButton from "@/components/gradevitian/SaveCalcButton";
 import { usePersistentCalc } from "@/lib/gradevitian/usePersistentCalc";
 
-interface GoalForm {
-  current: number | "";
-  creditsCompleted: number | "";
-  target: number | "";
-  semsRemaining: number | "";
-  creditsPerSem: number | "";
-}
-
-const initial: GoalForm = { current: "", creditsCompleted: "", target: "", semsRemaining: "", creditsPerSem: 20 };
+type GoalForm = ReturnType<typeof goalForm.empty>;
 
 export default function CgpaGoalTracker() {
-  const [form, setForm] = usePersistentCalc<GoalForm>("cgpa-goal", initial);
+  const [form, setForm] = usePersistentCalc("cgpa-goal", goalForm);
   const [result, setResult] = useState<CalcResult | null>(null);
   const [points, setPoints] = useState<number[]>([]);
 

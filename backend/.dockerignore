@@ -17,9 +17,11 @@ __pycache__/
 .env
 .env.*
 
-# Local vector store + SQLite DBs. Prod mounts these from the /data volume and
-# the collection is re-ingested at startup, so a stale copy is worse than none.
+# Local vector store, SQLite DBs and runtime-written files. Prod mounts these
+# from the /data volume and the collection is re-ingested at startup, so a stale
+# copy is worse than none.
 chroma_db/
+runtime/
 
 # Regenerable scrape intermediates for the gradeVITian rulebook. The curated
 # regulations.json / regulation_chunks.json ARE needed at runtime and stay.

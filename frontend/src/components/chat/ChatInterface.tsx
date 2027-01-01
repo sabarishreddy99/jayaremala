@@ -1,86 +1,26 @@
 "use client";
 
-import { useEffect, useRef, useState, startTransition } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useSearchParams } from "next/navigation";
-import { API_BASE_URL } from "@/lib/api/client";
-import { getOrCreateVisitorId } from "@/lib/visitor";
-import { saveMessages, loadMessages, clearSession, MODEL_KEY, saveLastQuestions, loadLastQuestions } from "@/lib/session";
 import { useStoredState } from "@/lib/hooks";
-import { parseSSE } from "@/lib/sse";
-import ChatMessage from "./ChatMessage";
+import { timeGreeting } from "@/lib/greeting";
 import ChatInput from "./ChatInput";
-import LoadingGame from "./LoadingGame";
-import NavSuggestions, { detectNavLinks, sourcesToNavLinks, mergeNavLinks, NavLink } from "./NavSuggestions";
-import RichCards from "./RichCards";
-import LeadCaptureCard from "./LeadCaptureCard";
-import AnswerTrace, { TraceStage } from "./AnswerTrace";
-import AgentSteps, { StepEvent } from "./AgentSteps";
-import BookingCard, { BookingCardData } from "./BookingCard";
 import ChatLanding from "./ChatLanding";
 import ChatToolbar from "./ChatToolbar";
+import ChatModeToggle from "./ChatModeToggle";
+import ChatBanners from "./ChatBanners";
+import ChatTranscript from "./ChatTranscript";
+import ExperienceRating from "./ExperienceRating";
+import type { PersonaId } from "./conversation";
+import { useChatStream } from "./useChatStream";
+import { useChatSession } from "./useChatSession";
 import starterPrompts from "@/data/chat/starter_prompts.json";
-
-export interface Message {
-  role: "user" | "assistant";
-  content: string;
-  navLinks?: NavLink[];
-  followUps?: string[];
-  showLeadCapture?: boolean;
-  trace?: TraceStage[];
-  traceModel?: string;
-  latencyMs?: number;
-  steps?: StepEvent[];
-  bookingCard?: BookingCardData;
-}
-
-function getGeminiResetInfo(): { time: string; countdown: string } {
-  // Gemini free-tier daily quota resets at midnight Pacific Time.
-  const now = new Date();
-  const ptStr = now.toLocaleString("en-US", { timeZone: "America/Los_Angeles" });
-  const ptNow = new Date(ptStr);
-  const ptMidnight = new Date(ptNow);
-  ptMidnight.setDate(ptMidnight.getDate() + 1);
-  ptMidnight.setHours(0, 0, 0, 0);
-  const resetAt = new Date(now.getTime() + (ptMidnight.getTime() - ptNow.getTime()));
-
-  const time = resetAt.toLocaleTimeString(undefined, {
-    hour: "numeric",
-    minute: "2-digit",
-    timeZoneName: "short",
-  });
-
-  const diffMs = resetAt.getTime() - now.getTime();
-  const diffMins = Math.ceil(diffMs / 60000);
-  const h = Math.floor(diffMins / 60);
-  const m = diffMins % 60;
-  const countdown = h > 0
-    ? `${h}h ${m > 0 ? `${m}m` : ""}`.trim()
-    : `${m}m`;
-
-  return { time, countdown };
-}
-
-
-const WELCOME: Message = {
-  role: "assistant",
-  content:
-    "Hi! I'm Avocado, Jaya's AI assistant. Ask me anything about his background, work experience, projects, or skills.",
-};
-
-function getTimeGreeting() {
-  const h = new Date().getHours();
-  if (h < 12) return "Good morning";
-  if (h < 18) return "Good afternoon";
-  return "Good evening";
-}
 
 // Starter prompts are shared with the backend, which pre-warms their answers.
 // Edit backend/data/chat/starter_prompts.json; this copy is synced.
 const PROMPTS = starterPrompts.default;
 
 // ── Audience personas ─────────────────────────────────────────────────────────
-type PersonaId = "recruiter" | "engineer" | "founder";
-
 const PERSONAS: { id: PersonaId; label: string; hint: string }[] = [
   { id: "recruiter", label: "Recruiter", hint: "Impact & availability" },
   { id: "engineer",  label: "Engineer",  hint: "Architecture & stack" },
@@ -98,115 +38,28 @@ const PROMPTS_BY_PERSONA: Record<PersonaId, Prompt[]> = {
 const PERSONA_KEY = "avocado_persona";
 const AGENT_MODE_KEY = "avocado_agent_mode";
 
-function toolStepReduce(arr: StepEvent[], step: StepEvent): StepEvent[] {
-  // Collapse the running→done pair for a tool into a single chip.
-  if (step.status === "running") return [...arr, { tool: step.tool, status: "running" }];
-  for (let i = arr.length - 1; i >= 0; i--) {
-    if (arr[i].tool === step.tool && arr[i].status === "running") {
-      const copy = [...arr];
-      copy[i] = { tool: step.tool, status: "done", ms: step.ms };
-      return copy;
-    }
-  }
-  return [...arr, { tool: step.tool, status: "done", ms: step.ms }];
-}
-
 export default function ChatInterface() {
   const searchParams = useSearchParams();
-  const [messages, setMessages] = useState<Message[]>([WELCOME]);
-  // Always-current ref so handleSend reads the right messages even from stale closures
-  const messagesRef = useRef<Message[]>([WELCOME]);
-  messagesRef.current = messages;
-  // Last model seen this session, so the badge shows straight after navigation.
-  const [storedModel, setStoredModel] = useStoredState(MODEL_KEY, "", "session");
-  const activeModel = storedModel || null;
-  const [backendStatus, setBackendStatus] = useState<"checking" | "ready" | "warming">("checking");
-  // Rating state survives reloads within the session.
-  const [ratingRaw, setRatingRaw] = useStoredState("avocado_experience_rating", "", "session");
-  const experienceRating = ratingRaw ? Number(ratingRaw) : null;
-  const [dismissedRaw, setDismissedRaw] = useStoredState("avocado_rating_dismissed", "", "session");
-  const ratingDismissed = dismissedRaw === "1";
-  const [ratingHover, setRatingHover] = useState(0);
-  const [pendingRetry, setPendingRetry] = useState<string | null>(null);
-  const [sessionRestored, setSessionRestored] = useState(false);
-  const [welcomeBack, setWelcomeBack] = useState<string | null>(null);
-  const [dynamicFollowUps, setDynamicFollowUps] = useState<string[]>([]);
-  const [followUpsLoading, setFollowUpsLoading] = useState(false);
   // The chosen persona and agent mode are remembered across visits.
   const [personaRaw, setPersonaRaw] = useStoredState(PERSONA_KEY, "");
   const persona = personaRaw && PROMPTS_BY_PERSONA[personaRaw as PersonaId] ? (personaRaw as PersonaId) : null;
-  const personaRef = useRef<PersonaId | null>(null);
-  personaRef.current = persona;
   const [agentRaw, setAgentRaw] = useStoredState(AGENT_MODE_KEY, "0");
   const agentMode = agentRaw === "1";
-  const agentModeRef = useRef(false);
-  agentModeRef.current = agentMode;
-  // Live tool-call steps for the in-flight agent response
-  const [liveSteps, setLiveSteps] = useState<StepEvent[]>([]);
 
-  useEffect(() => {
-    const controller = new AbortController();
-    fetch(`${API_BASE_URL}/health`, { signal: controller.signal })
-      .then((r) => { if (r.ok) setBackendStatus("ready"); else setBackendStatus("warming"); })
-      .catch(() => setBackendStatus("warming"));
-    // Pre-warm the embedder + retrieval path so the first real question is hot
-    fetch(`${API_BASE_URL}/ai/warmup`, { signal: controller.signal }).catch(() => {});
-    return () => controller.abort();
-  }, []);
+  const chat = useChatStream({ persona, agentMode });
+  const { messages, streaming } = chat;
+  const session = useChatSession(chat, searchParams.get("q"));
+
+  const [prefill, setPrefill] = useState("");
+  const bottomRef = useRef<HTMLDivElement>(null);
+  const scrollRef = useRef<HTMLDivElement>(null);
+  const [atBottom, setAtBottom] = useState(true);
 
   function choosePersona(id: PersonaId) {
     setPersonaRaw(persona === id ? null : id);
   }
 
   const activePrompts: Prompt[] = persona ? PROMPTS_BY_PERSONA[persona] : PROMPTS;
-
-
-  // Load persisted messages after hydration, then auto-send ?q= if present
-  const autoSentRef = useRef(false);
-  useEffect(() => {
-    const saved = loadMessages();
-    const hasHistory = saved && saved.length > 0;
-    const restored: Message[] = hasHistory ? [WELCOME, ...saved] : [WELCOME];
-    messagesRef.current = restored; // update ref immediately so handleSend reads it
-    // Welcome back: last question from a previous session (localStorage, not sessionStorage)
-    const prev = hasHistory ? null : loadLastQuestions();
-    const welcome = prev && prev.length > 0 ? prev[0] : null;
-
-    // One non-urgent update after hydration: the restored conversation plus,
-    // for 3s, either the "restored" pill or the welcome-back line.
-    startTransition(() => {
-      setMessages(restored);
-      if (hasHistory) setSessionRestored(true);
-      else if (welcome) setWelcomeBack(welcome);
-    });
-    let dismissTimer: ReturnType<typeof setTimeout> | undefined;
-    if (hasHistory) dismissTimer = setTimeout(() => setSessionRestored(false), 3000);
-    let welcomeTimer: ReturnType<typeof setTimeout> | undefined;
-    if (welcome) welcomeTimer = setTimeout(() => setWelcomeBack(null), 3000);
-
-    const q = searchParams.get("q");
-    if (q && !autoSentRef.current) {
-      autoSentRef.current = true;
-      handleSend(q);
-    }
-
-    return () => {
-      if (dismissTimer) clearTimeout(dismissTimer);
-      if (welcomeTimer) clearTimeout(welcomeTimer);
-    };
-  // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, []);
-  const [streaming, setStreaming] = useState(false);
-  const [streamingContent, setStreamingContent] = useState("");
-  const [prefill, setPrefill] = useState("");
-  const [rateLimitUntil, setRateLimitUntil] = useState<number | null>(null);
-  const [rateLimitSecsLeft, setRateLimitSecsLeft] = useState(0);
-  const bottomRef = useRef<HTMLDivElement>(null);
-  const scrollRef = useRef<HTMLDivElement>(null);
-  const abortRef = useRef<AbortController | null>(null);
-  const [atBottom, setAtBottom] = useState(true);
-  // One guard for every way to send: the input and both Book buttons.
-  const sendBlocked = streaming || !!rateLimitUntil;
 
   /* Track whether the user is near the bottom of the scroll area */
   useEffect(() => {
@@ -221,216 +74,14 @@ export default function ChatInterface() {
     return () => el.removeEventListener("scroll", onScroll);
   }, []);
 
-  useEffect(() => {
-    if (!rateLimitUntil) return;
-    const tick = () => {
-      const left = Math.ceil((rateLimitUntil - Date.now()) / 1000);
-      if (left <= 0) { setRateLimitUntil(null); setRateLimitSecsLeft(0); }
-      else setRateLimitSecsLeft(left);
-    };
-    tick();
-    const id = setInterval(tick, 1000);
-    return () => clearInterval(id);
-  }, [rateLimitUntil]);
-
   /* Auto-scroll only when the user is already at the bottom — never yank
      them away from an earlier message they're reading */
   useEffect(() => {
     if (atBottom) bottomRef.current?.scrollIntoView({ behavior: "smooth" });
-  }, [messages, streamingContent, atBottom]);
+  }, [messages, chat.streamingContent, atBottom]);
 
   function scrollToBottom() {
     bottomRef.current?.scrollIntoView({ behavior: "smooth" });
-  }
-
-  /* Book-a-call: reuse the existing chat path — a booking intent makes the
-     backend emit a booking_card, which renders in-stream via <BookingCard>. */
-  function handleBook() {
-    if (sendBlocked) return;
-    handleSend("I'd like to book a 30-minute call with Jaya, what times work?");
-  }
-
-  async function handleSend(text: string, forceClassic = false) {
-    const useAgent = agentModeRef.current && !forceClassic;
-    const endpoint = useAgent ? "/ai/chat/agentic" : "/ai/chat/stream";
-    const userMsg: Message = { role: "user", content: text };
-    // The backend reads `messages` as prior turns and `message` as this one.
-    const history = messagesRef.current
-      .filter((m) => m !== WELCOME)
-      .slice(-10)
-      .map((m) => ({ role: m.role, content: m.content }));
-    const nextMessages = [...messagesRef.current, userMsg];
-    setMessages(nextMessages);
-    setStreaming(true);
-    setStreamingContent("");
-    setLiveSteps([]);
-    abortRef.current = new AbortController();
-
-    setPendingRetry(null);
-    setDynamicFollowUps([]);
-    setFollowUpsLoading(false);
-    const agentSteps: StepEvent[] = [];
-    try {
-      const vid = getOrCreateVisitorId();
-      const res = await fetch(`${API_BASE_URL}${endpoint}`, {
-        method: "POST",
-        headers: {
-          "Content-Type": "application/json",
-          ...(vid ? { "x-visitor-id": vid } : {}),
-        },
-        body: JSON.stringify({
-          messages: history,
-          message: text,
-          ...(personaRef.current ? { persona: personaRef.current } : {}),
-        }),
-        signal: abortRef.current.signal,
-      });
-
-      if (res.status === 429) {
-        const retryAfter = parseInt(res.headers.get("Retry-After") ?? "60", 10);
-        setRateLimitUntil(Date.now() + retryAfter * 1000);
-        setRateLimitSecsLeft(retryAfter);
-        setMessages((prev) => [
-          ...prev,
-          { role: "assistant", content: `You've sent 10 messages this minute, that's the rate limit. The countdown below will show when you can ask again.` },
-        ]);
-        return;
-      }
-      if (!res.ok || !res.body) throw new Error(`HTTP ${res.status}`);
-
-      const reader = res.body.getReader();
-      const decoder = new TextDecoder();
-      let buffer = "";
-      let accumulated = "";
-      let ragSources: string[] = [];
-      let sseError: string | null = null;
-      let leadCapturePrompt = false;
-      let traceStages: TraceStage[] = [];
-      let traceModel: string | undefined;
-      let latencyMs: number | undefined;
-      let bookingCard: BookingCardData | undefined;
-
-      outer: while (true) {
-        const { done, value } = await reader.read();
-        buffer += done ? decoder.decode() : decoder.decode(value, { stream: true });
-        const { events, rest } = parseSSE(buffer, done);
-        buffer = rest;
-        for (const payload of events) {
-          const data = JSON.parse(payload);
-          if (data.reset) { accumulated = ""; setStreamingContent(""); }
-          if (data.step_reset) { agentSteps.length = 0; setLiveSteps([]); }
-          if (data.step) {
-            const step = data.step as StepEvent;
-            agentSteps.splice(0, agentSteps.length, ...toolStepReduce(agentSteps, step));
-            setLiveSteps([...agentSteps]);
-          }
-          if (data.token) { accumulated += data.token; setStreamingContent(accumulated); }
-          if (data.booking_card) bookingCard = data.booking_card as BookingCardData;
-          if (data.error) { sseError = data.error as string; break outer; }
-          if (data.done) {
-            if (data.model) { setStoredModel(data.model as string); traceModel = data.model as string; }
-            if (data.sources) ragSources = data.sources as string[];
-            if (data.lead_capture_prompt) leadCapturePrompt = true;
-            if (Array.isArray(data.trace)) traceStages = data.trace as TraceStage[];
-            if (typeof data.latency_ms === "number") latencyMs = data.latency_ms;
-            break outer;
-          }
-        }
-        if (done) break;
-      }
-
-      if (sseError) {
-        const { time, countdown } = getGeminiResetInfo();
-        const isQuota = sseError === "quota_exhausted";
-        setMessages((prev) => [
-          ...prev,
-          {
-            role: "assistant",
-            content: isQuota
-              ? "Avocado has exhausted all available Gemini AI models for today, the daily quota across the entire fallback chain has been reached.\n\n" +
-                `**Quota resets at ${time}** (in ~${countdown}). After that, everything will be back to normal automatically.\n\n` +
-                "In the meantime, feel free to reach Jaya directly at **sabarishreddyrj@gmail.com**."
-              : "Sorry, I ran into an issue generating a response. Please try again or reach Jaya directly at **sabarishreddyrj@gmail.com**.",
-          },
-        ]);
-        return;
-      }
-
-      setBackendStatus("ready");
-      const navLinks = mergeNavLinks(
-        sourcesToNavLinks(ragSources),
-        detectNavLinks(text, accumulated),
-      );
-      const content = accumulated.trim() || "Sorry, I couldn't generate a response. Please try again or reach Jaya directly at sabarishreddyrj@gmail.com.";
-      const assistantMsg: Message = {
-        role: "assistant",
-        content,
-        navLinks,
-        followUps: [],
-        showLeadCapture: leadCapturePrompt,
-        trace: traceStages.length ? traceStages : undefined,
-        traceModel,
-        latencyMs,
-        steps: agentSteps.length ? agentSteps : undefined,
-        bookingCard,
-      };
-      const finalMessages = [...nextMessages, assistantMsg];
-      setMessages(finalMessages);
-      saveMessages(finalMessages.filter((m) => m !== WELCOME));
-      const userQuestions = finalMessages
-        .filter((m) => m.role === "user")
-        .map((m) => m.content)
-        .slice(-3);
-      saveLastQuestions(userQuestions);
-
-      // Async dynamic follow-ups — fire after message is committed
-      setFollowUpsLoading(true);
-      fetch(`${API_BASE_URL}/ai/followups`, {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ message: text, response: content }),
-      })
-        .then((r) => (r.ok ? r.json() : null))
-        .then((d) => { if (d?.followups?.length) setDynamicFollowUps(d.followups); })
-        .catch(() => {})
-        .finally(() => setFollowUpsLoading(false));
-    } catch (err: unknown) {
-      if (err instanceof Error && err.name === "AbortError") return;
-      setPendingRetry(text);
-      setMessages((prev) => [
-        ...prev,
-        {
-          role: "assistant",
-          content:
-            backendStatus === "warming"
-              ? "Avocado is still warming up (usually takes ~30 seconds on first visit). Hit **Retry** below or try again in a moment."
-              : "Sorry, something went wrong. Hit **Retry** or try again.",
-        },
-      ]);
-    } finally {
-      setStreaming(false);
-      setStreamingContent("");
-    }
-  }
-
-  function handleClear() {
-    // Abort first: an in-flight stream would otherwise write the old chat back.
-    abortRef.current?.abort();
-    clearSession();
-    setMessages([WELCOME]);
-  }
-
-  function handleRate(star: number) {
-    setRatingRaw(String(star));
-    fetch(`${API_BASE_URL}/stats/experience-rating`, {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ rating: star }),
-    }).catch(() => {});
-  }
-
-  function handleRatingDismiss() {
-    setDismissedRaw("1");
   }
 
   const isInitial = messages.length === 1 && !streaming;
@@ -438,132 +89,18 @@ export default function ChatInterface() {
   return (
     <div className="flex flex-col h-full">
 
-      {/* ── Mode toggle — persistent at the top: Normal ⟷ Agent. Agent mode lets
-           Avocado pick tools per question and shows its steps live; Normal is the
-           fast RAG answer. Switching applies to the next message. ── */}
-      <div className="shrink-0 px-3 sm:px-6 lg:px-10 pt-1.5 pb-0.5">
-        <div className="mx-auto flex max-w-2xl lg:max-w-3xl justify-center">
-          <div
-            role="group"
-            aria-label="Response mode"
-            className="inline-flex items-center rounded-full border border-border bg-surface/80 backdrop-blur-sm p-0.5 text-micro font-medium shadow-sm"
-          >
-            <button
-              onClick={() => {
-                setAgentRaw("0");
-              }}
-              aria-pressed={!agentMode}
-              title="Normal, fast, grounded RAG answer"
-              className={`rounded-full px-3 py-1 transition-colors ${
-                !agentMode ? "bg-accent text-accent-fg" : "text-fg-faint hover:text-fg-muted"
-              }`}
-            >
-              Normal
-            </button>
-            <button
-              onClick={() => {
-                setAgentRaw("1");
-              }}
-              aria-pressed={agentMode}
-              title="Agent, Avocado picks tools per question and shows its steps live"
-              className={`inline-flex items-center gap-1 rounded-full px-3 py-1 transition-colors ${
-                agentMode ? "bg-accent text-accent-fg" : "text-fg-faint hover:text-fg-muted"
-              }`}
-            >
-              <svg aria-hidden width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" className="inline-block align-[-1px] mr-1"><path d="M13 2 4 14h6l-1 8 9-12h-6z" /></svg>Agent
-            </button>
-          </div>
-        </div>
-      </div>
+      <ChatModeToggle agentMode={agentMode} onChange={(agent) => setAgentRaw(agent ? "1" : "0")} />
 
       {/* Intro is now the bento <ChatLanding>, rendered inside the scroll area below. */}
 
-      {/* Warm-up banner */}
-      {backendStatus === "warming" && (
-        <div className="shrink-0 px-3 sm:px-10 pt-2">
-          <div className="mx-auto max-w-2xl lg:max-w-3xl">
-            <div className="flex items-center gap-2 rounded-lg border border-border bg-surface-raised px-3 py-2">
-              <span className="w-1.5 h-1.5 rounded-full bg-fg-faint animate-pulse shrink-0" />
-              <p className="text-micro text-fg-muted">
-                Avocado is waking up, first response may take ~30 seconds.
-              </p>
-            </div>
-          </div>
-        </div>
-      )}
-
-      {/* Session restored indicator */}
-      <div
-        className={`shrink-0 px-3 sm:px-10 pt-2 transition-all duration-500 ${sessionRestored ? "opacity-100 max-h-12" : "opacity-0 max-h-0 overflow-hidden pointer-events-none"}`}
-      >
-        <div className="mx-auto max-w-2xl lg:max-w-3xl">
-          <div className="flex items-center gap-2 rounded-lg border border-border bg-surface px-3 py-2">
-            <svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" className="text-accent shrink-0">
-              <path d="M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"/>
-              <path d="M3 3v5h5"/>
-            </svg>
-            <p className="text-micro text-fg-muted font-medium">
-              Conversation restored, pick up where you left off.
-            </p>
-          </div>
-        </div>
-      </div>
-
-      {/* Welcome back banner — shown on return visits (new session, but prior questions exist) */}
-      {welcomeBack && (
-        <div className="shrink-0 px-3 sm:px-10 pt-2">
-          <div className="mx-auto max-w-2xl lg:max-w-3xl">
-            <div className="flex items-center justify-between gap-2 rounded-lg border border-accent/25 bg-accent-light px-3 py-2">
-              <div className="flex items-center gap-2 min-w-0">
-                <svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" className="text-accent shrink-0">
-                  <path d="M20.84 4.61a5.5 5.5 0 0 0-7.78 0L12 5.67l-1.06-1.06a5.5 5.5 0 0 0-7.78 7.78l1.06 1.06L12 21.23l7.78-7.78 1.06-1.06a5.5 5.5 0 0 0 0-7.78z"/>
-                </svg>
-                <p className="text-micro text-accent font-medium truncate">
-                  Welcome back! Last time:{" "}
-                  <span className="italic font-normal opacity-80 truncate">&ldquo;{welcomeBack}&rdquo;</span>
-                </p>
-              </div>
-              <button
-                onClick={() => setWelcomeBack(null)}
-                aria-label="Dismiss"
-                className="text-mini text-accent/70 hover:text-accent transition-colors shrink-0 leading-none"
-              >
-                ×
-              </button>
-            </div>
-          </div>
-        </div>
-      )}
-
-      {/* Rate-limit countdown banner */}
-      {rateLimitUntil && (
-        <div className="shrink-0 px-3 sm:px-10 pt-2">
-          <div className="mx-auto max-w-2xl lg:max-w-3xl">
-            <div className="flex items-center justify-between gap-2 rounded-lg border border-rose-200 dark:border-rose-800 bg-rose-50 dark:bg-rose-950/40 px-3 py-2">
-              <div className="flex items-center gap-2 min-w-0">
-                <span className="w-1.5 h-1.5 rounded-full bg-rose-400 shrink-0" />
-                <p className="text-micro text-rose-700 dark:text-rose-400 truncate">
-                  Rate limit reached · You can ask again in
-                </p>
-              </div>
-              <span className="text-micro font-semibold tabular-nums text-rose-700 dark:text-rose-300 shrink-0">
-                {rateLimitSecsLeft}s
-              </span>
-            </div>
-          </div>
-        </div>
-      )}
-
-      {/* Ambient status strip — live feedback on streaming / warming state */}
-      <div
-        aria-hidden
-        className={`shrink-0 h-0.5 w-full transition-all duration-700 ${
-          streaming
-            ? "opacity-80 bg-accent"
-            : backendStatus === "warming"
-            ? "opacity-50 bg-fg-faint"
-            : "opacity-0"
-        }`}
+      <ChatBanners
+        backendStatus={chat.backendStatus}
+        sessionRestored={session.sessionRestored}
+        welcomeBack={session.welcomeBack}
+        onDismissWelcomeBack={session.dismissWelcomeBack}
+        rateLimited={chat.rateLimited}
+        rateLimitSecsLeft={chat.rateLimitSecsLeft}
+        streaming={streaming}
       />
 
       {/* Messages */}
@@ -576,119 +113,25 @@ export default function ChatInterface() {
             onChoosePersona={(id) => choosePersona(id as PersonaId)}
             activePrompts={activePrompts}
             onPrompt={setPrefill}
-            backendStatus={backendStatus}
-            activeModel={activeModel}
-            onBook={handleBook}
-            greeting={getTimeGreeting()}
+            backendStatus={chat.backendStatus}
+            activeModel={chat.activeModel}
+            onBook={chat.book}
+            greeting={timeGreeting()}
           />
         ) : (
-        <div className="mx-auto max-w-2xl lg:max-w-3xl space-y-4 sm:space-y-5">
-          {messages.map((m, i) => (
-            <div key={i}>
-              <ChatMessage message={m} />
-              {/* Inline rich cards — projects mentioned in the reply */}
-              {m.role === "assistant" && m.steps && m.steps.length > 0 && m !== WELCOME && (
-                <div className="ml-10">
-                  <AgentSteps steps={m.steps} />
-                </div>
-              )}
-              {m.role === "assistant" && m !== WELCOME && (
-                <div className="ml-10">
-                  <RichCards content={m.content} />
-                </div>
-              )}
-              {m.role === "assistant" && m.bookingCard && m !== WELCOME && (
-                <div className="ml-10">
-                  <BookingCard data={m.bookingCard} />
-                </div>
-              )}
-              {m.role === "assistant" && m.navLinks && m.navLinks.length > 0 && m !== WELCOME && (
-                <div className="ml-10">
-                  <NavSuggestions links={m.navLinks} />
-                </div>
-              )}
-              {/* Glass-box: how this answer was built (per-stage RAG waterfall) */}
-              {m.role === "assistant" && m.trace && m.trace.length > 0 && m !== WELCOME && (
-                <div className="ml-10">
-                  <AnswerTrace trace={m.trace} model={m.traceModel} latencyMs={m.latencyMs} />
-                </div>
-              )}
-              {m.role === "assistant" && m.showLeadCapture && !streaming && (
-                <div className="ml-10">
-                  <LeadCaptureCard
-                    messages={messages
-                      .filter((msg) => msg !== WELCOME)
-                      .map((msg) => ({ role: msg.role, content: msg.content }))}
-                    persona={persona}
-                  />
-                </div>
-              )}
-              {m.role === "assistant" && i === messages.length - 1 && !streaming &&
-               (followUpsLoading || dynamicFollowUps.length > 0) && (
-                <div className="ml-10 mt-3">
-                  <p className="text-pico font-semibold uppercase tracking-[0.16em] text-fg-faint mb-2">
-                    Ask next
-                  </p>
-                  <div className="flex flex-col items-start gap-1.5">
-                    {followUpsLoading && dynamicFollowUps.length === 0 ? (
-                      <p className="text-micro text-fg-subtle" aria-live="polite">
-                        Thinking of what to ask next…
-                      </p>
-                    ) : (
-                      dynamicFollowUps.map((q, idx) => (
-                        <button
-                          key={q}
-                          onClick={() => setPrefill(q)}
-                          style={{ animationDelay: `${idx * 60}ms` }}
-                          className="max-w-full self-start truncate rounded-chip border border-border
-                                     bg-surface/70 px-3 py-2 text-left text-mini text-fg-muted
-                                     transition-colors duration-150 hover:border-accent/50
-                                     hover:bg-surface hover:text-accent
-                                     opacity-0 animate-[fadeUp_0.4s_cubic-bezier(0.22,1,0.36,1)_forwards]"
-                        >
-                          {q}
-                        </button>
-                      ))
-                    )}
-                  </div>
-                </div>
-              )}
-            </div>
-          ))}
-
-          {/* Retry button */}
-          {pendingRetry && !streaming && (
-            <div className="flex justify-center">
-              <button
-                onClick={() => handleSend(pendingRetry)}
-                className="flex items-center gap-1.5 rounded-full border border-border bg-surface px-4 py-1.5 text-xs text-fg-muted hover:text-fg hover:border-fg-muted transition-colors"
-              >
-                <svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5">
-                  <path d="M1 4v6h6M23 20v-6h-6"/>
-                  <path d="M20.49 9A9 9 0 0 0 5.64 5.64L1 10m22 4l-4.64 4.36A9 9 0 0 1 3.51 15"/>
-                </svg>
-                Retry
-              </button>
-            </div>
-          )}
-
-          {/* Live agent tool-call steps while the agent works */}
-          {streaming && liveSteps.length > 0 && (
-            <div className="ml-10">
-              <AgentSteps steps={liveSteps} />
-            </div>
-          )}
-
-          {streaming && !streamingContent && liveSteps.length === 0 && <LoadingGame />}
-
-          {streaming && streamingContent && (
-            <ChatMessage
-              message={{ role: "assistant", content: streamingContent }}
-              streaming
-            />
-          )}
-          <div ref={bottomRef} />
-        </div>
+          <ChatTranscript
+            messages={messages}
+            streaming={streaming}
+            streamingContent={chat.streamingContent}
+            liveSteps={chat.liveSteps}
+            followUps={chat.followUps}
+            followUpsLoading={chat.followUpsLoading}
+            pendingRetry={chat.pendingRetry}
+            persona={persona}
+            onRetry={chat.send}
+            onAsk={setPrefill}
+            bottomRef={bottomRef}
+          />
         )}
       </div>
 
@@ -722,15 +165,15 @@ export default function ChatInterface() {
               personas={PERSONAS}
               persona={persona}
               onChoosePersona={(id) => choosePersona(id as PersonaId)}
-              onBook={handleBook}
-              bookDisabled={sendBlocked}
-              activeModel={activeModel}
+              onBook={chat.book}
+              bookDisabled={chat.sendBlocked}
+              activeModel={chat.activeModel}
             />
           )}
 
           <ChatInput
-            onSend={handleSend}
-            disabled={sendBlocked}
+            onSend={chat.send}
+            disabled={chat.sendBlocked}
             prefill={prefill}
             onPrefillConsumed={() => setPrefill("")}
           />
@@ -738,12 +181,12 @@ export default function ChatInterface() {
           {/* Minimal meta row — model status · clear */}
           <div className="flex items-center justify-between px-1 min-h-[16px]">
             <span className="inline-flex items-center gap-1 text-nano text-fg-subtle">
-              {activeModel ? "" : "Powered by Gemini"}
+              {chat.activeModel ? "" : "Powered by Gemini"}
             </span>
             <div className="flex items-center gap-2.5">
               {messages.length > 1 && (
                 <button
-                  onClick={handleClear}
+                  onClick={chat.clear}
                   className="text-micro text-fg-faint hover:text-fg-muted transition-colors"
                 >
                   Clear
@@ -752,45 +195,7 @@ export default function ChatInterface() {
             </div>
           </div>
 
-          {/* Experience rating — contextual, appears only after 2+ exchanges */}
-          {messages.length >= 4 && experienceRating === null && !ratingDismissed && (
-            <div className="flex items-center justify-center gap-1.5 animate-fade-up">
-              <span className="text-nano text-fg-faint">Helpful? Rate Avocado</span>
-              <div className="flex items-center gap-0.5">
-                {[1,2,3,4,5].map((star) => (
-                  <button
-                    key={star}
-                    onClick={() => handleRate(star)}
-                    onMouseEnter={() => setRatingHover(star)}
-                    onMouseLeave={() => setRatingHover(0)}
-                    aria-label={`Rate ${star} star${star > 1 ? "s" : ""}`}
-                    className={`text-sm leading-none transition-colors ${
-                      star <= (ratingHover || 0) ? "text-accent" : "text-border hover:text-accent/50"
-                    }`}
-                  >
-                    ★
-                  </button>
-                ))}
-              </div>
-              <button
-                onClick={handleRatingDismiss}
-                aria-label="Dismiss rating"
-                className="text-micro text-fg-faint hover:text-fg-muted transition-colors leading-none ml-1"
-              >
-                ×
-              </button>
-            </div>
-          )}
-          {experienceRating !== null && (
-            <div className="flex items-center justify-center gap-1.5">
-              <span className="text-nano text-fg-faint">Thanks for rating!</span>
-              <span className="text-xs leading-none">
-                {[1,2,3,4,5].map((s) => (
-                  <span key={s} className={s <= experienceRating ? "text-accent" : "text-border"}>★</span>
-                ))}
-              </span>
-            </div>
-          )}
+          <ExperienceRating messageCount={messages.length} />
 
         </div>
       </div>

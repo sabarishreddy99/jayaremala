@@ -6,13 +6,10 @@ import { useLoadOnMount } from "@/lib/hooks";
 import ReactMarkdown from "react-markdown";
 import remarkGfm from "remark-gfm";
 import { API_BASE_URL } from "@/lib/api/client";
+import { github } from "@/lib/admin/github";
+import { adminHeaders, getPat } from "@/lib/admin/tokens";
 import { rebuildNote, triggerSiteRebuild } from "@/lib/admin/githubStaging";
 
-const GITHUB_LAB_MDX_BASE = "https://api.github.com/repos/sabarishreddy99/jayaremala/contents/frontend/src/content/lab";
-
-function githubPat(): string {
-  return typeof window !== "undefined" ? localStorage.getItem("avocado_github_pat") ?? "" : "";
-}
 
 /**
  * Legacy cleanup. Live entries are owned by the content API (their static page
@@ -22,15 +19,13 @@ function githubPat(): string {
  * the entry is deleted, so it cannot bring the entry back.
  */
 async function removeLegacyLabMdx(slug: string): Promise<void> {
-  const pat = githubPat();
+  const pat = getPat();
   if (!pat.trim()) return;
   try {
-    const url = `${GITHUB_LAB_MDX_BASE}/${slug}.mdx`;
-    const hdrs = { Authorization: `Bearer ${pat.trim()}`, Accept: "application/vnd.github+json", "Content-Type": "application/json" };
-    const getRes = await fetch(url, { headers: hdrs });
-    if (!getRes.ok) return;
-    const { sha } = await getRes.json() as { sha: string };
-    await fetch(url, { method: "DELETE", headers: hdrs, body: JSON.stringify({ message: `lab: remove legacy MDX copy of live entry ${slug}`, sha, branch: "main" }) });
+    const gh = github(pat);
+    const path = `frontend/src/content/lab/${slug}.mdx`;
+    const sha = await gh.fileSha(path);
+    if (sha) await gh.deleteFile(path, sha, `lab: remove legacy MDX copy of live entry ${slug}`);
   } catch { /* non-fatal */ }
 }
 
@@ -79,16 +74,7 @@ const EMPTY_FORM: LabForm = {
   content: "",
 };
 
-function adminToken(): string {
-  return typeof window !== "undefined" ? localStorage.getItem("avocado_admin_token") ?? "" : "";
-}
 
-function authHeaders() {
-  return {
-    "Content-Type": "application/json",
-    Authorization: `Bearer ${adminToken()}`,
-  };
-}
 
 function slugify(title: string): string {
   return title
@@ -294,7 +280,7 @@ export default function ContentLabEditor() {
         : `${API_BASE_URL}/content/lab`;
       const res = await fetch(url, {
         method: editingSlug ? "PUT" : "POST",
-        headers: authHeaders(),
+        headers: adminHeaders(),
         body: JSON.stringify(body),
       });
       if (res.ok) {
@@ -329,7 +315,7 @@ export default function ContentLabEditor() {
     const slugsToDelete = [...selectedSlugs];
     for (const slug of slugsToDelete) {
       try {
-        const res = await fetch(`${API_BASE_URL}/content/lab/${slug}`, { method: "DELETE", headers: authHeaders() });
+        const res = await fetch(`${API_BASE_URL}/content/lab/${slug}`, { method: "DELETE", headers: adminHeaders() });
         if (res.ok || res.status === 204) {
           if (editingSlug === slug) resetForm();
           await removeLegacyLabMdx(slug);
@@ -348,7 +334,7 @@ export default function ContentLabEditor() {
     try {
       const res = await fetch(`${API_BASE_URL}/content/lab/${slug}`, {
         method: "DELETE",
-        headers: authHeaders(),
+        headers: adminHeaders(),
       });
       if (res.ok || res.status === 204) {
         setConfirmDelete(null);

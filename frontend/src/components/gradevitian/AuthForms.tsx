@@ -4,7 +4,8 @@ import { useRouter, useSearchParams } from "next/navigation";
 import { useState } from "react";
 import GVLink from "@/components/gradevitian/GVLink";
 import { useGVAuth } from "@/components/gradevitian/GVAuthProvider";
-import { useGvBase } from "@/lib/gradevitian/useGvBase";
+import { useSubsiteBase } from "@/lib/subsite";
+import { GV_SITE } from "@/lib/gradevitian/seo";
 import { apiForgotPassword, apiResetPassword } from "@/lib/gradevitian/auth";
 import { GOOGLE_CLIENT_ID } from "@/lib/google";
 import { Button, Card, Field, Input } from "@/components/gradevitian/ui";
@@ -73,7 +74,7 @@ function FormShell({ title, subtitle, children }: { title: string; subtitle?: st
 export function LoginForm() {
   const { login } = useGVAuth();
   const router = useRouter();
-  const base = useGvBase();
+  const base = useSubsiteBase(GV_SITE);
   const [identifier, setIdentifier] = useState("");
   const [password, setPassword] = useState("");
   const [error, setError] = useState("");
@@ -113,7 +114,7 @@ export function LoginForm() {
 export function SignupForm() {
   const { signup } = useGVAuth();
   const router = useRouter();
-  const base = useGvBase();
+  const base = useSubsiteBase(GV_SITE);
   const [v, setV] = useState({ name: "", email: "", username: "", password: "", confirm: "" });
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
@@ -190,7 +191,7 @@ export function ForgotPasswordForm() {
 
 export function ResetPasswordForm() {
   const router = useRouter();
-  const base = useGvBase();
+  const base = useSubsiteBase(GV_SITE);
   const token = useSearchParams().get("token") ?? "";
   const [password, setPassword] = useState("");
   const [confirm, setConfirm] = useState("");

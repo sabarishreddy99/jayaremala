@@ -4,7 +4,9 @@ from __future__ import annotations
 import base64
 import email.mime.text
 import logging
-from html import escape
+
+from app.integrations.gmail import render_email
+from app.llm import chain
 
 logger = logging.getLogger(__name__)
 
@@ -37,7 +39,6 @@ def build_digest_html(stats: dict) -> str:
     # AI commentary on the week
     ai_commentary = ""
     try:
-        from app.routers.ai import _generate
         prompt = (
             f"Write exactly 2 sentences of friendly commentary for a portfolio owner about their week:\n"
             f"- Chat sessions: {sessions}\n"
@@ -47,16 +48,33 @@ def build_digest_html(stats: dict) -> str:
             f"- Recruiter leads: {leads}\n"
             "Be encouraging and specific. No fluff."
         )
-        ai_commentary = _generate("", prompt).strip()
+        ai_commentary = chain.generate("", prompt).strip()
     except Exception:
         pass
 
-    qs_html = "".join(
-        f"<li style='margin:4px 0;font-size:13px;color:#555'>{escape(q['text'][:80])} <span style='color:#999'>({q['count']}×)</span></li>"
-        for q in top_qs
-    ) if top_qs else "<li style='color:#999;font-size:13px'>No questions this week</li>"
+    return render_email(
+        _DIGEST_HTML,
+        commentary=render_email(_COMMENTARY_P, text=ai_commentary) if ai_commentary else "",
+        total=total,
+        unique=unique,
+        leads=leads,
+        top_blog=render_email(_TOP_BLOG_DIV, text=top_blog) if top_blog else "",
+        questions=[render_email(_QUESTION_LI, text=q["text"][:80], count=q["count"]) for q in top_qs]
+        or render_email(_NO_QUESTIONS_LI),
+        satisfaction=satisfaction,
+        admin_url=admin_url,
+    )
 
-    return f"""<!DOCTYPE html>
+
+_COMMENTARY_P = "<p style='font-size:14px;color:#444;line-height:1.6;background:#f0fdf4;border-radius:8px;padding:14px 16px;margin-bottom:24px'>{text}</p>"
+
+_TOP_BLOG_DIV = "<div style='margin-bottom:20px'><p style='font-size:12px;font-weight:600;color:#888;text-transform:uppercase;letter-spacing:.5px;margin:0 0 6px'>Top Blog Post</p><p style='font-size:13px;color:#444;margin:0'>📖 {text}</p></div>"
+
+_QUESTION_LI = "<li style='margin:4px 0;font-size:13px;color:#555'>{text} <span style='color:#999'>({count}×)</span></li>"
+
+_NO_QUESTIONS_LI = "<li style='color:#999;font-size:13px'>No questions this week</li>"
+
+_DIGEST_HTML = """<!DOCTYPE html>
 <html>
 <head><meta charset="utf-8"><title>Avocado Weekly</title></head>
 <body style="font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',sans-serif;background:#f9f9f9;margin:0;padding:20px">
@@ -68,7 +86,7 @@ def build_digest_html(stats: dict) -> str:
   </div>
 
   <div style="padding:28px 32px">
-    {"<p style='font-size:14px;color:#444;line-height:1.6;background:#f0fdf4;border-radius:8px;padding:14px 16px;margin-bottom:24px'>" + escape(ai_commentary) + "</p>" if ai_commentary else ""}
+    {commentary}
 
     <div style="display:grid;grid-template-columns:1fr 1fr 1fr;gap:12px;margin-bottom:24px">
       <div style="text-align:center;background:#f8fafc;border-radius:8px;padding:16px 8px">
@@ -85,11 +103,11 @@ def build_digest_html(stats: dict) -> str:
       </div>
     </div>
 
-    {"<div style='margin-bottom:20px'><p style='font-size:12px;font-weight:600;color:#888;text-transform:uppercase;letter-spacing:.5px;margin:0 0 6px'>Top Blog Post</p><p style='font-size:13px;color:#444;margin:0'>📖 " + top_blog + "</p></div>" if top_blog else ""}
+    {top_blog}
 
     <div style="margin-bottom:20px">
       <p style="font-size:12px;font-weight:600;color:#888;text-transform:uppercase;letter-spacing:.5px;margin:0 0 8px">Top Questions This Week</p>
-      <ul style="margin:0;padding-left:18px">{qs_html}</ul>
+      <ul style="margin:0;padding-left:18px">{questions}</ul>
     </div>
 
     <div style="background:#f8fafc;border-radius:8px;padding:14px 16px;display:flex;justify-content:space-between;align-items:center">

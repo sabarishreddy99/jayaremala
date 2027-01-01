@@ -3,6 +3,8 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useClientValue, useMounted } from "@/lib/hooks";
 import GVLink from "@/components/gradevitian/GVLink";
+import { GV_SITE } from "@/lib/gradevitian/seo";
+import { stripPrefix } from "@/lib/subsite";
 
 // ─── constants ────────────────────────────────────────────────────────────────
 
@@ -21,7 +23,7 @@ const INTRO_PATH = "/";
 let gvIntroDecision: boolean | null = null;
 function decideGvIntro(): boolean {
   if (gvIntroDecision === null) {
-    const path = window.location.pathname.replace(/^\/gradevitian/, "").replace(/\/+$/, "") || "/";
+    const path = stripPrefix(GV_SITE, window.location.pathname).replace(/\/+$/, "") || "/";
     let seen = false;
     try { seen = !!localStorage.getItem(STORAGE_KEY); } catch { /* storage blocked */ }
     gvIntroDecision = path === INTRO_PATH && (new URLSearchParams(window.location.search).has("intro") || !seen);

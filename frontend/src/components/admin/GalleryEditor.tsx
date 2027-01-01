@@ -1,6 +1,8 @@
 "use client";
 
 import { useState, useRef } from "react";
+import { github, GitHubError, type TreeFile } from "@/lib/admin/github";
+import { getPat, setPat as storePat } from "@/lib/admin/tokens";
 
 interface GalleryItem {
   id: string;
@@ -23,12 +25,8 @@ interface QueuedFile {
   error?: string;
 }
 
-const REPO         = "sabarishreddy99/jayaremala";
-const BASE         = `https://api.github.com/repos/${REPO}/contents`;
-const GIT          = `https://api.github.com/repos/${REPO}/git`;
 const GALLERY_JSON = "backend/data/knowledge/gallery.json";
 const IMG_DIR      = "frontend/public/gallery";
-const PAT_KEY      = "avocado_github_pat";
 
 function slugify(s: string): string {
   return s.toLowerCase().trim().replace(/[^\w\s-]/g, "").replace(/\s+/g, "-").slice(0, 40) || "photo";
@@ -52,7 +50,7 @@ function fileToObjectUrl(file: File): string {
 }
 
 export default function GalleryEditor() {
-  const [pat, setPat]       = useState(() => typeof window !== "undefined" ? localStorage.getItem(PAT_KEY) ?? "" : "");
+  const [pat, setPat]       = useState(getPat);
   const [items, setItems]   = useState<GalleryItem[]>([]);
   const [sha, setSha]       = useState<string | null>(null);
   const [loaded, setLoaded] = useState(false);
@@ -72,11 +70,9 @@ export default function GalleryEditor() {
   const [bulkProgress, setBulkProgress] = useState<{ done: number; total: number } | null>(null);
   const dropRef = useRef<HTMLDivElement>(null);
 
-  const headers = () => ({ Authorization: `Bearer ${pat}`, Accept: "application/vnd.github+json" });
-
   function savePat(v: string) {
     const t = v.trim();
-    localStorage.setItem(PAT_KEY, t);
+    storePat(t);
     setPat(t);
   }
 
@@ -84,12 +80,9 @@ export default function GalleryEditor() {
     if (!pat) { setResult({ ok: false, msg: "Enter your GitHub PAT first." }); return; }
     setBusy(true); setResult(null);
     try {
-      const res = await fetch(`${BASE}/${GALLERY_JSON}`, { headers: headers() });
-      if (!res.ok) throw new Error(`GitHub ${res.status}`);
-      const d = await res.json();
-      const bytes = Uint8Array.from(atob(d.content.replace(/\n/g, "")), (c) => c.charCodeAt(0));
-      setItems(JSON.parse(new TextDecoder().decode(bytes)));
-      setSha(d.sha);
+      const file = await github(pat).readFile(GALLERY_JSON);
+      setItems(JSON.parse(file.text));
+      setSha(file.sha);
       setLoaded(true);
       setResult({ ok: true, msg: "Loaded gallery." });
     } catch (e) {
@@ -98,16 +91,14 @@ export default function GalleryEditor() {
   }
 
   async function putJson(next: GalleryItem[], message: string): Promise<boolean> {
-    const cur = await fetch(`${BASE}/${GALLERY_JSON}`, { headers: headers() });
-    const curData = cur.ok ? await cur.json() : null;
-    const encoded = btoa(unescape(encodeURIComponent(JSON.stringify(next, null, 2) + "\n")));
-    const res = await fetch(`${BASE}/${GALLERY_JSON}`, {
-      method: "PUT",
-      headers: { ...headers(), "Content-Type": "application/json" },
-      body: JSON.stringify({ message, content: encoded, sha: curData?.sha ?? sha, branch: "main" }),
+    const gh = github(pat);
+    // The latest sha, so a commit made since loading is not refused.
+    const current = await gh.fileSha(GALLERY_JSON).catch((e: unknown) => {
+      if (e instanceof GitHubError) return undefined;
+      throw e;
     });
-    if (res.ok) { setSha((await res.json()).content.sha); return true; }
-    throw new Error(`gallery.json PUT ${res.status}`);
+    setSha(await gh.putFile(GALLERY_JSON, { text: JSON.stringify(next, null, 2) + "\n" }, message, current ?? sha ?? undefined));
+    return true;
   }
 
   // ── Single upload ──────────────────────────────────────────────────────────
@@ -122,12 +113,7 @@ export default function GalleryEditor() {
       const imgPath = `${IMG_DIR}/${id}.${ext}`;
       const b64 = await fileToBase64(file);
 
-      const imgRes = await fetch(`${BASE}/${imgPath}`, {
-        method: "PUT",
-        headers: { ...headers(), "Content-Type": "application/json" },
-        body: JSON.stringify({ message: `gallery: add ${id}.${ext}`, content: b64, branch: "main" }),
-      });
-      if (!imgRes.ok) throw new Error(`image upload ${imgRes.status}`);
+      await github(pat).putFile(imgPath, { base64: b64 }, `gallery: add ${id}.${ext}`);
 
       const entry: GalleryItem = {
         id, title: title.trim(), src: `/gallery/${id}.${ext}`,
@@ -182,20 +168,12 @@ export default function GalleryEditor() {
     setBulkProgress({ done: 0, total: queue.length });
 
     try {
-      // 1. Get latest commit on main
-      const refRes = await fetch(`${GIT}/ref/heads/main`, { headers: headers() });
-      if (!refRes.ok) throw new Error(`ref fetch ${refRes.status}`);
-      const refData = await refRes.json();
-      const latestCommitSha: string = refData.object.sha;
+      const gh = github(pat);
+      const head = await gh.head();
 
-      // 2. Get its tree SHA
-      const commitRes = await fetch(`${GIT}/commits/${latestCommitSha}`, { headers: headers() });
-      if (!commitRes.ok) throw new Error(`commit fetch ${commitRes.status}`);
-      const baseTreeSha: string = (await commitRes.json()).tree.sha;
-
-      // 3. Create blobs for each image (sequentially to avoid rate limits)
+      // A blob for each image (one at a time, to stay under rate limits)
       const newEntries: GalleryItem[] = [];
-      const treeNodes: { path: string; mode: string; type: string; sha: string }[] = [];
+      const treeNodes: TreeFile[] = [];
 
       for (let i = 0; i < queue.length; i++) {
         const q = queue[i];
@@ -206,18 +184,12 @@ export default function GalleryEditor() {
         const path = `${IMG_DIR}/${id}.${ext}`;
         const b64  = await fileToBase64(q.file);
 
-        const blobRes = await fetch(`${GIT}/blobs`, {
-          method: "POST",
-          headers: { ...headers(), "Content-Type": "application/json" },
-          body: JSON.stringify({ content: b64, encoding: "base64" }),
+        const blobSha = await gh.createBlob(b64).catch((e: unknown) => {
+          if (!(e instanceof GitHubError)) throw e;
+          setQueue((prev) => prev.map((it) => it.id === q.id ? { ...it, status: "error", error: `blob ${e.status}` } : it));
+          throw new Error(`blob creation failed for ${q.file.name}: ${e.status}`);
         });
-        if (!blobRes.ok) {
-          setQueue((prev) => prev.map((it) => it.id === q.id ? { ...it, status: "error", error: `blob ${blobRes.status}` } : it));
-          throw new Error(`blob creation failed for ${q.file.name}: ${blobRes.status}`);
-        }
-        const blobSha: string = (await blobRes.json()).sha;
-
-        treeNodes.push({ path, mode: "100644", type: "blob", sha: blobSha });
+        treeNodes.push({ path, sha: blobSha });
         newEntries.push({
           id, title: q.title.trim(), src: `/gallery/${id}.${ext}`,
           ...(q.caption.trim()  && { caption:  q.caption.trim()  }),
@@ -229,48 +201,11 @@ export default function GalleryEditor() {
         setBulkProgress({ done: i + 1, total: queue.length });
       }
 
-      // 4. Build updated gallery.json blob
+      // gallery.json with the new entries, then one commit for everything
       const nextItems = [...newEntries.reverse(), ...items];
-      const jsonContent = JSON.stringify(nextItems, null, 2) + "\n";
-      const jsonBlobRes = await fetch(`${GIT}/blobs`, {
-        method: "POST",
-        headers: { ...headers(), "Content-Type": "application/json" },
-        body: JSON.stringify({ content: jsonContent, encoding: "utf-8" }),
-      });
-      if (!jsonBlobRes.ok) throw new Error(`gallery.json blob ${jsonBlobRes.status}`);
-      const jsonBlobSha: string = (await jsonBlobRes.json()).sha;
-      treeNodes.push({ path: GALLERY_JSON, mode: "100644", type: "blob", sha: jsonBlobSha });
-
-      // 5. Create new tree
-      const treeRes = await fetch(`${GIT}/trees`, {
-        method: "POST",
-        headers: { ...headers(), "Content-Type": "application/json" },
-        body: JSON.stringify({ base_tree: baseTreeSha, tree: treeNodes }),
-      });
-      if (!treeRes.ok) throw new Error(`tree creation ${treeRes.status}`);
-      const newTreeSha: string = (await treeRes.json()).sha;
-
-      // 6. Create commit
+      treeNodes.push({ path: GALLERY_JSON, content: JSON.stringify(nextItems, null, 2) + "\n" });
       const titles = newEntries.map((e) => `"${e.title}"`).join(", ");
-      const commitRes2 = await fetch(`${GIT}/commits`, {
-        method: "POST",
-        headers: { ...headers(), "Content-Type": "application/json" },
-        body: JSON.stringify({
-          message: `gallery: bulk add ${newEntries.length} photo${newEntries.length !== 1 ? "s" : ""}, ${titles}`,
-          tree: newTreeSha,
-          parents: [latestCommitSha],
-        }),
-      });
-      if (!commitRes2.ok) throw new Error(`commit ${commitRes2.status}`);
-      const newCommitSha: string = (await commitRes2.json()).sha;
-
-      // 7. Update main ref
-      const updateRef = await fetch(`${GIT}/refs/heads/main`, {
-        method: "PATCH",
-        headers: { ...headers(), "Content-Type": "application/json" },
-        body: JSON.stringify({ sha: newCommitSha }),
-      });
-      if (!updateRef.ok) throw new Error(`ref update ${updateRef.status}`);
+      await gh.commitTree(head, treeNodes, `gallery: bulk add ${newEntries.length} photo${newEntries.length !== 1 ? "s" : ""}, ${titles}`);
 
       setItems(nextItems);
       // clean up previews

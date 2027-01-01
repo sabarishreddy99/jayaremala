@@ -2,13 +2,11 @@
 
 import { useState } from "react";
 import { computeCGPA, instantCGPA, type CalcResult, type Semester } from "@/lib/gradevitian/calc";
+import { instantForm, semesterForm } from "@/lib/gradevitian/calcInput";
 import { Button, Card, Field, Input, Segmented } from "@/components/gradevitian/ui";
 import GVResultModal from "@/components/gradevitian/GVResultModal";
 import SaveCalcButton from "@/components/gradevitian/SaveCalcButton";
 import { usePersistentCalc } from "@/lib/gradevitian/usePersistentCalc";
-
-const COUNT = 12;
-const emptySems = (): Semester[] => Array.from({ length: COUNT }, () => ({ credits: "", gpa: "" }));
 
 export default function CgpaCalculator() {
   const [mode, setMode] = useState<"semwise" | "instant">("semwise");
@@ -32,7 +30,7 @@ export default function CgpaCalculator() {
 }
 
 function SemWise() {
-  const [sems, setSems] = usePersistentCalc<Semester[]>("cgpa_semwise", emptySems());
+  const [sems, setSems] = usePersistentCalc("cgpa_semwise", semesterForm);
   const [result, setResult] = useState<CalcResult | null>(null);
 
   const update = (i: number, patch: Partial<Semester>) =>
@@ -60,7 +58,7 @@ function SemWise() {
       </div>
       <div className="mt-5 flex flex-wrap gap-3">
         <Button onClick={() => setResult(computeCGPA(sems))}>Calculate CGPA</Button>
-        <Button variant="ghost" onClick={() => { setSems(emptySems()); setResult(null); }}>Reset</Button>
+        <Button variant="ghost" onClick={() => { setSems(semesterForm.empty()); setResult(null); }}>Reset</Button>
         {result?.value != null && (
           <SaveCalcButton calcType="cgpa" payload={{ sems: sems.filter((s) => s.credits || s.gpa) }} result={result.message} />
         )}
@@ -75,7 +73,7 @@ function SemWise() {
 }
 
 function Instant() {
-  const [v, setV] = usePersistentCalc("cgpa_instant", { target: "", current: "", creditsCompleted: "", creditsThisSem: "" });
+  const [v, setV] = usePersistentCalc("cgpa_instant", instantForm);
   const [result, setResult] = useState<CalcResult | null>(null);
   const num = (k: keyof typeof v) => (v[k] === "" ? 0 : Number(v[k]));
 
@@ -94,7 +92,7 @@ function Instant() {
         <Button onClick={() => setResult(instantCGPA({ target: num("target"), current: num("current"), creditsCompleted: num("creditsCompleted"), creditsThisSem: num("creditsThisSem") }))}>
           Estimate
         </Button>
-        <Button variant="ghost" onClick={() => { setV({ target: "", current: "", creditsCompleted: "", creditsThisSem: "" }); setResult(null); }}>Reset</Button>
+        <Button variant="ghost" onClick={() => { setV(instantForm.empty()); setResult(null); }}>Reset</Button>
         {result?.value != null && <SaveCalcButton calcType="instant_cgpa" payload={v} result={result.message} />}
       </div>
       <GVResultModal result={result} onClose={() => setResult(null)}>

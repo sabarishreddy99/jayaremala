@@ -10,15 +10,14 @@ from __future__ import annotations
 
 import json
 import logging
-import os
 import sqlite3
-import threading
 from pathlib import Path
 from typing import Any
 
-logger = logging.getLogger(__name__)
+from app.core import knowledge_files
+from app.db import _sqlite
 
-_DATA_DIR = Path(__file__).parents[3] / "data" / "knowledge"
+logger = logging.getLogger(__name__)
 
 
 def _db_path() -> Path:
@@ -26,26 +25,8 @@ def _db_path() -> Path:
     return Path(settings.content_db_path)
 
 
-def _connect() -> sqlite3.Connection:
-    conn = sqlite3.connect(_db_path(), timeout=10)
-    conn.row_factory = sqlite3.Row
-    conn.execute("PRAGMA journal_mode=WAL")
-    conn.execute("PRAGMA synchronous=NORMAL")
-    conn.execute("PRAGMA busy_timeout=5000")
-    return conn
-
-
-def _write_json_atomic(path: Path, data: list[dict]) -> None:
-    """Write a knowledge file so readers only ever see the old file or the new one.
-
-    Ingest reads these files while a content request may be rewriting them; a
-    plain write_text exposes a truncated file, which parses as missing content
-    and would delete every one of its documents from the index for one ingest.
-    os.replace is atomic on the same filesystem.
-    """
-    tmp = path.with_name(f".{path.name}.{os.getpid()}.{threading.get_ident()}.tmp")
-    tmp.write_text(json.dumps(data, indent=2, ensure_ascii=False))
-    os.replace(tmp, path)
+def _connect():
+    return _sqlite.connect(_db_path(), rows=True)
 
 
 # ── Schema ─────────────────────────────────────────────────────────────────────
@@ -121,18 +102,18 @@ def init_db() -> None:
             )
         """)
 
-    # ── Live migrations (idempotent ALTER TABLE) ──────────────────────────────
-    # source column: 'mdx' for posts synced from MDX files, 'api' for admin CRUD.
-    # Allows sync_*_json_to_db() to safely delete stale MDX posts without
-    # touching API-created ones.
-    try:
-        conn.execute("ALTER TABLE blog_posts ADD COLUMN source TEXT NOT NULL DEFAULT 'api'")
-    except Exception:
-        pass  # column already exists
-    try:
-        conn.execute("ALTER TABLE lab_entries ADD COLUMN source TEXT NOT NULL DEFAULT 'api'")
-    except Exception:
-        pass  # column already exists
+        # ── Live migrations (idempotent ALTER TABLE) ──────────────────────────────
+        # source column: 'mdx' for posts synced from MDX files, 'api' for admin CRUD.
+        # Allows sync_*_json_to_db() to safely delete stale MDX posts without
+        # touching API-created ones.
+        try:
+            conn.execute("ALTER TABLE blog_posts ADD COLUMN source TEXT NOT NULL DEFAULT 'api'")
+        except Exception:
+            pass  # column already exists
+        try:
+            conn.execute("ALTER TABLE lab_entries ADD COLUMN source TEXT NOT NULL DEFAULT 'api'")
+        except Exception:
+            pass  # column already exists
 
     _apply_source_fix()
     _seed_if_empty()
@@ -143,13 +124,13 @@ def _apply_source_fix() -> None:
 
     Migration 1 (shipped previously — too broad): reset ALL source='mdx' to 'api'.
     Migration 2 (corrective): restore real MDX posts back to 'mdx' by reading
-    blog.json/lab.json at startup (before regenerate_*_json() overwrites them,
-    Docker image versions are MDX-only from sync-knowledge.mjs). Posts that were
-    mislabeled 'mdx' by the old sync code but aren't in the Docker image JSON
+    the committed blog.json/lab.json (MDX-only, from sync-knowledge.mjs; the
+    backend's regenerated copies live in the runtime dir). Posts that were
+    mislabeled 'mdx' by the old sync code but aren't in the committed JSON
     stay as 'api', which is correct.
     """
-    blog_path = _DATA_DIR / "blog.json"
-    lab_path = _DATA_DIR / "lab.json"
+    blog_path = knowledge_files.KNOWLEDGE_DIR / "blog.json"
+    lab_path = knowledge_files.KNOWLEDGE_DIR / "lab.json"
 
     with _connect() as conn:
         conn.execute(
@@ -163,7 +144,7 @@ def _apply_source_fix() -> None:
 
         if not conn.execute("SELECT 1 FROM _db_migrations WHERE id=2").fetchone():
             # Re-tag genuine MDX posts that migration 1 incorrectly reset to 'api'.
-            # blog.json at this point is the Docker-image version (MDX-only).
+            # The committed blog.json is MDX-only.
             if blog_path.exists():
                 mdx_blog_slugs = [
                     p["slug"]
@@ -201,7 +182,7 @@ def _seed_if_empty() -> None:
 
 
 def _seed_blog(conn: sqlite3.Connection) -> None:
-    path = _DATA_DIR / "blog.json"
+    path = knowledge_files.KNOWLEDGE_DIR / "blog.json"
     if not path.exists():
         return
     posts = json.loads(path.read_text())
@@ -233,7 +214,7 @@ def _seed_blog(conn: sqlite3.Connection) -> None:
 
 
 def _seed_lab(conn: sqlite3.Connection) -> None:
-    path = _DATA_DIR / "lab.json"
+    path = knowledge_files.KNOWLEDGE_DIR / "lab.json"
     if not path.exists():
         return
     entries = json.loads(path.read_text())
@@ -265,7 +246,7 @@ def _seed_lab(conn: sqlite3.Connection) -> None:
 
 
 def _seed_quotes(conn: sqlite3.Connection) -> None:
-    path = _DATA_DIR / "quotes.json"
+    path = knowledge_files.KNOWLEDGE_DIR / "quotes.json"
     if not path.exists():
         return
     quotes = json.loads(path.read_text())
@@ -545,7 +526,7 @@ def _mdx_slugs(kind: str, fallback: list[dict]) -> set[str]:
     """Slugs that have an MDX file in the repo, from mdx-index.json (written by
     scripts/sync-knowledge.mjs, never by the backend). Falls back to the given
     rows on an older image without the index."""
-    path = _DATA_DIR / "mdx-index.json"
+    path = knowledge_files.KNOWLEDGE_DIR / "mdx-index.json"
     try:
         return set(json.loads(path.read_text()).get(kind, []))
     except (FileNotFoundError, json.JSONDecodeError, AttributeError):
@@ -562,7 +543,7 @@ def sync_blog_json_to_db() -> None:
       (this is what removes a post deleted via the GitHub API admin flow)
     - API-created posts (source='api') are never touched here.
     """
-    path = _DATA_DIR / "blog.json"
+    path = knowledge_files.KNOWLEDGE_DIR / "blog.json"
     if not path.exists():
         return
     posts = json.loads(path.read_text())
@@ -574,8 +555,7 @@ def sync_blog_json_to_db() -> None:
 
         for post in posts:
             slug = post.get("slug", "")
-            # Only repo-backed posts are synced from the file. blog.json also
-            # lists live-created posts once the backend has regenerated it.
+            # Only repo-backed posts are synced from the file.
             if not slug or slug not in mdx_slugs:
                 continue
             if slug not in existing:
@@ -632,7 +612,7 @@ def sync_blog_json_to_db() -> None:
 
 
 def regenerate_blog_json() -> None:
-    """Rewrite backend/data/knowledge/blog.json from content.db so run_ingest() stays current."""
+    """Rewrite the runtime blog.json from content.db so run_ingest() stays current."""
     posts = list_blog_posts(include_drafts=False)
     output = []
     for p in posts:
@@ -648,7 +628,7 @@ def regenerate_blog_json() -> None:
             "tags": p.get("tags", []),
             "content": body,
         })
-    _write_json_atomic(_DATA_DIR / "blog.json", output)
+    knowledge_files.write_json("blog.json", output)
     logger.info("Regenerated blog.json (%d posts)", len(output))
 
 
@@ -660,7 +640,7 @@ def sync_quotes_json_to_db() -> None:
     so new quotes would otherwise be silently erased by regenerate_quotes_json()
     (which writes from content.db, not from the JSON file). This bridges the gap.
     """
-    path = _DATA_DIR / "quotes.json"
+    path = knowledge_files.KNOWLEDGE_DIR / "quotes.json"
     if not path.exists():
         return
     quotes = json.loads(path.read_text())
@@ -699,7 +679,7 @@ def sync_lab_json_to_db() -> None:
     Mirrors the blog sync: insert new, mark existing, delete stale MDX entries.
     API-created entries (source='api') are never touched here.
     """
-    path = _DATA_DIR / "lab.json"
+    path = knowledge_files.KNOWLEDGE_DIR / "lab.json"
     if not path.exists():
         return
     entries = json.loads(path.read_text())
@@ -767,7 +747,7 @@ def sync_lab_json_to_db() -> None:
 
 
 def regenerate_lab_json() -> None:
-    """Rewrite backend/data/knowledge/lab.json from content.db."""
+    """Rewrite the runtime lab.json from content.db."""
     entries = list_lab_entries()
     output = []
     for e in entries:
@@ -783,12 +763,12 @@ def regenerate_lab_json() -> None:
             "links": e.get("links", []),
             "content": body,
         })
-    _write_json_atomic(_DATA_DIR / "lab.json", output)
+    knowledge_files.write_json("lab.json", output)
     logger.info("Regenerated lab.json (%d entries)", len(output))
 
 
 def regenerate_quotes_json() -> None:
-    """Rewrite backend/data/knowledge/quotes.json from content.db."""
+    """Rewrite the runtime quotes.json from content.db."""
     quotes = list_quotes()
     output = []
     for q in quotes:
@@ -802,5 +782,5 @@ def regenerate_quotes_json() -> None:
             "featured": bool(q.get("featured")),
             "addedAt": q.get("added_at", ""),
         })
-    _write_json_atomic(_DATA_DIR / "quotes.json", output)
+    knowledge_files.write_json("quotes.json", output)
     logger.info("Regenerated quotes.json (%d quotes)", len(output))

@@ -4,7 +4,8 @@ import { useRouter } from "next/navigation";
 import { useCallback, useState } from "react";
 import GoogleIdentityButton from "@/components/ui/GoogleIdentityButton";
 import { useGVAuth } from "@/components/gradevitian/GVAuthProvider";
-import { useGvBase } from "@/lib/gradevitian/useGvBase";
+import { useSubsiteBase } from "@/lib/subsite";
+import { GV_SITE } from "@/lib/gradevitian/seo";
 import { GOOGLE_CLIENT_ID } from "@/lib/google";
 
 /** "Continue with Google" for gradeVITian.
@@ -26,7 +27,7 @@ export default function GoogleSignInButton({
 }) {
   const { loginWithGoogle } = useGVAuth();
   const router = useRouter();
-  const base = useGvBase();
+  const base = useSubsiteBase(GV_SITE);
   const [busy, setBusy] = useState(false);
 
   const redeem = useCallback(

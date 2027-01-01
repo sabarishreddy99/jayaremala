@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import type { Subsite } from "@/lib/subsite";
 
 /**
  * gradeVITian SEO helpers — one place for canonical URLs, per-page metadata
@@ -10,6 +11,8 @@ import type { Metadata } from "next";
  */
 
 export const GV_URL = "https://gradevitian.jayaremala.com";
+/** Where the app is mounted in the export, and the subdomain that serves it at the root. */
+export const GV_SITE: Subsite = { prefix: "/gradevitian", origin: GV_URL };
 /**
  * Site title, kept under ~60 characters so Google shows it whole: brand first
  * (it's the query most visitors actually type), then the two head keywords.

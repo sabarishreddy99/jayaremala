@@ -2,13 +2,14 @@
 
 import { useState } from "react";
 import { estimateCGPA, type CalcResult } from "@/lib/gradevitian/calc";
+import { estimatorForm } from "@/lib/gradevitian/calcInput";
 import { Button, Card, Field, Input } from "@/components/gradevitian/ui";
 import GVResultModal from "@/components/gradevitian/GVResultModal";
 import SaveCalcButton from "@/components/gradevitian/SaveCalcButton";
 import { usePersistentCalc } from "@/lib/gradevitian/usePersistentCalc";
 
 export default function CgpaEstimator() {
-  const [v, setV] = usePersistentCalc("cgpa_estimator", { target: "", current: "", creditsCompleted: "", creditsTaken: "" });
+  const [v, setV] = usePersistentCalc("cgpa_estimator", estimatorForm);
   const [result, setResult] = useState<CalcResult | null>(null);
   const num = (k: keyof typeof v) => (v[k] === "" ? 0 : Number(v[k]));
 
@@ -27,7 +28,7 @@ export default function CgpaEstimator() {
         <Button onClick={() => setResult(estimateCGPA({ target: num("target"), current: num("current"), creditsCompleted: num("creditsCompleted"), creditsTaken: num("creditsTaken") }))}>
           Estimate
         </Button>
-        <Button variant="ghost" onClick={() => { setV({ target: "", current: "", creditsCompleted: "", creditsTaken: "" }); setResult(null); }}>Reset</Button>
+        <Button variant="ghost" onClick={() => { setV(estimatorForm.empty()); setResult(null); }}>Reset</Button>
         {result?.value != null && <SaveCalcButton calcType="cgpa_estimator" payload={v} result={result.message} />}
       </div>
       <GVResultModal result={result} onClose={() => setResult(null)}>

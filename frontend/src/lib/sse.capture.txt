@@ -1,0 +1,36 @@
+data: {"token": "Yes, Jaya is "}
+
+data: {"token": "currently open to "}
+
+data: {"token": "new full-time opportunities "}
+
+data: {"token": "in AI/ML infrastructure, "}
+
+data: {"token": "distributed systems, or "}
+
+data: {"token": "full-stack engineering roles. "}
+
+data: {"token": "He is based "}
+
+data: {"token": "in Dallas, TX "}
+
+data: {"token": "and is open "}
+
+data: {"token": "to remote or "}
+
+data: {"token": "hybrid positions. \n\nYou "}
+
+data: {"token": "can check out "}
+
+data: {"token": "his professional journey "}
+
+data: {"token": "on his [experience](/experience) "}
+
+data: {"token": "page or [book "}
+
+data: {"token": "a call with "}
+
+data: {"token": "him directly](https://calendar.app.google/iepYLuvUV2AvAbQc9)."}
+
+data: {"done": true, "sources": ["profile:profile_availability", "faq:faq_preview_is_jaya_open_to_new_roles", "faq:faq_who", "testimonial:testimonial_keerthana_s_20220427"], "model": "gemini:gemini-2.5-flash", "trace": [{"stage": "cache", "ms": 109.8}], "latency_ms": 109, "cached": true}
+

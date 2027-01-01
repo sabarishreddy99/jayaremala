@@ -7,6 +7,7 @@ import {
   type CalcResult,
   type GradePredictorInput,
 } from "@/lib/gradevitian/calc";
+import { gradePredictorForm, weightageForm } from "@/lib/gradevitian/calcInput";
 import { Button, Card, Field, Input, Segmented, Select } from "@/components/gradevitian/ui";
 import GVResultModal from "@/components/gradevitian/GVResultModal";
 import SaveCalcButton from "@/components/gradevitian/SaveCalcButton";
@@ -14,12 +15,6 @@ import { usePersistentCalc } from "@/lib/gradevitian/usePersistentCalc";
 
 type NumStr = number | "";
 const numOpts = (n: number) => Array.from({ length: n + 1 }, (_, i) => i);
-
-const blank: GradePredictorInput = {
-  courseCredits: 0, theoryCredits: 0, labCredits: 0, jcompCredits: 0,
-  cat1: "", cat2: "", da1: "", da2: "", da3: "", fat: "", additionalLearning: "",
-  labInternal: "", labFat: "", review1: "", review2: "", review3: "",
-};
 
 export default function GradePredictor() {
   const [tab, setTab] = useState<"grade" | "weightage">("grade");
@@ -41,7 +36,7 @@ export default function GradePredictor() {
 }
 
 function Grade() {
-  const [v, setV] = usePersistentCalc<GradePredictorInput>("grade_predictor", blank);
+  const [v, setV] = usePersistentCalc("grade_predictor", gradePredictorForm);
   const [result, setResult] = useState<CalcResult | null>(null);
   const set = (patch: Partial<GradePredictorInput>) => setV((p) => ({ ...p, ...patch }));
   const numField = (e: React.ChangeEvent<HTMLInputElement>): NumStr =>
@@ -106,7 +101,7 @@ function Grade() {
 
       <div className="mt-5 flex flex-wrap gap-3">
         <Button onClick={() => setResult(predictGrade(v))}>Predict grade</Button>
-        <Button variant="ghost" onClick={() => { setV(blank); setResult(null); }}>Reset</Button>
+        <Button variant="ghost" onClick={() => { setV(gradePredictorForm.empty()); setResult(null); }}>Reset</Button>
         {result?.value != null && <SaveCalcButton calcType="grade_predictor" payload={{ ...v }} result={`${result.message}, ${result.detail ?? ""}`} />}
       </div>
       <GVResultModal result={result} onClose={() => setResult(null)}>
@@ -126,7 +121,7 @@ function Section({ title, children }: { title: string; children: React.ReactNode
 }
 
 function Weightage() {
-  const [v, setV] = usePersistentCalc("weightage", { maxOriginal: "", maxWeightage: "", obtained: "" });
+  const [v, setV] = usePersistentCalc("weightage", weightageForm);
   const [result, setResult] = useState<CalcResult | null>(null);
   return (
     <>
@@ -138,7 +133,7 @@ function Weightage() {
       </div>
       <div className="mt-5 flex flex-wrap gap-3">
         <Button onClick={() => setResult(convertWeightage(Number(v.maxOriginal) || 0, Number(v.maxWeightage) || 0, Number(v.obtained) || 0))}>Convert</Button>
-        <Button variant="ghost" onClick={() => { setV({ maxOriginal: "", maxWeightage: "", obtained: "" }); setResult(null); }}>Reset</Button>
+        <Button variant="ghost" onClick={() => { setV(weightageForm.empty()); setResult(null); }}>Reset</Button>
         {result?.value != null && <SaveCalcButton calcType="weightage" payload={v} result={result.message} />}
       </div>
       <GVResultModal result={result} onClose={() => setResult(null)}>

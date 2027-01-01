@@ -21,6 +21,9 @@ import logging
 import secrets
 import time
 
+from fastapi import Depends, HTTPException
+from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
+
 # Same compact base64url codec the gradeVITian tokens use — one implementation.
 from app.core.gv_auth import _b64d, _b64e
 
@@ -105,6 +108,18 @@ def is_valid_admin_credential(token: str) -> bool:
     return verify_admin_token(token) is not None
 
 
+bearer = HTTPBearer(auto_error=False)
+
+
+def require_admin(creds: HTTPAuthorizationCredentials | None = Depends(bearer)) -> None:
+    """FastAPI dependency guarding every admin-only route across the API (admin,
+    content, stats, gradeVITian). Accepts either credential."""
+    if not admin_auth_configured():
+        raise HTTPException(status_code=403, detail="Admin endpoint disabled")
+    if creds is None or not is_valid_admin_credential(creds.credentials):
+        raise HTTPException(status_code=401, detail="Invalid token")
+
+
 def sign_in_with_google(credential: str) -> dict:
     """Verify a Google ID token and mint an admin session for it.
 
@@ -112,7 +127,6 @@ def sign_in_with_google(credential: str) -> dict:
     allow-list — the common case of signing in with the wrong profile, which
     deserves a clearer message than "invalid token".
     """
-    from fastapi import HTTPException
     from app.core.gv_auth import verify_google_credential
 
     if not google_sign_in_enabled():

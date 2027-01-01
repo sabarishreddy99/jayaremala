@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from "react";
 import { useGVAuth } from "@/components/gradevitian/GVAuthProvider";
-import { apiAddComment, apiListComments, type GVComment } from "@/lib/gradevitian/auth";
+import { apiAddComment, apiListComments, parseServerTime, type GVComment } from "@/lib/gradevitian/auth";
 import { Button, Card, Field, Input } from "@/components/gradevitian/ui";
 
 export default function CommentsWall() {
@@ -78,7 +78,7 @@ export default function CommentsWall() {
             <Card key={c.id} className="p-4">
               <div className="flex items-center justify-between gap-2">
                 <p className="font-semibold text-fg">{c.name}</p>
-                <p className="text-xs text-fg-subtle">{new Date(c.created_at).toLocaleDateString()}</p>
+                <p className="text-xs text-fg-subtle">{parseServerTime(c.created_at).toLocaleDateString()}</p>
               </div>
               <p className="mt-1 text-sm text-fg-muted">{c.body}</p>
             </Card>

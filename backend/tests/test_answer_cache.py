@@ -19,6 +19,7 @@ from slowapi.middleware import SlowAPIMiddleware
 from app.core.limiter import limiter
 from app.core.settings import settings
 from app.db import answer_cache as cache
+from app.llm import chain
 from app.routers import ai
 
 V1 = "kb-v1"
@@ -168,7 +169,7 @@ def test_chat_miss_generates_then_second_ask_is_cached(client, stub_ai, monkeypa
         if used is not None:
             used.append("groq:llama")
         return " Live answer. "
-    monkeypatch.setattr(ai, "_generate", fake_generate)
+    monkeypatch.setattr(chain, "generate", fake_generate)
 
     first = client.post("/ai/chat", json={"message": "What powers Avocado?"}).json()
     second = client.post("/ai/chat", json={"message": "what powers avocado"}).json()
@@ -192,7 +193,7 @@ def test_prewarm_is_idempotent_and_stops_at_quota(stub_ai, monkeypatch):
             raise RuntimeError("429 RESOURCE_EXHAUSTED")
         generated.append(prompt)
         return "answer"
-    monkeypatch.setattr(ai, "_generate", fake_generate)
+    monkeypatch.setattr(chain, "generate", fake_generate)
 
     assert ai.prewarm_starter_answers() == {"generated": 2, "cached": 0}
     assert cache.has("Default question one?", None, V1)

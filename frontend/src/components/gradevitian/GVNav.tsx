@@ -8,6 +8,8 @@ import GVSearchModal from "@/components/gradevitian/GVSearchModal";
 import GVInstall from "@/components/gradevitian/GVInstall";
 import { useGVAuth } from "@/components/gradevitian/GVAuthProvider";
 import { GV_GROUPS as groups } from "@/lib/gradevitian/nav";
+import { GV_SITE } from "@/lib/gradevitian/seo";
+import { stripPrefix } from "@/lib/subsite";
 
 const ic = {
   width: 16, height: 16, viewBox: "0 0 24 24", fill: "none",
@@ -70,8 +72,8 @@ export default function GVNav() {
   const [spot, setSpot] = useState({ left: 0, width: 0, opacity: 0 });
 
   // Normalize trailing slashes + the /gradevitian path-form prefix.
-  const cur = (pathname || "/").replace(/\/+$/, "") || "/";
-  const active = (href: string) => cur === href || cur === `/gradevitian${href}`;
+  const cur = stripPrefix(GV_SITE, pathname || "/").replace(/\/+$/, "") || "/";
+  const active = (href: string) => cur === href;
   const activeGroupIdx = groups.findIndex((g) => g.items.some((it) => active(it.href)));
 
   const openMenu = (i: number) => {

@@ -5,6 +5,9 @@ import base64
 import email.mime.text
 import logging
 from datetime import datetime, timezone
+from html import escape
+
+from app.llm import chain
 
 logger = logging.getLogger(__name__)
 
@@ -71,6 +74,25 @@ def send_visitor_intro(
     raw = base64.urlsafe_b64encode(msg.as_bytes()).decode()
     service.users().messages().send(userId="me", body={"raw": raw}).execute()
     logger.info("Lead-capture email sent to %s for %s %s @ %s", recipient, persona_label, name, company)
+
+
+# ── HTML email rendering ─────────────────────────────────────────────────────
+
+class _Rendered(str):
+    """HTML that render_email produced, so nesting it in another template keeps it markup."""
+
+
+def render_email(template: str, **ctx: object) -> str:
+    """Fill an HTML email template, escaping every value so visitor, user and LLM text
+    arrives as text. Only render_email's own output is inserted as is; a list value
+    is its items, each by the same rule, joined."""
+    def fill(value: object) -> str:
+        if isinstance(value, _Rendered):
+            return value
+        if isinstance(value, list):
+            return "".join(fill(v) for v in value)
+        return escape(str(value))
+    return _Rendered(template.format(**{k: fill(v) for k, v in ctx.items()}))
 
 
 # ── gradeVITian transactional email ───────────────────────────────────────────
@@ -151,8 +173,6 @@ def summarize_signals(signals: list[dict]) -> dict:
             "summary_text": "",
         }
 
-    from app.routers.ai import _generate
-
     snippets_text = "\n".join(
         f"- From: {s['sender']} | Subject: {s['subject']} | Snippet: {s['snippet'][:150]}"
         for s in signals[:15]
@@ -169,7 +189,7 @@ def summarize_signals(signals: list[dict]) -> dict:
     )
 
     try:
-        raw = _generate("", prompt)
+        raw = chain.generate("", prompt)
         import json
         import re
         # Extract JSON from response (Gemini sometimes wraps in ```json)

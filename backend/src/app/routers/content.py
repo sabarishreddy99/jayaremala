@@ -16,9 +16,9 @@ from fastapi.security import HTTPAuthorizationCredentials
 from pydantic import BaseModel, field_validator
 
 from app.core import admin_auth
+from app.core.admin_auth import bearer, require_admin
 from app.db import content as content_db
 from app.rag.ingest import remove_docs_by_id, remove_entity_docs, run_ingest
-from app.routers.admin import _bearer, _require_token
 
 logger = logging.getLogger(__name__)
 
@@ -180,14 +180,14 @@ def list_blog_posts() -> list[dict]:
     return content_db.list_blog_posts(include_drafts=False)
 
 
-@router.get("/blog/drafts", dependencies=[Depends(_require_token)])
+@router.get("/blog/drafts", dependencies=[Depends(require_admin)])
 def list_blog_drafts() -> list[dict]:
     return content_db.list_blog_posts(include_drafts=True)
 
 
 @router.get("/blog/{slug}")
 def get_blog_post(
-    slug: str, creds: HTTPAuthorizationCredentials | None = Depends(_bearer),
+    slug: str, creds: HTTPAuthorizationCredentials | None = Depends(bearer),
 ) -> dict:
     """A draft is visible only to an admin credential; to everyone else it does
     not exist (404, not 403, so a draft's slug is not confirmed either)."""
@@ -198,7 +198,7 @@ def get_blog_post(
     return post
 
 
-@router.post("/blog", status_code=201, dependencies=[Depends(_require_token)])
+@router.post("/blog", status_code=201, dependencies=[Depends(require_admin)])
 def create_blog_post(body: BlogPostIn, background_tasks: BackgroundTasks) -> dict:
     if content_db.get_blog_post(body.slug):
         raise HTTPException(status_code=409, detail="Slug already exists")
@@ -207,7 +207,7 @@ def create_blog_post(body: BlogPostIn, background_tasks: BackgroundTasks) -> dic
     return result
 
 
-@router.put("/blog/{slug}", dependencies=[Depends(_require_token)])
+@router.put("/blog/{slug}", dependencies=[Depends(require_admin)])
 def update_blog_post(slug: str, body: BlogPostIn, background_tasks: BackgroundTasks) -> dict:
     _refuse_if_mdx(content_db.get_blog_post(slug), "post")
     result = content_db.update_blog_post(slug, body.model_dump())
@@ -217,7 +217,7 @@ def update_blog_post(slug: str, body: BlogPostIn, background_tasks: BackgroundTa
     return result
 
 
-@router.delete("/blog/{slug}", status_code=204, dependencies=[Depends(_require_token)])
+@router.delete("/blog/{slug}", status_code=204, dependencies=[Depends(require_admin)])
 def delete_blog_post(slug: str, background_tasks: BackgroundTasks) -> None:
     _refuse_if_mdx(content_db.get_blog_post(slug), "post")
     if not content_db.delete_blog_post(slug):
@@ -247,7 +247,7 @@ def get_lab_entry(slug: str) -> dict:
     return entry
 
 
-@router.post("/lab", status_code=201, dependencies=[Depends(_require_token)])
+@router.post("/lab", status_code=201, dependencies=[Depends(require_admin)])
 def create_lab_entry(body: LabEntryIn, background_tasks: BackgroundTasks) -> dict:
     if content_db.get_lab_entry(body.slug):
         raise HTTPException(status_code=409, detail="Slug already exists")
@@ -256,7 +256,7 @@ def create_lab_entry(body: LabEntryIn, background_tasks: BackgroundTasks) -> dic
     return result
 
 
-@router.put("/lab/{slug}", dependencies=[Depends(_require_token)])
+@router.put("/lab/{slug}", dependencies=[Depends(require_admin)])
 def update_lab_entry(slug: str, body: LabEntryIn, background_tasks: BackgroundTasks) -> dict:
     _refuse_if_mdx(content_db.get_lab_entry(slug), "lab entry")
     result = content_db.update_lab_entry(slug, body.model_dump())
@@ -266,7 +266,7 @@ def update_lab_entry(slug: str, body: LabEntryIn, background_tasks: BackgroundTa
     return result
 
 
-@router.delete("/lab/{slug}", status_code=204, dependencies=[Depends(_require_token)])
+@router.delete("/lab/{slug}", status_code=204, dependencies=[Depends(require_admin)])
 def delete_lab_entry(slug: str, background_tasks: BackgroundTasks) -> None:
     _refuse_if_mdx(content_db.get_lab_entry(slug), "lab entry")
     if not content_db.delete_lab_entry(slug):
@@ -292,7 +292,7 @@ def get_quote(quote_id: str) -> dict:
     return q
 
 
-@router.post("/quotes", status_code=201, dependencies=[Depends(_require_token)])
+@router.post("/quotes", status_code=201, dependencies=[Depends(require_admin)])
 def create_quote(body: QuoteIn, background_tasks: BackgroundTasks) -> dict:
     if content_db.get_quote(body.quote_id):
         raise HTTPException(status_code=409, detail="quote_id already exists")
@@ -301,7 +301,7 @@ def create_quote(body: QuoteIn, background_tasks: BackgroundTasks) -> dict:
     return result
 
 
-@router.put("/quotes/{quote_id}", dependencies=[Depends(_require_token)])
+@router.put("/quotes/{quote_id}", dependencies=[Depends(require_admin)])
 def update_quote(quote_id: str, body: QuoteIn, background_tasks: BackgroundTasks) -> dict:
     result = content_db.update_quote(quote_id, body.model_dump())
     if not result:
@@ -310,7 +310,7 @@ def update_quote(quote_id: str, body: QuoteIn, background_tasks: BackgroundTasks
     return result
 
 
-@router.delete("/quotes/{quote_id}", status_code=204, dependencies=[Depends(_require_token)])
+@router.delete("/quotes/{quote_id}", status_code=204, dependencies=[Depends(require_admin)])
 def delete_quote(quote_id: str, background_tasks: BackgroundTasks) -> None:
     if not content_db.delete_quote(quote_id):
         raise HTTPException(status_code=404, detail="Quote not found")

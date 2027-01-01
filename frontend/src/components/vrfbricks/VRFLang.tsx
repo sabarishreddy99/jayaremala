@@ -31,7 +31,7 @@ export function VRFLangProvider({ children }: { children: React.ReactNode }) {
   const [lang, setLangState] = useState<Lang>("en");
 
   useEffect(() => {
-    // Deferred off the synchronous effect body, same as lib/gradevitian/useGvBase:
+    // Deferred off the synchronous effect body, same as useSubsiteBase in lib/subsite:
     // restoring a saved preference is a one-shot read from an external store, and
     // setting state inline here is the cascading-render pattern the lint rule
     // (rightly) rejects. A microtask's delay is invisible.

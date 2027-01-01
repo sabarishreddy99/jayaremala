@@ -8,13 +8,12 @@ from __future__ import annotations
 import logging
 import re
 from datetime import datetime, timedelta, timezone
-from html import escape
 from typing import Any
 
 from fastapi import APIRouter, Depends, HTTPException, Request
-from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
 from pydantic import BaseModel, EmailStr, Field
 
+from app.core.admin_auth import require_admin
 from app.core.gv_auth import (
     create_token,
     current_user,
@@ -28,6 +27,8 @@ from app.core.gv_auth import (
 from app.core.gv_moderation import moderate
 from app.core.limiter import limiter
 from app.db import gradevitian as gv
+from app.integrations.gmail import render_email
+from app.llm import chain
 
 logger = logging.getLogger(__name__)
 
@@ -35,18 +36,6 @@ router = APIRouter(prefix="/gv", tags=["gradevitian"])
 
 # No `@`, so a username can never be spelled like someone else's email.
 _USERNAME_RE = re.compile(r"^[a-zA-Z0-9._]+$")
-
-_bearer = HTTPBearer(auto_error=False)
-
-
-def _require_admin(creds: HTTPAuthorizationCredentials | None = Depends(_bearer)) -> None:
-    """Guards the comment-moderation queue with the same credentials as /admin/* —
-    a Google admin session or the static ADMIN_TOKEN."""
-    from app.core import admin_auth
-    if not admin_auth.admin_auth_configured():
-        raise HTTPException(status_code=403, detail="Admin endpoint disabled")
-    if creds is None or not admin_auth.is_valid_admin_credential(creds.credentials):
-        raise HTTPException(status_code=401, detail="Invalid token")
 
 
 # ── Schemas ───────────────────────────────────────────────────────────────────
@@ -265,7 +254,7 @@ def gv_stats() -> dict:
     return gv.get_counts()
 
 
-@router.get("/admin/metrics", dependencies=[Depends(_require_admin)])
+@router.get("/admin/metrics", dependencies=[Depends(require_admin)])
 def gv_admin_metrics() -> dict:
     """Admin: aggregate gradeVITian usage metrics (users, saved calcs, comments, engagement)."""
     return gv.get_admin_metrics()
@@ -300,13 +289,13 @@ def add_comment(body: CommentRequest, request: Request, user: dict | None = Depe
     return {"published": published, "comment": comment if published else None}
 
 
-@router.get("/comments/review", dependencies=[Depends(_require_admin)])
+@router.get("/comments/review", dependencies=[Depends(require_admin)])
 def review_comments(status: str | None = None) -> dict:
     """Admin: list held/blocked comments (default: everything not approved)."""
     return {"comments": gv.list_comments_for_review(status)}
 
 
-@router.post("/comments/{comment_id}/moderate", dependencies=[Depends(_require_admin)])
+@router.post("/comments/{comment_id}/moderate", dependencies=[Depends(require_admin)])
 def moderate_comment(comment_id: int, body: ModerateRequest) -> dict:
     if body.status not in ("approved", "pending", "rejected"):
         raise HTTPException(status_code=400, detail="Invalid status")
@@ -396,9 +385,8 @@ def ask_rulebook(body: AskRequest, user: dict = Depends(current_user)) -> dict:
         from app.core.settings import settings
         if not settings.google_api_key:
             return {"answer": _extractive(), "sources": sources, "grounded": False, "remaining": remaining}
-        from app.routers.ai import _generate
         prompt = f"Regulation excerpts:\n{excerpts}\n\nStudent question: {body.question}\n\nAnswer:"
-        answer = _generate(_RULEBOOK_SYSTEM, prompt).strip()
+        answer = chain.generate(_RULEBOOK_SYSTEM, prompt).strip()
         if not answer:
             answer = _extractive()
         return {"answer": answer, "sources": sources, "grounded": True, "remaining": remaining}
@@ -429,7 +417,7 @@ def _send_welcome_email(user: dict) -> None:
         send_gradevitian_email(
             user["email"],
             "Welcome to gradeVITian — Happy Learning!",
-            _WELCOME_HTML.format(name=escape(user["name"])),
+            render_email(_WELCOME_HTML, name=user["name"]),
         )
     except Exception as exc:
         logger.warning("welcome email skipped: %s", exc)
@@ -442,7 +430,7 @@ def _send_referral_email(email: str) -> bool:
         send_gradevitian_email(
             email,
             "A fellow VITian thinks you'll love gradeVITian",
-            _REFER_HTML.format(url=settings.gv_base_url.rstrip("/")),
+            render_email(_REFER_HTML, url=settings.gv_base_url.rstrip("/")),
         )
         return True
     except Exception as exc:
@@ -458,7 +446,7 @@ def _send_reset_email(email: str, name: str, raw_token: str) -> None:
         send_gradevitian_email(
             email,
             "Reset your gradeVITian password",
-            _RESET_HTML.format(name=escape(name), link=link),
+            render_email(_RESET_HTML, name=name, link=link),
         )
     except Exception as exc:
         logger.warning("reset email skipped: %s", exc)

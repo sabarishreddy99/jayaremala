@@ -7,14 +7,16 @@ from __future__ import annotations
 
 import json
 import threading
+from pathlib import Path
 
 import pytest
 from fastapi import FastAPI
 from fastapi.testclient import TestClient
 from starlette.requests import Request
 
-from app.core import admin_auth
+from app.core import admin_auth, knowledge_files
 from app.core.limiter import client_ip
+from app.core.settings import settings
 from app.db import content as content_db
 from app.rag import store
 from app.routers import blog as blog_router
@@ -24,7 +26,7 @@ from app.routers import content as content_router
 @pytest.fixture
 def db(tmp_path, monkeypatch):
     monkeypatch.setattr(content_db, "_db_path", lambda: tmp_path / "content.db")
-    monkeypatch.setattr(content_db, "_DATA_DIR", tmp_path)
+    monkeypatch.setattr(knowledge_files, "KNOWLEDGE_DIR", tmp_path)
     for name in ("blog", "lab", "quotes"):
         (tmp_path / f"{name}.json").write_text("[]")
     content_db.init_db()
@@ -102,8 +104,9 @@ def test_regenerated_json_is_complete_and_leaves_no_temp_files(db):
 
     content_db.regenerate_blog_json()
 
-    assert [p["slug"] for p in json.loads((db / "blog.json").read_text())] == ["one"]
-    assert not list(db.glob(".*.tmp"))
+    runtime = Path(settings.runtime_data_dir)
+    assert [p["slug"] for p in json.loads((runtime / "blog.json").read_text())] == ["one"]
+    assert not list(runtime.glob(".*.tmp"))
 
 
 # ── analytics ─────────────────────────────────────────────────────────────────

@@ -26,6 +26,10 @@ class Settings(BaseSettings):
     analytics_db_path: str = "./chroma_db/analytics.db"
     content_db_path: str = "./chroma_db/content.db"
     chroma_db_path: str = "./chroma_db"
+    # Files the backend writes at runtime (knowledge JSON regenerated from
+    # content.db, the Drive resume, the inbox digest). Kept out of the committed
+    # data/knowledge/, which stays read-only. Set to /data/runtime in prod.
+    runtime_data_dir: str = "./runtime"
     # Avocado answer cache — first-turn answers reused until the knowledge base
     # changes, so repeat questions (and the starter prompts) cost no LLM call.
     # Empty = beside the vector store (CHROMA_DB_PATH/answer_cache.db), so prod

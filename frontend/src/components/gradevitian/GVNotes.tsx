@@ -2,6 +2,7 @@
 
 import { useGVAuth } from "@/components/gradevitian/GVAuthProvider";
 import { usePersistentCalc } from "@/lib/gradevitian/usePersistentCalc";
+import { notesForm } from "@/lib/gradevitian/calcInput";
 import { Field } from "@/components/gradevitian/ui";
 
 const QUOTES = [
@@ -21,7 +22,7 @@ const textareaCls =
  *  (reuses the calc-state store under the "notes" key). Logged-in users only. */
 export default function GVNotes() {
   const { user } = useGVAuth();
-  const [v, setV] = usePersistentCalc("notes", { goal: "", notes: "" });
+  const [v, setV] = usePersistentCalc("notes", notesForm);
 
   if (!user) return null;
   const firstName = user.name.split(" ")[0];

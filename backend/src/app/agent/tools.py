@@ -16,15 +16,14 @@ from __future__ import annotations
 
 import json
 from dataclasses import dataclass, field
-from pathlib import Path
 from typing import Any, Callable
 
-DATA_DIR = Path(__file__).parents[3] / "data" / "knowledge"
+from app.core import knowledge_files
 
 
 def _load(name: str) -> Any:
     try:
-        return json.loads((DATA_DIR / f"{name}.json").read_text())
+        return json.loads(knowledge_files.path(f"{name}.json").read_text())
     except Exception:
         return None
 
@@ -33,19 +32,10 @@ def _load(name: str) -> Any:
 
 def _search_knowledge(query: str, limit: int = 5) -> list[dict]:
     """Run the same hybrid retrieval pipeline the chatbot uses, synchronously."""
-    from app.rag import graph as rag_graph
-    from app.rag import store as rag_store
+    from app.rag import pipeline
 
     queries = [query, f"{query} Jaya Sabarish Reddy Remala"]
-    dense = rag_store.query_batch(queries, n_per_query=6)
-    bm25 = rag_store.bm25_query(query, n_results=15)
-    merged = rag_store.rrf_merge(dense, bm25, k=60, top_n=20)
-    top = rag_store.rerank_cross_encoder(query, merged, top_n=max(1, min(limit, 8)))
-    extras = rag_graph.expand_context(
-        retrieved_ids=[c["id"] for c in top], rrf_pool=merged, max_expansion=1
-    )
-    if extras:
-        top = top + extras
+    top = pipeline.retrieve(queries, query, max(1, min(limit, 8)))
     return [{"type": c["type"], "id": c["id"], "text": c["text"]} for c in top]
 
 

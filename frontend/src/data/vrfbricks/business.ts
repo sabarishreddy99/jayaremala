@@ -253,6 +253,16 @@ interface Pending<V> {
   value: V | null;
 }
 
+/**
+ * A promise or practice the copy states about the yard that neither this file
+ * nor the original site records. There is no value to fill in: once the owner
+ * says it is true, flip the flag and the sentence renders (copy.ts skips it
+ * until then rather than rewording it).
+ */
+interface Claim {
+  confirmed: boolean;
+}
+
 export const NEEDS_CONFIRMATION: {
   pricing: Pending<Record<string, number>>;
   capacity: Pending<string>;
@@ -263,6 +273,13 @@ export const NEEDS_CONFIRMATION: {
   projects: Pending<{ name: string; where: string }[]>;
   googleBusinessProfile: Pending<string>;
   geo: Pending<{ lat: number; lng: number }>;
+  districtWideDelivery: Claim;
+  sameDayPrice: Claim;
+  deliveredPrice: Claim;
+  makeItRight: Claim;
+  breakageSortedAtLoading: Claim;
+  loadingHelp: Claim;
+  gypsumInMix: Claim;
 } = {
   /** Current price per piece for each brick. Quotes are per-enquiry for now. */
   pricing: { confirmed: false, value: null },
@@ -289,7 +306,37 @@ export const NEEDS_CONFIRMATION: {
    * also produces it.
    */
   geo: { confirmed: false, value: null },
+
+  // ── Claims in the copy (see `Claim`). Each comment is the question to ask. ──
+  /**
+   * Do you deliver anywhere in SPSR Nellore district? Gates "delivery across the
+   * district" in the site description, "and Nellore District" in the delivery
+   * page title and keywords, and `areaServed` in the LocalBusiness JSON-LD.
+   */
+  districtWideDelivery: { confirmed: false },
+  /** Does a buyer who sends size, quantity and village get a price the same day? */
+  sameDayPrice: { confirmed: false },
+  /**
+   * Is the quote one delivered price with the freight included, fixed before the
+   * truck leaves, with nothing added afterwards?
+   */
+  deliveredPrice: { confirmed: false },
+  /** If a load arrives under-cured or badly broken, do you make it right? */
+  makeItRight: { confirmed: false },
+  /** Are chipped bricks sorted out at loading rather than counted into the load? */
+  breakageSortedAtLoading: { confirmed: false },
+  /** Is loading help available at the yard for buyers who pick up themselves? */
+  loadingHelp: { confirmed: false },
+  /** Does the mix contain gypsum (as well as fly ash, cement and stone dust)? */
+  gypsumInMix: { confirmed: false },
 };
+
+export type Gate = keyof typeof NEEDS_CONFIRMATION;
+
+/** True once the owner has confirmed every named entry. */
+export function confirmed(...gates: Gate[]): boolean {
+  return gates.every((g) => NEEDS_CONFIRMATION[g].confirmed);
+}
 
 /**
  * The map shown on the Visit page.

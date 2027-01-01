@@ -14,6 +14,7 @@ from slowapi.middleware import SlowAPIMiddleware
 
 from app.core.limiter import limiter
 from app.integrations import gmail
+from app.llm import chain
 from app.routers import ai, stats
 
 
@@ -30,7 +31,7 @@ def _fresh_limits():
 def client(monkeypatch):
     monkeypatch.setattr(ai, "_cacheable", lambda req: False)
     monkeypatch.setattr(ai, "_simple_rag", lambda req: ("PROMPT", ["profile:p"]))
-    monkeypatch.setattr(ai, "_generate", lambda system, prompt, used=None: "An answer.")
+    monkeypatch.setattr(chain, "generate", lambda system, prompt, used=None: "An answer.")
     monkeypatch.setattr(ai.analytics, "record_feedback", lambda *a, **k: None)
     monkeypatch.setattr(ai.analytics, "record_lead_capture", lambda *a, **k: None)
     monkeypatch.setattr(gmail, "send_visitor_intro", lambda *a, **k: None)

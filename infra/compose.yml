@@ -34,10 +34,16 @@ services:
       - ../.env
     ports:
       - "3000:3000"
+    # Recreate the repo layout under /repo: the predev hook's ../scripts need
+    # backend/data/ (read and written, like a host `npm run dev`) and .git.
+    # frontend/Dockerfile sets WORKDIR /repo/frontend.
     volumes:
-      - ../frontend:/app
+      - ../frontend:/repo/frontend
+      - ../scripts:/repo/scripts:ro
+      - ../backend/data:/repo/backend/data
+      - ../.git:/repo/.git:ro
       # Anonymous volume keeps the image's node_modules from being shadowed by
       # the bind mount above (the host may have none, or a wrong-platform one).
-      - /app/node_modules
+      - /repo/frontend/node_modules
     depends_on:
       - backend

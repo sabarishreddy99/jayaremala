@@ -114,10 +114,7 @@ export default function VRFWhyPage() {
               />
             </div>
             <p className="mt-2.5 text-[0.8rem] text-fg-subtle">
-              {t({
-                en: "Red clay brickwork. Illustrative photograph, not our product.",
-                te: "ఎర్ర మట్టి ఇటుక పని. ఉదాహరణ చిత్రం, మా ఉత్పత్తి కాదు.",
-              })}
+              {t(COPY.photos.clay)}
             </p>
           </ScrollReveal>
           <ScrollReveal delay={90} className="lg:col-span-7">

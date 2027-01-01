@@ -2,6 +2,9 @@
 
 import { useEffect, useRef, useState } from "react";
 import { takePendingWrite } from "@/lib/admin/openInWriter";
+import { buildFrontmatter, mdxToHTML, parseFrontmatter } from "@/lib/admin/mdx";
+import { github, GitHubError } from "@/lib/admin/github";
+import { getAdminToken, getPat, setPat } from "@/lib/admin/tokens";
 import { useLoadOnMount, useNow } from "@/lib/hooks";
 import { API_BASE_URL } from "@/lib/api/client";
 
@@ -21,9 +24,8 @@ type EditorTools = {
    when a GitHub PAT is set, synced to the MDX file + aggregate lab.json.
 ──────────────────────────────────────────────────────────────────────────── */
 
-const GITHUB_REPO = "https://api.github.com/repos/sabarishreddy99/jayaremala/contents";
-const GITHUB_LAB_MDX_BASE = `${GITHUB_REPO}/frontend/src/content/lab`;
-const GITHUB_LAB_JSON = `${GITHUB_REPO}/backend/data/knowledge/lab.json`;
+const LAB_MDX_DIR = "frontend/src/content/lab";
+const LAB_JSON = "backend/data/knowledge/lab.json";
 
 type LabStatus = "active" | "paused" | "shipped";
 
@@ -90,122 +92,9 @@ const LAB_TEMPLATES = [
 ];
 
 /* ── Helpers ─────────────────────────────────────────────────────────────── */
-function adminToken(): string {
-  return typeof window !== "undefined" ? localStorage.getItem("avocado_admin_token") ?? "" : "";
-}
 function todayISO(): string { return new Date().toISOString().slice(0, 10); }
 function slugify(title: string): string {
   return title.toLowerCase().replace(/[^a-z0-9\s-]/g, "").trim().replace(/\s+/g, "-").replace(/-+/g, "-").slice(0, 80);
-}
-
-// The preview is rendered with dangerouslySetInnerHTML, so every piece of
-// author text is escaped before it meets markup, and only web, mail and
-// relative URLs survive (browsers drop tabs and controls, so test without them).
-function escHtml(s: string): string {
-  return s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;").replace(/'/g, "&#39;");
-}
-function safeUrl(url: string): string {
-  const scheme = /^([a-z][a-z0-9+.-]*):/i.exec(url.replace(/[\u0000-\u0020]/g, ""))?.[1].toLowerCase();
-  return escHtml(scheme && !["http", "https", "mailto"].includes(scheme) ? "#" : url);
-}
-
-// One pass: each match is built from escaped parts and never scanned again.
-function inlineFmt(text: string): string {
-  const re = /!\[([^\]]*)\]\(([^)"]+?)(?:\s+"([^"]+)")?\)|\*\*(.+?)\*\*|\*(.+?)\*|`([^`]+)`|\[(.+?)\]\((.+?)\)/g;
-  let html = "";
-  let last = 0;
-  for (const m of text.matchAll(re)) {
-    const [whole, alt, src, cap, bold, em, code, label, href] = m;
-    html += escHtml(text.slice(last, m.index));
-    if (src !== undefined) html += `<img src="${safeUrl(src)}" alt="${escHtml(alt)}" style="max-width:100%;vertical-align:middle;border-radius:8px;display:inline-block" />${cap ? ` <em style="font-size:0.82em;color:#71717a">${escHtml(cap)}</em>` : ""}`;
-    else if (bold !== undefined) html += `<strong>${inlineFmt(bold)}</strong>`;
-    else if (em !== undefined) html += `<em>${inlineFmt(em)}</em>`;
-    else if (code !== undefined) html += `<code style="background:#27272a;color:#e879f9;padding:0.1em 0.35em;border-radius:4px;font-size:0.85em">${escHtml(code)}</code>`;
-    else html += `<a href="${safeUrl(href)}" style="color:#818cf8;text-decoration:underline">${inlineFmt(label)}</a>`;
-    last = m.index + whole.length;
-  }
-  return html + escHtml(text.slice(last));
-}
-
-// Approximate preview renderer — mirrors the blog one, with lab niceties
-// (```arch blocks + lab JSX components shown as labeled placeholders). The
-// real render happens via labMDXComponents on the live /lab page.
-function mdxToHTML(md: string): string {
-  const lines = md.split("\n");
-  let html = "";
-  let i = 0;
-  while (i < lines.length) {
-    const line = lines[i];
-    if (line.startsWith("```")) {
-      const lang = line.slice(3).trim().split(/[\s{]/)[0] || "plaintext";
-      const codeLines: string[] = [];
-      i++;
-      while (i < lines.length && !lines[i].startsWith("```")) {
-        codeLines.push(lines[i].replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;"));
-        i++;
-      }
-      if (lang === "arch") {
-        html += `<pre style="background:#09090b;color:#d4d4d8;padding:1em 1.2em;border-radius:0.75rem;overflow-x:auto;font-size:0.7rem;line-height:1.65;border:1px solid #27272a;margin:1em 0"><div style="font-size:9px;color:#52525b;margin-bottom:0.5em;font-family:monospace;text-transform:uppercase;letter-spacing:0.1em">architecture</div>${codeLines.join("\n")}</pre>`;
-      } else {
-        html += `<pre style="background:#f6f8fa;color:#24292e;padding:1em 1.2em;border-radius:0.75rem;overflow-x:auto;font-size:0.82em;line-height:1.6;border:1px solid #e1e4e8;margin:1em 0"><div style="font-size:9px;color:#57606a;margin-bottom:0.5em;font-family:monospace">[Shiki highlights on publish, ${escHtml(lang)} block]</div>${codeLines.join("\n")}</pre>`;
-      }
-      i++; continue;
-    }
-    if (line.startsWith("#### ")) { html += `<h4 style="font-size:0.82rem;font-weight:700;text-transform:uppercase;letter-spacing:0.06em;color:#71717a;margin:1.4em 0 0.3em">${inlineFmt(line.slice(5))}</h4>`; i++; continue; }
-    if (line.startsWith("### "))  { html += `<h3 style="font-size:1.05rem;font-weight:700;margin:1.5em 0 0.4em">${inlineFmt(line.slice(4))}</h3>`; i++; continue; }
-    if (line.startsWith("## "))   { html += `<h2 style="font-size:1.3rem;font-weight:700;margin:2em 0 0.5em;padding-bottom:0.3em;border-bottom:1px solid #3f3f46">${inlineFmt(line.slice(3))}</h2>`; i++; continue; }
-    if (line.startsWith("# "))    { html += `<h1 style="font-size:1.75rem;font-weight:800;margin:0 0 0.5em">${inlineFmt(line.slice(2))}</h1>`; i++; continue; }
-    if (line.startsWith("> "))    { html += `<blockquote style="border-left:3px solid var(--accent);padding:0.5em 1em;margin:1em 0;background:var(--accent-light);border-radius:0 0.5rem 0.5rem 0;font-style:italic"><p style="margin:0">${inlineFmt(line.slice(2))}</p></blockquote>`; i++; continue; }
-    if (line === "---") { html += `<hr style="border:none;border-top:1px solid #3f3f46;margin:2em 0" />`; i++; continue; }
-    if (/^[-*] /.test(line)) {
-      let items = "";
-      while (i < lines.length && /^[-*] /.test(lines[i])) { items += `<li style="margin-bottom:0.35em">${inlineFmt(lines[i].slice(2))}</li>`; i++; }
-      html += `<ul style="padding-left:1.4em;margin:0.8em 0;list-style-type:disc">${items}</ul>`; continue;
-    }
-    if (/^\d+\. /.test(line)) {
-      let items = "";
-      while (i < lines.length && /^\d+\. /.test(lines[i])) { items += `<li style="margin-bottom:0.35em">${inlineFmt(lines[i].replace(/^\d+\. /, ""))}</li>`; i++; }
-      html += `<ol style="padding-left:1.4em;margin:0.8em 0;list-style-type:decimal">${items}</ol>`; continue;
-    }
-    if (line.trim() === "") { html += `<div style="height:0.6em"></div>`; i++; continue; }
-    // Standalone image line: ![alt](url) or ![alt](url "caption")
-    const imgMatch = line.trim().match(/^!\[([^\]]*)\]\(([^)"]+?)(?:\s+"([^"]+)")?\)$/);
-    if (imgMatch) {
-      const [, iAlt, iSrc, iCap] = imgMatch;
-      html += `<figure style="margin:1.5em 0;text-align:center"><div style="display:inline-block;max-width:100%;border-radius:1rem;border:1px solid #3f3f46;overflow:hidden;background:#18181b;padding:0.75rem"><img src="${safeUrl(iSrc)}" alt="${escHtml(iAlt)}" style="max-width:100%;height:auto;display:block;border-radius:0.5rem" /></div>${iCap ? `<figcaption style="margin-top:0.5em;font-size:0.82rem;color:#71717a;font-style:italic">${escHtml(iCap)}</figcaption>` : ""}</figure>`;
-      i++; continue;
-    }
-    // Lab JSX components (Status / Decision / Update / Stack / Metric) — placeholder
-    if (/^<\w/.test(line.trim())) {
-      const tagM = line.trim().match(/^<(\w+)/);
-      const tag = tagM?.[1] ?? "Component";
-      if (line.trim().endsWith("/>")) {
-        html += `<div style="display:inline-block;background:#1e1b4b;color:#818cf8;padding:0.3em 0.7em;border-radius:6px;font-size:0.78em;font-family:monospace;margin:0.4em 0">⬡ ${tag}</div>`;
-        i++; continue;
-      }
-      // Multi-line component block — collect until closing tag
-      const inner: string[] = [];
-      i++;
-      while (i < lines.length && !lines[i].trim().startsWith(`</${tag}`)) { inner.push(lines[i]); i++; }
-      i++; // skip closing tag
-      html += `<div style="border-left:3px solid var(--accent);padding:0.5em 0.9em;margin:1em 0;background:var(--accent-light);border-radius:0 0.5rem 0.5rem 0"><div style="font-size:9px;color:var(--accent);font-family:monospace;text-transform:uppercase;letter-spacing:0.1em;margin-bottom:0.3em">⬡ ${tag}</div><div style="color:#71717a">${inner.map((l) => inlineFmt(l)).join("<br />")}</div></div>`;
-      continue;
-    }
-    html += `<p style="margin:0 0 0.8em;line-height:1.75;color:#71717a">${inlineFmt(line)}</p>`;
-    i++;
-  }
-  return html;
-}
-
-// JSON.stringify makes each value a YAML double-quoted string that gray-matter
-// reads back exactly, whatever characters it holds.
-function buildLabMdx(b: { title: string; status: string; description: string; startedAt: string; updatedAt: string; tech: string[]; links: LabLink[]; content: string }): string {
-  const q = (s: string) => JSON.stringify(s);
-  const techYaml = `[${b.tech.map((t) => q(t)).join(", ")}]`;
-  const linksYaml = b.links.length > 0
-    ? `links:\n${b.links.map((l) => `  - label: ${q(l.label)}\n    url: ${q(l.url)}`).join("\n")}`
-    : "links: []";
-  return `---\ntitle: ${q(b.title)}\nstatus: ${q(b.status)}\ndescription: ${q(b.description)}\nstartedAt: ${q(b.startedAt)}\nupdatedAt: ${q(b.updatedAt)}\ntech: ${techYaml}\n${linksYaml}\n---\n\n${b.content}`;
 }
 
 /* ── Lab format reference ─────────────────────────────────────────────────── */
@@ -319,9 +208,7 @@ export default function LabEditor() {
   const [bulkConfirm, setBulkConfirm]           = useState(false);
 
   // GitHub / publish
-  const [githubPat, setGithubPat] = useState(() =>
-    typeof window !== "undefined" ? localStorage.getItem("avocado_github_pat") ?? "" : ""
-  );
+  const [githubPat, setGithubPat] = useState(getPat);
   const [patVisible, setPatVisible] = useState(false);
   const [patSaved, setPatSaved]     = useState(false);
   const [publishing, setPublishing] = useState(false);
@@ -506,7 +393,7 @@ export default function LabEditor() {
 
   // === PAT ===
   function savePat() {
-    localStorage.setItem("avocado_github_pat", githubPat.trim());
+    setPat(githubPat.trim());
     setPatSaved(true);
     setTimeout(() => setPatSaved(false), 2000);
   }
@@ -528,50 +415,28 @@ export default function LabEditor() {
         reader.readAsDataURL(file);
       });
       const filename = file.name.replace(/[^a-zA-Z0-9._-]/g, "-");
-      const apiURL   = `${GITHUB_REPO}/frontend/public/blog/${filename}`;
-      const headers  = { Authorization: `Bearer ${githubPat.trim()}`, Accept: "application/vnd.github+json", "Content-Type": "application/json" };
-      const getRes   = await fetch(apiURL, { headers });
-      const body: Record<string, string> = { message: `lab: upload image ${filename}`, content: b64, branch: "main" };
-      if (getRes.ok) body.sha = (await getRes.json()).sha;
-      const putRes = await fetch(apiURL, { method: "PUT", headers, body: JSON.stringify(body) });
-      if (putRes.ok) {
-        const imgUrl = `/blog/${filename}`;
-        setUploadedImages((prev) => [{ name: filename, url: imgUrl }, ...prev.filter((im) => im.url !== imgUrl)]);
-        setImgResult({ ok: true, message: `Uploaded → ${imgUrl}` });
-        insertBlock(`![${filename}](${imgUrl})`);
-      } else {
-        const err = await putRes.json().catch(() => ({ message: putRes.statusText }));
-        setImgResult({ ok: false, message: `GitHub: ${(err as { message?: string }).message ?? putRes.statusText}` });
-      }
+      const path = `frontend/public/blog/${filename}`;
+      const gh   = github(githubPat);
+      // Any failed lookup uploads without a sha, as a new file.
+      const sha  = await gh.fileSha(path).catch(() => undefined);
+      await gh.putFile(path, { base64: b64 }, `lab: upload image ${filename}`, sha);
+      const imgUrl = `/blog/${filename}`;
+      setUploadedImages((prev) => [{ name: filename, url: imgUrl }, ...prev.filter((im) => im.url !== imgUrl)]);
+      setImgResult({ ok: true, message: `Uploaded → ${imgUrl}` });
+      insertBlock(`![${filename}](${imgUrl})`);
     } catch (e: unknown) {
-      setImgResult({ ok: false, message: `Error: ${(e as Error).message}` });
+      setImgResult({ ok: false, message: e instanceof GitHubError ? `GitHub: ${e.detail ?? e.statusText}` : `Error: ${(e as Error).message}` });
     } finally {
       setUploadingImg(false);
     }
   }
 
   // === FRONTMATTER PREVIEW ===
-  function buildFrontmatterPreview() {
-    const q = (s: string) => JSON.stringify(s);
-    const techStr = tech.length > 0 ? `[${tech.map((t) => q(t)).join(", ")}]` : "[]";
-    const linkLines = links.filter((l) => l.label.trim() && l.url.trim());
-    const lines = [
-      "---",
-      `title: ${q(title || "(untitled)")}`,
-      `status: ${q(status)}`,
-      `description: ${q(description || "(none)")}`,
-      `startedAt: ${q(startedAt)}`,
-      `updatedAt: ${q(updatedAt)}`,
-      `tech: ${techStr}`,
-    ];
-    if (linkLines.length > 0) {
-      lines.push("links:");
-      linkLines.forEach((l) => { lines.push(`  - label: ${q(l.label)}`); lines.push(`    url: ${q(l.url)}`); });
-    } else {
-      lines.push("links: []");
-    }
-    lines.push("---");
-    return lines.join("\n");
+  function frontmatterPreview() {
+    return buildFrontmatter({
+      title: title || "(untitled)", status, description: description || "(none)", startedAt, updatedAt,
+      tech, links: links.filter((l) => l.label.trim() && l.url.trim()),
+    });
   }
 
   function copySnippet(text: string) {
@@ -604,15 +469,12 @@ export default function LabEditor() {
   // the searchable text Avocado reads (code blocks reduced, components
   // stripped), so publishing it back would damage the MDX.
   async function fetchMdxBody(slugVal: string): Promise<string | null> {
-    const res = await fetch(`${GITHUB_LAB_MDX_BASE}/${slugVal}.mdx`, {
-      headers: { Authorization: `Bearer ${githubPat.trim()}`, Accept: "application/vnd.github+json" },
-    });
-    if (!res.ok) return null;
-    const data = await res.json();
-    const bytes = Uint8Array.from(atob(String(data.content).replace(/\n/g, "")), (c) => c.charCodeAt(0));
-    const raw = new TextDecoder("utf-8").decode(bytes);
-    const end = raw.startsWith("---") ? raw.indexOf("\n---", 3) : -1;
-    return end === -1 ? raw : raw.slice(end + 4).replace(/^\s*\n/, "");
+    try {
+      return parseFrontmatter((await github(githubPat).readFile(`${LAB_MDX_DIR}/${slugVal}.mdx`)).text).content;
+    } catch (e) {
+      if (e instanceof GitHubError) return null;
+      throw e;
+    }
   }
 
   async function loadEntryForEdit(e: LabRow) {
@@ -664,15 +526,11 @@ export default function LabEditor() {
   async function pushMdxToGitHub(slugVal: string, mdx: string): Promise<boolean> {
     if (!githubPat.trim()) return false;
     try {
-      const url  = `${GITHUB_LAB_MDX_BASE}/${slugVal}.mdx`;
-      const hdrs = { Authorization: `Bearer ${githubPat.trim()}`, Accept: "application/vnd.github+json", "Content-Type": "application/json" };
-      const getRes = await fetch(url, { headers: hdrs });
-      if (!getRes.ok && getRes.status !== 404) return false;
-      const sha = getRes.ok ? (await getRes.json() as { sha: string }).sha : undefined;
-      const body: Record<string, string> = { message: `lab: ${sha ? "update" : "add"} ${slugVal}`, content: btoa(unescape(encodeURIComponent(mdx))), branch: "main" };
-      if (sha) body.sha = sha;
-      const put = await fetch(url, { method: "PUT", headers: hdrs, body: JSON.stringify(body) });
-      return put.ok;
+      const gh   = github(githubPat);
+      const path = `${LAB_MDX_DIR}/${slugVal}.mdx`;
+      const sha  = await gh.fileSha(path);
+      await gh.putFile(path, { text: mdx }, `lab: ${sha ? "update" : "add"} ${slugVal}`, sha);
+      return true;
     } catch { return false; /* non-fatal for new entries — content.db save already succeeded */ }
   }
 
@@ -683,32 +541,26 @@ export default function LabEditor() {
         slug: e.slug, title: e.title, status: e.status, description: e.description,
         startedAt: e.started_at, updatedAt: e.updated_at, tech: e.tech, links: e.links, content: e.content,
       }));
-      const hdrs = { Authorization: `Bearer ${githubPat.trim()}`, Accept: "application/vnd.github+json", "Content-Type": "application/json" };
-      const getRes = await fetch(GITHUB_LAB_JSON, { headers: hdrs });
-      if (!getRes.ok && getRes.status !== 404) return;
-      const sha = getRes.ok ? (await getRes.json() as { sha: string }).sha : undefined;
-      const body: Record<string, string> = { message: "lab: sync from admin", content: btoa(unescape(encodeURIComponent(JSON.stringify(output, null, 2)))), branch: "main" };
-      if (sha) body.sha = sha;
-      await fetch(GITHUB_LAB_JSON, { method: "PUT", headers: hdrs, body: JSON.stringify(body) });
+      const gh  = github(githubPat);
+      const sha = await gh.fileSha(LAB_JSON);
+      await gh.putFile(LAB_JSON, { text: JSON.stringify(output, null, 2) }, "lab: sync from admin", sha);
     } catch { /* non-fatal */ }
   }
 
   async function deleteMdxFromGitHub(slugVal: string) {
     if (!githubPat.trim()) return;
     try {
-      const url  = `${GITHUB_LAB_MDX_BASE}/${slugVal}.mdx`;
-      const hdrs = { Authorization: `Bearer ${githubPat.trim()}`, Accept: "application/vnd.github+json", "Content-Type": "application/json" };
-      const getRes = await fetch(url, { headers: hdrs });
-      if (!getRes.ok) return;
-      const { sha } = await getRes.json() as { sha: string };
-      await fetch(url, { method: "DELETE", headers: hdrs, body: JSON.stringify({ message: `lab: remove ${slugVal}`, sha, branch: "main" }) });
+      const gh   = github(githubPat);
+      const path = `${LAB_MDX_DIR}/${slugVal}.mdx`;
+      const sha  = await gh.fileSha(path);
+      if (sha) await gh.deleteFile(path, sha, `lab: remove ${slugVal}`);
     } catch { /* non-fatal */ }
   }
 
   // === PUBLISH (content.db live + optional GitHub sync) ===
   async function publish() {
     if (!allValid) return;
-    const tk = adminToken();
+    const tk = getAdminToken();
     if (!tk) { setResult({ ok: false, message: "Admin token missing, re-authenticate." }); return; }
     setPublishing(true);
     setResult(null);
@@ -719,6 +571,7 @@ export default function LabEditor() {
       started_at: startedAt, updated_at: updatedAt, tech: techArr, links: cleanLinks, content,
     };
     const exists = editingExisting || entries.some((e) => e.slug === slug.trim());
+    const mdx = buildFrontmatter({ title: body.title, status: body.status, description: body.description, startedAt, updatedAt, tech: techArr, links: cleanLinks }) + "\n\n" + content;
 
     // An MDX entry is changed by committing its file; the deploy then syncs the
     // database and Avocado. Writing the database directly would be refused (and
@@ -729,7 +582,6 @@ export default function LabEditor() {
         setPublishing(false);
         return;
       }
-      const mdx = buildLabMdx({ title: body.title, status: body.status, description: body.description, startedAt, updatedAt, tech: techArr, links: cleanLinks, content });
       const ok = await pushMdxToGitHub(slug.trim(), mdx);
       setResult(ok
         ? { ok: true, message: `Committed ${slug.trim()}.mdx. The page and Avocado update when the deploy finishes, in a few minutes.` }
@@ -750,7 +602,6 @@ export default function LabEditor() {
         setResult({ ok: true, message: `${exists ? "Updated" : "Published"}! /lab/${slug.trim()} is live.` });
         setEditingExisting(true);
         // Optional git sync (MDX file + aggregate lab.json)
-        const mdx = buildLabMdx({ title: body.title, status: body.status, description: body.description, startedAt, updatedAt, tech: techArr, links: cleanLinks, content });
         void pushMdxToGitHub(slug.trim(), mdx);
         const rows = await loadEntries();
         void pushAggregateJson(rows);
@@ -768,7 +619,7 @@ export default function LabEditor() {
   }
 
   async function deleteEntry(slugVal: string) {
-    const tk = adminToken();
+    const tk = getAdminToken();
     if (!tk) return;
     setDeletingSlug(slugVal);
     try {
@@ -802,7 +653,7 @@ export default function LabEditor() {
     if (!bulkConfirm) { setBulkConfirm(true); return; }
     setBulkDeleting(true);
     setBulkConfirm(false);
-    const tk = adminToken();
+    const tk = getAdminToken();
     const slugsToDelete = [...selectedSlugs];
     for (const slugVal of slugsToDelete) {
       try {
@@ -863,7 +714,7 @@ export default function LabEditor() {
           onKeyDown={handleKeyDown}
           spellCheck
           className="flex-1 w-full bg-bg resize-none focus:outline-none overflow-y-auto"
-          style={{ padding: "3rem min(8rem, 10vw)", fontFamily: "var(--font-blog, Georgia, serif)", fontSize: "1.1rem", lineHeight: 1.9, color: "var(--color-fg)" }}
+          style={{ padding: "3rem min(8rem, 10vw)", fontFamily: "var(--font-blog, Georgia, serif)", fontSize: "var(--text-prose)", lineHeight: 1.9, color: "var(--color-fg)" }}
           placeholder="Write here…"
         />
       </div>
@@ -1106,7 +957,7 @@ export default function LabEditor() {
           <div className="grid gap-3 border-t border-border-subtle pt-4 sm:grid-cols-2 xl:grid-cols-[minmax(0,1.4fr)_minmax(0,0.8fr)_minmax(0,1fr)_minmax(0,1fr)]">
             <label className="block min-w-0">
               <span className="font-mono text-[0.625rem] uppercase tracking-[0.14em] text-fg-subtle">URL</span>
-              <span className="mt-1.5 flex items-center rounded-xl border border-border bg-bg pl-3 font-mono text-[0.8125rem] focus-within:border-accent focus-within:ring-2 focus-within:ring-accent/15">
+              <span className="mt-1.5 flex items-center rounded-xl border border-border bg-bg pl-3 font-mono text-fine focus-within:border-accent focus-within:ring-2 focus-within:ring-accent/15">
                 <span className="shrink-0 text-fg-faint">/lab/</span>
                 <input type="text" value={slug} onChange={(e) => { setSlug(e.target.value); setSlugEdited(true); }}
                   placeholder="entry-slug"
@@ -1115,7 +966,7 @@ export default function LabEditor() {
             </label>
             <label className="block">
               <span className="font-mono text-[0.625rem] uppercase tracking-[0.14em] text-fg-subtle">Status</span>
-              <select value={status} onChange={(e) => setStatus(e.target.value as LabStatus)} className="mt-1.5 w-full rounded-xl border border-border bg-bg px-3 py-2 text-[0.8125rem] text-fg focus:outline-none focus:border-accent focus:ring-2 focus:ring-accent/15 transition-colors">
+              <select value={status} onChange={(e) => setStatus(e.target.value as LabStatus)} className="mt-1.5 w-full rounded-xl border border-border bg-bg px-3 py-2 text-fine text-fg focus:outline-none focus:border-accent focus:ring-2 focus:ring-accent/15 transition-colors">
                 <option value="active">Active</option>
                 <option value="paused">Paused</option>
                 <option value="shipped">Shipped</option>
@@ -1123,11 +974,11 @@ export default function LabEditor() {
             </label>
             <label className="block">
               <span className="font-mono text-[0.625rem] uppercase tracking-[0.14em] text-fg-subtle">Started</span>
-              <input type="date" value={startedAt} onChange={(e) => setStartedAt(e.target.value)} className="mt-1.5 w-full rounded-xl border border-border bg-bg px-3 py-2 text-[0.8125rem] text-fg focus:outline-none focus:border-accent focus:ring-2 focus:ring-accent/15 transition-colors" />
+              <input type="date" value={startedAt} onChange={(e) => setStartedAt(e.target.value)} className="mt-1.5 w-full rounded-xl border border-border bg-bg px-3 py-2 text-fine text-fg focus:outline-none focus:border-accent focus:ring-2 focus:ring-accent/15 transition-colors" />
             </label>
             <label className="block">
               <span className="font-mono text-[0.625rem] uppercase tracking-[0.14em] text-fg-subtle">Last updated</span>
-              <input type="date" value={updatedAt} onChange={(e) => setUpdatedAt(e.target.value)} className="mt-1.5 w-full rounded-xl border border-border bg-bg px-3 py-2 text-[0.8125rem] text-fg focus:outline-none focus:border-accent focus:ring-2 focus:ring-accent/15 transition-colors" />
+              <input type="date" value={updatedAt} onChange={(e) => setUpdatedAt(e.target.value)} className="mt-1.5 w-full rounded-xl border border-border bg-bg px-3 py-2 text-fine text-fg focus:outline-none focus:border-accent focus:ring-2 focus:ring-accent/15 transition-colors" />
             </label>
           </div>
 
@@ -1144,10 +995,10 @@ export default function LabEditor() {
                 <div key={idx} className="flex gap-2">
                   <input value={link.label} onChange={(e) => updateLink(idx, "label", e.target.value)}
                     placeholder="Label (e.g. GitHub)"
-                    className="w-1/3 rounded-xl border border-border bg-bg px-3 py-2 text-[0.8125rem] text-fg placeholder:text-fg-faint focus:outline-none focus:border-accent" />
+                    className="w-1/3 rounded-xl border border-border bg-bg px-3 py-2 text-fine text-fg placeholder:text-fg-faint focus:outline-none focus:border-accent" />
                   <input value={link.url} onChange={(e) => updateLink(idx, "url", e.target.value)}
                     placeholder="https://…"
-                    className="min-w-0 flex-1 rounded-xl border border-border bg-bg px-3 py-2 text-[0.8125rem] text-fg font-mono placeholder:text-fg-faint focus:outline-none focus:border-accent" />
+                    className="min-w-0 flex-1 rounded-xl border border-border bg-bg px-3 py-2 text-fine text-fg font-mono placeholder:text-fg-faint focus:outline-none focus:border-accent" />
                   {links.length > 1 && (
                     <button onClick={() => removeLink(idx)} className="text-[11px] text-rose-500 hover:text-rose-600 px-2 shrink-0">✕</button>
                   )}
@@ -1180,7 +1031,7 @@ export default function LabEditor() {
                     {tmplIcons[t.icon]}
                   </svg>
                   <span className="mt-4 block">
-                    <span className="display-serif block text-[1.25rem] leading-tight">{t.label}</span>
+                    <span className="display-serif block text-xl leading-tight">{t.label}</span>
                     <span className="mt-1 block text-[0.75rem] leading-relaxed opacity-75">{t.desc}</span>
                   </span>
                 </button>
@@ -1424,11 +1275,11 @@ export default function LabEditor() {
         {activePanel === "preview" && (
           <div className="bg-bg">
             <pre className="px-5 sm:px-8 pt-5 pb-4 text-[10px] font-mono leading-relaxed text-fg-faint bg-surface border-b border-border whitespace-pre-wrap overflow-x-auto">
-              {buildFrontmatterPreview()}
+              {frontmatterPreview()}
             </pre>
             {/* `prose` = the same article styles the published page uses. */}
             <div className="prose mx-auto px-5 sm:px-8 py-10 font-[family-name:var(--font-blog)] leading-[1.85]"
-              dangerouslySetInnerHTML={{ __html: mdxToHTML(content) }}
+              dangerouslySetInnerHTML={{ __html: mdxToHTML(content, "lab") }}
             />
           </div>
         )}
@@ -1460,7 +1311,7 @@ export default function LabEditor() {
                       <div className="flex items-start justify-between gap-2 px-3 pt-2.5 pb-1">
                         <p className="text-[11px] font-semibold text-fg-muted">{item.label}</p>
                         <button onClick={() => copySnippet(item.syntax)}
-                          className="shrink-0 text-[9px] font-semibold uppercase tracking-wider px-2 py-0.5 rounded border border-border text-fg-faint hover:text-accent hover:border-accent transition-colors">
+                          className="shrink-0 text-pico font-semibold uppercase tracking-wider px-2 py-0.5 rounded border border-border text-fg-faint hover:text-accent hover:border-accent transition-colors">
                           {copiedSnippet === item.syntax ? "✓ Copied" : "Copy"}
                         </button>
                       </div>
@@ -1516,7 +1367,7 @@ export default function LabEditor() {
                   { key: "content",     label: "Content is at least 30 words",        ok: checks.content },
                 ].map(({ key, label, ok }) => (
                   <div key={key} className="flex items-center gap-2 text-xs">
-                    <span className={`shrink-0 w-4 h-4 rounded-full flex items-center justify-center text-[9px] font-bold ${ok ? "bg-emerald-500 text-white" : "bg-surface-raised border border-border text-fg-faint"}`}>
+                    <span className={`shrink-0 w-4 h-4 rounded-full flex items-center justify-center text-pico font-bold ${ok ? "bg-emerald-500 text-white" : "bg-surface-raised border border-border text-fg-faint"}`}>
                       {ok ? "✓" : ""}
                     </span>
                     <span className={ok ? "text-fg-muted" : "text-fg-faint"}>{label}</span>

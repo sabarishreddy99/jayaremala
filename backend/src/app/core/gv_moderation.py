@@ -125,8 +125,8 @@ def llm_classify(name: str, body: str) -> str | None:
     if not settings.gv_llm_moderation:
         return None
     try:
-        from app.routers.ai import _generate
-        raw = _generate(_LLM_SYSTEM, _LLM_PROMPT.format(name=name[:80], body=body[:1000])).strip().lower()
+        from app.llm import chain
+        raw = chain.generate(_LLM_SYSTEM, _LLM_PROMPT.format(name=name[:80], body=body[:1000])).strip().lower()
     except Exception:
         return None
     if "toxic" in raw:

@@ -2,16 +2,14 @@
 
 import { useState } from "react";
 import { computeGPA, GRADE_OPTIONS, type CalcResult, type GpaCourse } from "@/lib/gradevitian/calc";
+import { gpaForm } from "@/lib/gradevitian/calcInput";
 import { Button, Card, Select } from "@/components/gradevitian/ui";
 import GVResultModal from "@/components/gradevitian/GVResultModal";
 import SaveCalcButton from "@/components/gradevitian/SaveCalcButton";
 import { usePersistentCalc } from "@/lib/gradevitian/usePersistentCalc";
 
-const COUNT = 12;
-const empty = (): GpaCourse[] => Array.from({ length: COUNT }, () => ({ grade: "", credits: "" }));
-
 export default function GpaCalculator() {
-  const [courses, setCourses] = usePersistentCalc<GpaCourse[]>("gpa", empty());
+  const [courses, setCourses] = usePersistentCalc("gpa", gpaForm);
   const [result, setResult] = useState<CalcResult | null>(null);
 
   function update(i: number, patch: Partial<GpaCourse>) {
@@ -19,14 +17,14 @@ export default function GpaCalculator() {
   }
 
   function reset() {
-    setCourses(empty());
+    setCourses(gpaForm.empty());
     setResult(null);
   }
 
   return (
     <Card>
       <p className="mb-4 text-sm text-fg-muted">
-        Enter the grade and credits for each course this semester (up to {COUNT}).
+        Enter the grade and credits for each course this semester (up to {courses.length}).
         Leave unused rows blank.
       </p>
 

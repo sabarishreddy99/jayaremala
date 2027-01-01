@@ -1,14 +1,11 @@
 "use client";
 
-import Link from "next/link";
+import type Link from "next/link";
 import type { ComponentProps } from "react";
-import { useGvBase } from "@/lib/gradevitian/useGvBase";
+import { SubsiteLink } from "@/lib/subsite";
+import { GV_SITE } from "@/lib/gradevitian/seo";
 
-/** A next/link that prepends the gradeVITian mount-point prefix to internal hrefs
- *  (so the same build works on the subdomain AND under /gradevitian). External or
- *  hash links (http…, mailto…, #…) are passed through untouched. */
-export default function GVLink({ href, ...props }: ComponentProps<typeof Link>) {
-  const base = useGvBase();
-  const isInternal = typeof href === "string" && href.startsWith("/");
-  return <Link href={isInternal ? `${base}${href}` : href} {...props} />;
+/** A next/link for gradeVITian hrefs written clean ("/gpa"). See lib/subsite. */
+export default function GVLink(props: ComponentProps<typeof Link>) {
+  return <SubsiteLink site={GV_SITE} {...props} />;
 }

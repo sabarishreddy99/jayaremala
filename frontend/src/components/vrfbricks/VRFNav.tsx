@@ -10,6 +10,8 @@ import { telLink, waSimple } from "./whatsapp";
 import { BUSINESS, fmtHours } from "@/data/vrfbricks/business";
 import { COPY, LANGS } from "@/data/vrfbricks/copy";
 import { VRF_NAV } from "@/lib/vrfbricks/nav";
+import { VRF_SITE } from "@/lib/vrfbricks/seo";
+import { stripPrefix } from "@/lib/subsite";
 
 /**
  * VRF Bricks navigation.
@@ -67,7 +69,7 @@ export default function VRFNav() {
    * mount point: "/bricks/" on the subdomain, "/vrfbricks/bricks/" under the
    * main domain. Strip the prefix before comparing.
    */
-  const here = pathname.replace(/^\/vrfbricks/, "").replace(/\/$/, "") || "/";
+  const here = stripPrefix(VRF_SITE, pathname).replace(/\/$/, "") || "/";
   const isActive = (href: string) => {
     const target = href.replace(/\/$/, "") || "/";
     return target === "/" ? here === "/" : here === target || here.startsWith(`${target}/`);

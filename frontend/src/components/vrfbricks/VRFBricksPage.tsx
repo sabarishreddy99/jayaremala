@@ -38,10 +38,7 @@ export default function VRFBricksPage() {
           photo={PHOTOS.stacks}
           className="mb-16"
           alt="Thousands of solid grey cement bricks stood in rows across an open yard."
-          caption={{
-            en: "Solid cement bricks stood in rows. Illustrative photograph.",
-            te: "వరుసలుగా నిలబెట్టిన సాలిడ్ సిమెంట్ ఇటుకలు. ఉదాహరణ చిత్రం.",
-          }}
+          caption={COPY.photos.stacks}
         />
       </ScrollReveal>
 

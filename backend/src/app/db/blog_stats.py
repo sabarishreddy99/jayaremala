@@ -5,8 +5,9 @@ from __future__ import annotations
 
 import hashlib
 import logging
-import sqlite3
 from pathlib import Path
+
+from app.db import _sqlite
 
 logger = logging.getLogger(__name__)
 MAX_CLAPS_PER_USER = 50
@@ -17,13 +18,8 @@ def _db_path() -> Path:
     return Path(settings.analytics_db_path)
 
 
-def _connect() -> sqlite3.Connection:
-    """Open a WAL-mode connection with a busy timeout for concurrent safety."""
-    conn = sqlite3.connect(_db_path(), timeout=10)
-    conn.execute("PRAGMA journal_mode=WAL")
-    conn.execute("PRAGMA synchronous=NORMAL")
-    conn.execute("PRAGMA busy_timeout=5000")
-    return conn
+def _connect():
+    return _sqlite.connect(_db_path())
 
 
 def init_db() -> None:

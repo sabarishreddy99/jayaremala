@@ -262,19 +262,6 @@ def rrf_merge(
     return [{**all_chunks[cid], "rrf_score": round(score, 6)} for cid, score in merged]
 
 
-# ── Reranker (RRF score ordering — cross-encoder removed to save RAM) ──────────
-
-def rerank_cross_encoder(query_text: str, chunks: list[dict], top_n: int = 5) -> list[dict]:
-    """Returns top_n chunks ordered by RRF/cosine score."""
-    return sorted(chunks, key=lambda c: c.get("rrf_score", c.get("score", 0)), reverse=True)[:top_n]
-
-
-async def rerank_cross_encoder_async(
-    query_text: str, chunks: list[dict], top_n: int = 5
-) -> list[dict]:
-    return rerank_cross_encoder(query_text, chunks, top_n)
-
-
 # ── Startup warmup ─────────────────────────────────────────────────────────────
 
 def warmup() -> None:
@@ -288,17 +275,7 @@ def warmup() -> None:
         logger.warning("Embedding warmup failed: %s", exc)
 
 
-# ── Legacy helpers (kept for backward compat, not used in hot path) ───────────
-
-def query_multi(texts: list[str], n_per_query: int = 6) -> list[dict]:
-    seen: dict[str, dict] = {}
-    for text in texts:
-        for chunk in _query_single_cached(text, n_per_query):
-            cid = chunk["id"]
-            if cid not in seen or chunk["score"] > seen[cid]["score"]:
-                seen[cid] = chunk
-    return sorted(seen.values(), key=lambda c: c["score"], reverse=True)[:10]
-
+# ── Fallback retrieval (dense only) when the hybrid pipeline fails ───────────
 
 async def query_multi_async(texts: list[str], n_per_query: int = 6) -> list[dict]:
     loop = asyncio.get_running_loop()

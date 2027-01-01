@@ -9,7 +9,7 @@ import pytest
 from fastapi import FastAPI
 from fastapi.testclient import TestClient
 
-from app.routers import admin as admin_router
+from app.core.admin_auth import require_admin
 from app.routers import content as content_router
 
 
@@ -35,7 +35,7 @@ def client(monkeypatch):
 
     app = FastAPI()
     app.include_router(content_router.router)
-    app.dependency_overrides[admin_router._require_token] = lambda: None
+    app.dependency_overrides[require_admin] = lambda: None
     c = TestClient(app)
     c.calls = calls  # type: ignore[attr-defined]
     return c

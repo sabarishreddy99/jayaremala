@@ -187,8 +187,7 @@ def _build_rag_queries(req: ChatRequest) -> list[str]:
     stripped = req.message.lower().strip()
     topic_q = persona.topic_queries()
     topic_kw = persona.topic_keywords()
-    if stripped in {"hi", "hello", "hey", "howdy", "sup", "yo", "hiya", "greetings", "good morning",
-                    "good afternoon", "good evening", "morning", "afternoon", "evening"} or \
+    if stripped in _GREETINGS or \
             (len(stripped) < 20 and any(kw in stripped for kw in ["hi ", "hello ", "hey ", "howdy"])):
         queries.append("who is Jaya Sabarish Reddy Remala background profile achievements summary")
     # Specific topics first, so "how does he work" or "tell me about the case
@@ -234,22 +233,6 @@ def _build_rag_queries(req: ChatRequest) -> list[str]:
                 queries.append(combined)
 
     return queries[:4]
-
-
-_STOP_WORDS = {"what", "tell", "about", "your", "have", "does", "that", "with", "from", "this",
-               "jaya", "his", "the", "and", "for", "you", "can", "more", "some", "any"}
-
-
-def _rerank_chunks(chunks: list[dict], user_message: str) -> list[dict]:
-    """Boost chunks that contain keywords from the user message as a tie-breaker."""
-    keywords = {w.lower() for w in user_message.split() if len(w) > 3 and w.lower() not in _STOP_WORDS}
-    if not keywords:
-        return chunks
-    for chunk in chunks:
-        text_lower = chunk["text"].lower()
-        overlap = sum(1 for kw in keywords if kw in text_lower)
-        chunk["_rank"] = chunk["score"] + overlap * 0.05
-    return sorted(chunks, key=lambda c: c.get("_rank", c["score"]), reverse=True)
 
 
 # Section label per document type, in the order sections appear in the prompt.
@@ -612,7 +595,7 @@ def _simple_rag(req: ChatRequest) -> tuple[str, list[str]]:
     dense = rag_store.query_batch(queries, n_per_query=6)
     bm25 = rag_store.bm25_query(req.message, n_results=15)
     merged = rag_store.rrf_merge(dense, bm25, k=60, top_n=20)
-    top_chunks = rag_store.rerank_cross_encoder(req.message, merged, top_n=4)
+    top_chunks = merged[:4]
     graph_extras = rag_graph.expand_context(
         retrieved_ids=[c["id"] for c in top_chunks],
         rrf_pool=merged,
@@ -791,9 +774,9 @@ async def ai_chat_stream(req: ChatRequest, request: Request) -> StreamingRespons
         # 4. Hybrid merge via Reciprocal Rank Fusion
         with trace.span("rrf"):
             merged = rag_store.rrf_merge(dense, bm25, k=60, top_n=20)
-        # 5. Cross-encoder rerank → top 4 (fewer context tokens = faster first token)
+        # 5. Top 4 by RRF score (fewer context tokens = faster first token)
         with trace.span("rerank"):
-            top_chunks = await rag_store.rerank_cross_encoder_async(req.message, merged, top_n=4)
+            top_chunks = merged[:4]
         # 6. Graph expansion — pull in 1 related doc from the merged pool
         with trace.span("graph"):
             graph_extras = rag_graph.expand_context(

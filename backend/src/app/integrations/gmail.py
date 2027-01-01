@@ -5,6 +5,7 @@ import base64
 import email.mime.text
 import logging
 from datetime import datetime, timezone
+from html import escape
 
 logger = logging.getLogger(__name__)
 
@@ -71,6 +72,25 @@ def send_visitor_intro(
     raw = base64.urlsafe_b64encode(msg.as_bytes()).decode()
     service.users().messages().send(userId="me", body={"raw": raw}).execute()
     logger.info("Lead-capture email sent to %s for %s %s @ %s", recipient, persona_label, name, company)
+
+
+# ── HTML email rendering ─────────────────────────────────────────────────────
+
+class _Rendered(str):
+    """HTML that render_email produced, so nesting it in another template keeps it markup."""
+
+
+def render_email(template: str, **ctx: object) -> str:
+    """Fill an HTML email template, escaping every value so visitor, user and LLM text
+    arrives as text. Only render_email's own output is inserted as is; a list value
+    is its items, each by the same rule, joined."""
+    def fill(value: object) -> str:
+        if isinstance(value, _Rendered):
+            return value
+        if isinstance(value, list):
+            return "".join(fill(v) for v in value)
+        return escape(str(value))
+    return _Rendered(template.format(**{k: fill(v) for k, v in ctx.items()}))
 
 
 # ── gradeVITian transactional email ───────────────────────────────────────────

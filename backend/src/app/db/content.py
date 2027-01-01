@@ -16,6 +16,8 @@ import threading
 from pathlib import Path
 from typing import Any
 
+from app.db import _sqlite
+
 logger = logging.getLogger(__name__)
 
 _DATA_DIR = Path(__file__).parents[3] / "data" / "knowledge"
@@ -26,13 +28,8 @@ def _db_path() -> Path:
     return Path(settings.content_db_path)
 
 
-def _connect() -> sqlite3.Connection:
-    conn = sqlite3.connect(_db_path(), timeout=10)
-    conn.row_factory = sqlite3.Row
-    conn.execute("PRAGMA journal_mode=WAL")
-    conn.execute("PRAGMA synchronous=NORMAL")
-    conn.execute("PRAGMA busy_timeout=5000")
-    return conn
+def _connect():
+    return _sqlite.connect(_db_path(), rows=True)
 
 
 def _write_json_atomic(path: Path, data: list[dict]) -> None:
@@ -121,18 +118,18 @@ def init_db() -> None:
             )
         """)
 
-    # ── Live migrations (idempotent ALTER TABLE) ──────────────────────────────
-    # source column: 'mdx' for posts synced from MDX files, 'api' for admin CRUD.
-    # Allows sync_*_json_to_db() to safely delete stale MDX posts without
-    # touching API-created ones.
-    try:
-        conn.execute("ALTER TABLE blog_posts ADD COLUMN source TEXT NOT NULL DEFAULT 'api'")
-    except Exception:
-        pass  # column already exists
-    try:
-        conn.execute("ALTER TABLE lab_entries ADD COLUMN source TEXT NOT NULL DEFAULT 'api'")
-    except Exception:
-        pass  # column already exists
+        # ── Live migrations (idempotent ALTER TABLE) ──────────────────────────────
+        # source column: 'mdx' for posts synced from MDX files, 'api' for admin CRUD.
+        # Allows sync_*_json_to_db() to safely delete stale MDX posts without
+        # touching API-created ones.
+        try:
+            conn.execute("ALTER TABLE blog_posts ADD COLUMN source TEXT NOT NULL DEFAULT 'api'")
+        except Exception:
+            pass  # column already exists
+        try:
+            conn.execute("ALTER TABLE lab_entries ADD COLUMN source TEXT NOT NULL DEFAULT 'api'")
+        except Exception:
+            pass  # column already exists
 
     _apply_source_fix()
     _seed_if_empty()

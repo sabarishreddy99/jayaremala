@@ -17,12 +17,13 @@ import hashlib
 import json
 import logging
 import re
-import sqlite3
 import time
 from dataclasses import dataclass
 from pathlib import Path
 
 import numpy as np
+
+from app.db import _sqlite
 
 logger = logging.getLogger(__name__)
 
@@ -43,13 +44,8 @@ def _db_path() -> Path:
     return Path(settings.chroma_db_path) / "answer_cache.db"
 
 
-def _connect() -> sqlite3.Connection:
-    """Open a WAL-mode connection with a busy timeout for concurrent safety."""
-    conn = sqlite3.connect(_db_path(), timeout=10)
-    conn.execute("PRAGMA journal_mode=WAL")
-    conn.execute("PRAGMA synchronous=NORMAL")
-    conn.execute("PRAGMA busy_timeout=5000")
-    return conn
+def _connect():
+    return _sqlite.connect(_db_path())
 
 
 _initialised = False

@@ -5,9 +5,10 @@ import time
 from pathlib import Path
 
 import httpx
-from fastapi import APIRouter, BackgroundTasks, Header, HTTPException, Request
+from fastapi import APIRouter, BackgroundTasks, Depends, HTTPException, Request
 from pydantic import BaseModel, Field
 
+from app.core.admin_auth import require_admin
 from app.core.limiter import client_ip, limiter
 from app.core.settings import settings
 from app.db import analytics, blog_stats
@@ -16,7 +17,6 @@ logger = logging.getLogger(__name__)
 router = APIRouter(prefix="/stats", tags=["stats"])
 
 _PERIODS = ["week", "month", "year", "all"]
-_ADMIN_PERIODS = ["week", "month", "all"]
 _SYSTEM_PERIODS = ("day", "week", "month", "all")
 
 # Process boot time — uptime for the /system reliability strip.
@@ -180,36 +180,6 @@ def post_experience_rating(body: ExperienceRatingIn) -> None:
 
 # ── Admin endpoint ────────────────────────────────────────────────────────────
 
-@router.get("/admin")
-def get_admin_stats(authorization: str = Header(default="")) -> dict:
-    from app.core import admin_auth
-    if not admin_auth.admin_auth_configured():
-        raise HTTPException(
-            status_code=403,
-            detail="Admin access not configured — set ADMIN_EMAILS + GV_GOOGLE_CLIENT_ID, or ADMIN_TOKEN",
-        )
-    token = authorization.removeprefix("Bearer ").strip()
-    if not admin_auth.is_valid_admin_credential(token):
-        raise HTTPException(status_code=403, detail="Invalid token")
-
-    p = _ADMIN_PERIODS
-    return {
-        "conversations":  {x: analytics.get_stats(x) for x in p},
-        "feedback":       {x: analytics.get_feedback_summary(x) for x in p},
-        "top_questions":  {x: analytics.get_top_questions(15, x) for x in p},
-        "experience":     {x: analytics.get_experience_rating_summary(x) for x in p},
-        "blog":           blog_stats.get_summary(),
-        "site_visitors":  {x: analytics.get_site_visitor_stats(x) for x in p},
-        "blog_engagement":{x: blog_stats.get_blog_engagement_stats(x) for x in p},
-        "location": {
-            "site": {x: analytics.get_location_stats("site_visits", x) for x in p},
-            "chat": {x: analytics.get_location_stats("interactions", x) for x in p},
-        },
-        "pages": {x: analytics.get_page_stats(x) for x in p},
-        "models": {x: analytics.get_model_breakdown(x) for x in p},
-        "trends": {
-            "visitors":      analytics.get_daily_counts("site_visits", 30),
-            "conversations": analytics.get_daily_counts("interactions", 30),
-        },
-        "lead_captures": {x: analytics.get_lead_capture_stats(x) for x in p},
-    }
+@router.get("/admin", dependencies=[Depends(require_admin)])
+def get_admin_stats() -> dict:
+    return analytics.build_admin_stats()

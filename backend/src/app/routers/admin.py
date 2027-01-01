@@ -4,28 +4,19 @@ import threading
 from pathlib import Path
 
 from fastapi import APIRouter, BackgroundTasks, Depends, HTTPException, Request
-from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
+from fastapi.security import HTTPAuthorizationCredentials
 from pydantic import BaseModel
 
 from app.core import admin_auth
+from app.core.admin_auth import bearer, require_admin
 from app.core.limiter import limiter
 from app.core.settings import settings
 from app.rag.ingest import DATA_DIR, run_ingest
 
 router = APIRouter(prefix="/admin", tags=["admin"])
-_bearer = HTTPBearer(auto_error=False)
 
 # In-memory state for the long-running reingest task (single Railway instance)
 _reingest_state: dict = {"running": False, "result": None, "error": None}
-
-
-def _require_token(creds: HTTPAuthorizationCredentials | None = Depends(_bearer)) -> None:
-    """Accepts either credential — a Google admin session or the static ADMIN_TOKEN.
-    Shared by every admin-only route across the API (content, stats, gradeVITian)."""
-    if not admin_auth.admin_auth_configured():
-        raise HTTPException(status_code=403, detail="Admin endpoint disabled")
-    if creds is None or not admin_auth.is_valid_admin_credential(creds.credentials):
-        raise HTTPException(status_code=401, detail="Invalid token")
 
 
 class GoogleSignInRequest(BaseModel):
@@ -45,8 +36,8 @@ def admin_google_sign_in(body: GoogleSignInRequest, request: Request) -> dict:
     return admin_auth.sign_in_with_google(body.credential)
 
 
-@router.get("/auth/me", dependencies=[Depends(_require_token)])
-def admin_whoami(creds: HTTPAuthorizationCredentials | None = Depends(_bearer)) -> dict:
+@router.get("/auth/me", dependencies=[Depends(require_admin)])
+def admin_whoami(creds: HTTPAuthorizationCredentials | None = Depends(bearer)) -> dict:
     """Who the current credential belongs to. `email` is empty for the static token,
     which has no identity behind it."""
     email = admin_auth.verify_admin_token(creds.credentials) if creds else None
@@ -72,7 +63,7 @@ async def _run_ingest_background(force: bool) -> None:
         _reingest_state["running"] = False
 
 
-@router.post("/reingest", dependencies=[Depends(_require_token)])
+@router.post("/reingest", dependencies=[Depends(require_admin)])
 async def reingest(background_tasks: BackgroundTasks, force: bool = False) -> dict:
     """Sync the knowledge base in the background and return immediately.
 
@@ -89,7 +80,7 @@ async def reingest(background_tasks: BackgroundTasks, force: bool = False) -> di
     return {"status": "started"}
 
 
-@router.get("/reingest/status", dependencies=[Depends(_require_token)])
+@router.get("/reingest/status", dependencies=[Depends(require_admin)])
 def reingest_status() -> dict:
     """Poll this endpoint to check if a background reingest has finished."""
     from app.rag.ingest import LAST_INGEST  # noqa: PLC0415
@@ -102,7 +93,7 @@ def reingest_status() -> dict:
     }
 
 
-@router.get("/sync-status", dependencies=[Depends(_require_token)])
+@router.get("/sync-status", dependencies=[Depends(require_admin)])
 def sync_status() -> dict:
     """Return per-content-type counts from content.db, JSON knowledge files, and ChromaDB.
 
@@ -177,7 +168,7 @@ def sync_status() -> dict:
 
 # ── Google Auth endpoints ─────────────────────────────────────────────────────
 
-@router.get("/google-auth/status", dependencies=[Depends(_require_token)])
+@router.get("/google-auth/status", dependencies=[Depends(require_admin)])
 def google_auth_status() -> dict:
     """Return Google OAuth connection status and which scopes are live."""
     try:
@@ -187,7 +178,7 @@ def google_auth_status() -> dict:
         return {"connected": False, "error": "google-auth not installed"}
 
 
-@router.get("/google-auth/init", dependencies=[Depends(_require_token)])
+@router.get("/google-auth/init", dependencies=[Depends(require_admin)])
 def google_auth_init(request: Request) -> dict:
     """Return the Google OAuth authorization URL for the admin to open."""
     try:
@@ -209,7 +200,7 @@ class GoogleCallbackBody(BaseModel):
     state: str
 
 
-@router.post("/google-auth/callback", dependencies=[Depends(_require_token)])
+@router.post("/google-auth/callback", dependencies=[Depends(require_admin)])
 def google_auth_callback(body: GoogleCallbackBody) -> dict:
     """Exchange an OAuth code for tokens and persist them."""
     try:
@@ -219,7 +210,7 @@ def google_auth_callback(body: GoogleCallbackBody) -> dict:
         raise HTTPException(status_code=400, detail=str(exc))
 
 
-@router.delete("/google-auth/revoke", dependencies=[Depends(_require_token)])
+@router.delete("/google-auth/revoke", dependencies=[Depends(require_admin)])
 def google_auth_revoke() -> dict:
     """Delete the stored Google OAuth token."""
     from app.integrations.google_auth import revoke
@@ -229,7 +220,7 @@ def google_auth_revoke() -> dict:
 
 # ── Gmail / Inbox Digest endpoints ────────────────────────────────────────────
 
-@router.post("/gmail/digest", dependencies=[Depends(_require_token)])
+@router.post("/gmail/digest", dependencies=[Depends(require_admin)])
 async def gmail_inbox_digest() -> dict:
     """Fetch recruiter inbox signals, summarize, write inbox_signals.json, and re-ingest."""
     try:
@@ -256,7 +247,7 @@ async def gmail_inbox_digest() -> dict:
 
 # ── Calendar preview endpoints ────────────────────────────────────────────────
 
-@router.get("/calendar/status", dependencies=[Depends(_require_token)])
+@router.get("/calendar/status", dependencies=[Depends(require_admin)])
 async def calendar_status() -> dict:
     """Return Google Calendar connection status + next 3 free slots."""
     try:
@@ -272,7 +263,7 @@ async def calendar_status() -> dict:
         return {"connected": False, "error": str(exc)}
 
 
-@router.get("/calendar/preview", dependencies=[Depends(_require_token)])
+@router.get("/calendar/preview", dependencies=[Depends(require_admin)])
 async def calendar_preview() -> dict:
     """Return what Avocado would say about availability right now."""
     try:
@@ -287,7 +278,7 @@ async def calendar_preview() -> dict:
 
 # ── Drive endpoints ───────────────────────────────────────────────────────────
 
-@router.post("/drive/sync-resume", dependencies=[Depends(_require_token)])
+@router.post("/drive/sync-resume", dependencies=[Depends(require_admin)])
 async def drive_sync_resume(background_tasks: BackgroundTasks) -> dict:
     """Sync resume PDF from Drive → extract text → write drive_resume.json → re-ingest."""
     try:
@@ -304,14 +295,14 @@ async def drive_sync_resume(background_tasks: BackgroundTasks) -> dict:
         raise HTTPException(status_code=500, detail=str(exc))
 
 
-@router.get("/drive/resume-status", dependencies=[Depends(_require_token)])
+@router.get("/drive/resume-status", dependencies=[Depends(require_admin)])
 def drive_resume_status() -> dict:
     """Return the current cached resume metadata from drive_resume.json."""
     from app.integrations.drive import get_resume_status
     return get_resume_status()
 
 
-@router.get("/drive/draft-docs", dependencies=[Depends(_require_token)])
+@router.get("/drive/draft-docs", dependencies=[Depends(require_admin)])
 async def drive_draft_docs() -> dict:
     """List Google Docs in the Portfolio Drafts folder."""
     try:
@@ -324,7 +315,7 @@ async def drive_draft_docs() -> dict:
         raise HTTPException(status_code=500, detail=str(exc))
 
 
-@router.post("/drive/draft-docs/{doc_id}/import", dependencies=[Depends(_require_token)])
+@router.post("/drive/draft-docs/{doc_id}/import", dependencies=[Depends(require_admin)])
 async def drive_import_doc(doc_id: str) -> dict:
     """Export a Google Doc as text for pre-filling the blog editor."""
     try:
@@ -343,38 +334,24 @@ async def drive_import_doc(doc_id: str) -> dict:
 
 # ── Weekly Digest endpoints ───────────────────────────────────────────────────
 
-@router.get("/digest/preview", dependencies=[Depends(_require_token)])
+@router.get("/digest/preview", dependencies=[Depends(require_admin)])
 def digest_preview() -> dict:
     """Build and return the digest HTML without sending it."""
-    from app.db import analytics, blog_stats
+    from app.db import analytics
     from app.integrations.digest import build_digest_html
 
-    p = ["week", "month", "all"]
-    stats = {
-        "conversations":  {x: analytics.get_stats(x) for x in p},
-        "feedback":       {x: analytics.get_feedback_summary(x) for x in p},
-        "top_questions":  {x: analytics.get_top_questions(15, x) for x in p},
-        "blog":           blog_stats.get_summary(),
-        "lead_captures":  {x: analytics.get_lead_capture_stats(x) for x in p},
-    }
+    stats = analytics.build_admin_stats()
     html = build_digest_html(stats)
     return {"html": html}
 
 
-@router.post("/digest/send", dependencies=[Depends(_require_token)])
+@router.post("/digest/send", dependencies=[Depends(require_admin)])
 def digest_send() -> dict:
     """Build and send the weekly digest email immediately."""
-    from app.db import analytics, blog_stats
+    from app.db import analytics
     from app.integrations.digest import build_digest_html, send_digest
 
-    p = ["week", "month", "all"]
-    stats = {
-        "conversations":  {x: analytics.get_stats(x) for x in p},
-        "feedback":       {x: analytics.get_feedback_summary(x) for x in p},
-        "top_questions":  {x: analytics.get_top_questions(15, x) for x in p},
-        "blog":           blog_stats.get_summary(),
-        "lead_captures":  {x: analytics.get_lead_capture_stats(x) for x in p},
-    }
+    stats = analytics.build_admin_stats()
     try:
         html = build_digest_html(stats)
         send_digest(html)
@@ -385,7 +362,7 @@ def digest_send() -> dict:
         raise HTTPException(status_code=500, detail=str(exc))
 
 
-@router.post("/prune-analytics", dependencies=[Depends(_require_token)])
+@router.post("/prune-analytics", dependencies=[Depends(require_admin)])
 def prune_analytics() -> dict:
     """Remove analytics rows for blog posts and lab entries that no longer exist in content.db.
 

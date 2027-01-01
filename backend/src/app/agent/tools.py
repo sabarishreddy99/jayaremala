@@ -40,7 +40,7 @@ def _search_knowledge(query: str, limit: int = 5) -> list[dict]:
     dense = rag_store.query_batch(queries, n_per_query=6)
     bm25 = rag_store.bm25_query(query, n_results=15)
     merged = rag_store.rrf_merge(dense, bm25, k=60, top_n=20)
-    top = rag_store.rerank_cross_encoder(query, merged, top_n=max(1, min(limit, 8)))
+    top = merged[: max(1, min(limit, 8))]
     extras = rag_graph.expand_context(
         retrieved_ids=[c["id"] for c in top], rrf_pool=merged, max_expansion=1
     )

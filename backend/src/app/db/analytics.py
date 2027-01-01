@@ -12,6 +12,8 @@ from datetime import date, timedelta
 from pathlib import Path
 from urllib.request import urlopen
 
+from app.db import _sqlite, blog_stats
+
 logger = logging.getLogger(__name__)
 
 _PRIVATE_IP_PREFIXES = ("127.", "10.", "192.168.", "172.16.", "172.17.", "172.18.",
@@ -25,13 +27,8 @@ def _db_path() -> Path:
     return Path(settings.analytics_db_path)
 
 
-def _connect() -> sqlite3.Connection:
-    """Open a WAL-mode connection with a busy timeout for concurrent safety."""
-    conn = sqlite3.connect(_db_path(), timeout=10)
-    conn.execute("PRAGMA journal_mode=WAL")
-    conn.execute("PRAGMA synchronous=NORMAL")
-    conn.execute("PRAGMA busy_timeout=5000")
-    return conn
+def _connect():
+    return _sqlite.connect(_db_path())
 
 
 def init_db() -> None:
@@ -770,3 +767,31 @@ def get_recent_traces(n: int = 12) -> list[dict]:
     except Exception as exc:
         logger.warning("get_recent_traces failed: %s", exc)
         return []
+
+
+# ── Admin dashboard payload ───────────────────────────────────────────────────
+
+def build_admin_stats() -> dict:
+    """Everything the admin dashboard (/stats/admin) and the weekly digest read,
+    per week, month and all time."""
+    p = ["week", "month", "all"]
+    return {
+        "conversations":  {x: get_stats(x) for x in p},
+        "feedback":       {x: get_feedback_summary(x) for x in p},
+        "top_questions":  {x: get_top_questions(15, x) for x in p},
+        "experience":     {x: get_experience_rating_summary(x) for x in p},
+        "blog":           blog_stats.get_summary(),
+        "site_visitors":  {x: get_site_visitor_stats(x) for x in p},
+        "blog_engagement":{x: blog_stats.get_blog_engagement_stats(x) for x in p},
+        "location": {
+            "site": {x: get_location_stats("site_visits", x) for x in p},
+            "chat": {x: get_location_stats("interactions", x) for x in p},
+        },
+        "pages": {x: get_page_stats(x) for x in p},
+        "models": {x: get_model_breakdown(x) for x in p},
+        "trends": {
+            "visitors":      get_daily_counts("site_visits", 30),
+            "conversations": get_daily_counts("interactions", 30),
+        },
+        "lead_captures": {x: get_lead_capture_stats(x) for x in p},
+    }

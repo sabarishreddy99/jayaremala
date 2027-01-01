@@ -7,7 +7,16 @@
 # Build context is `frontend/` — same as the paths below.
 FROM node:20-slim
 
-WORKDIR /app
+# The predev hook runs ../scripts/*.mjs, which resolve backend/data/ and
+# frontend/ from the repo root and date sitemap entries with `git log`. So the
+# app sits at /repo/frontend, and compose mounts scripts/, backend/data/ and
+# .git beside it. safe.directory because the mounted .git is not owned by root.
+RUN apt-get update \
+  && apt-get install -y --no-install-recommends git \
+  && rm -rf /var/lib/apt/lists/* \
+  && git config --system --add safe.directory /repo
+
+WORKDIR /repo/frontend
 
 # Copy manifests first so `npm ci` is cached independently of source changes.
 COPY package.json package-lock.json* ./

@@ -1,73 +1,11 @@
 import type { Metadata, Viewport } from "next";
-import { Geist, Geist_Mono, Source_Serif_4, Playfair_Display, EB_Garamond, Roboto, Cormorant_Garamond, Inter, Caveat, Instrument_Sans } from "next/font/google";
+// Fonts before globals.css: its [data-theme] rules re-point --font-display
+// with the same specificity as the font classes, so source order decides.
+import { fontVariables } from "./fonts";
 import "./globals.css";
 import ThemeProvider from "@/components/ui/ThemeProvider";
 import SiteTracker from "@/components/portfolio/SiteTracker";
 import PWARegister from "@/components/ui/PWARegister";
-
-const geistSans = Geist({ variable: "--font-geist-sans", subsets: ["latin"] });
-const geistMono = Geist_Mono({ variable: "--font-geist-mono", subsets: ["latin"] });
-const sourceSerif = Source_Serif_4({
-  variable: "--font-source-serif",
-  subsets: ["latin"],
-  weight: ["300", "400", "600"],
-  style: ["normal", "italic"],
-});
-// Playfair Display — the serif brand wordmark ("Jaya") in Nav/Footer, used
-// directly via var(--font-playfair). NOT the h1 heading face (that's Inter).
-const playfair = Playfair_Display({
-  variable: "--font-playfair",
-  subsets: ["latin"],
-  weight: ["400", "500", "600", "700"],
-  style: ["normal", "italic"],
-});
-const ebGaramond = EB_Garamond({
-  variable: "--font-eb-garamond",
-  subsets: ["latin"],
-  weight: ["400", "500", "600", "700", "800"],
-  style: ["normal", "italic"],
-});
-const roboto = Roboto({
-  variable: "--font-roboto",
-  subsets: ["latin"],
-  weight: ["300", "400", "500", "700", "900"],
-  style: ["normal", "italic"],
-});
-const cormorant = Cormorant_Garamond({
-  variable: "--font-cormorant",
-  subsets: ["latin"],
-  weight: ["300", "400", "500", "600", "700"],
-  style: ["normal", "italic"],
-});
-// Inter grotesque — bound to --font-display, the heading + hero wordmark face
-// (Helvetica-grotesque feel). This is what h1 and HeroName actually render.
-const inter = Inter({
-  variable: "--font-display",
-  subsets: ["latin"],
-  weight: ["500", "600", "700", "800", "900"],
-});
-// Caveat — the marginalia hand. One consumer: the hero doodle field.
-//
-// It gets its OWN variable rather than hanging off --font-display, because
-// [data-theme="midnight"] re-points that variable at Roboto (globals.css ~180)
-// and midnight is the DEFAULT theme. Routing the handwriting through it would
-// silently turn every doodle into a grotesque for most visitors.
-//
-// No `weight` array on purpose: Caveat ships a variable wght axis (400–700),
-// so omitting it fetches ONE woff2 covering the whole range instead of four
-// static instances, and lets the field use in-between weights.
-// Instrument Sans — the portfolio's system voice (bound in globals.css under
-// `html:has(.portfolio)`). Replaces Roboto there; gradeVITian and VRF Bricks
-// keep their own faces.
-const instrumentSans = Instrument_Sans({
-  variable: "--font-instrument",
-  subsets: ["latin"],
-  weight: ["400", "500", "600", "700"],
-});
-const caveat = Caveat({
-  variable: "--font-caveat",
-  subsets: ["latin"],
-});
 
 const SITE_URL = "https://jayaremala.com";
 const SITE_TITLE = "Jaya Sabarish Reddy Remala | Software Engineer";
@@ -141,7 +79,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
     <html
       lang="en"
       suppressHydrationWarning
-      className={`${geistSans.variable} ${geistMono.variable} ${sourceSerif.variable} ${playfair.variable} ${ebGaramond.variable} ${roboto.variable} ${cormorant.variable} ${inter.variable} ${caveat.variable} ${instrumentSans.variable} h-full antialiased`}
+      className={`${fontVariables} h-full antialiased`}
     >
       <head>
         {/* Anti-FOUC: apply data-theme + dark class before first paint so bg never flashes white */}

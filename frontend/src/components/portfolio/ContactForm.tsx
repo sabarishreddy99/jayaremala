@@ -5,6 +5,7 @@ import emailjs from "@emailjs/browser";
 import Link from "next/link";
 import { profile } from "@/data/profile";
 import BookingRail from "@/components/portfolio/BookingRail";
+import { readStored, writeStored } from "@/lib/hooks";
 
 type ToastType = "success" | "warning" | "error";
 
@@ -99,7 +100,7 @@ export default function ContactForm() {
   async function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
 
-    if (sessionStorage.getItem("contact_sent") === "1") {
+    if (readStored("contact_sent", "session") === "1") {
       pushToast("warning", "Already sent!", "Your message has already been sent this session. I'll get back to you soon.");
       return;
     }
@@ -112,7 +113,7 @@ export default function ContactForm() {
         { from_name: name, from_email: email, message },
         process.env.NEXT_PUBLIC_EMAILJS_PUBLIC_KEY!
       );
-      sessionStorage.setItem("contact_sent", "1");
+      writeStored("contact_sent", "1", "session");
       pushToast("success", "Message sent!", "Thanks for reaching out, I'll get back to you soon.");
       setName("");
       setEmail("");

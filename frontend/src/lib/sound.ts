@@ -1,3 +1,5 @@
+import { readStored, writeStored } from "@/lib/hooks";
+
 let _ctx: AudioContext | null = null;
 
 function getCtx(): AudioContext | null {
@@ -21,12 +23,12 @@ const SOUND_EVENT  = "soundchange";
 
 export function isSoundEnabled(): boolean {
   if (typeof window === "undefined") return false;
-  const v = localStorage.getItem(STORAGE_KEY);
+  const v = readStored(STORAGE_KEY);
   return v === null ? true : v === "1"; // on by default
 }
 
 export function setSoundEnabled(on: boolean): void {
-  localStorage.setItem(STORAGE_KEY, on ? "1" : "0");
+  writeStored(STORAGE_KEY, on ? "1" : "0");
   window.dispatchEvent(new CustomEvent(SOUND_EVENT, { detail: on }));
 }
 

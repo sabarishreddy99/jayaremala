@@ -1,3 +1,5 @@
+import { readStored, writeStored } from "@/lib/hooks";
+
 export interface StoredMessage {
   role: "user" | "assistant";
   content: string;
@@ -11,41 +13,35 @@ export interface StoredMessage {
 const MESSAGES_KEY = "jsr_chat_messages";
 export const MODEL_KEY    = "jsr_chat_model";
 
-export function saveMessages(messages: StoredMessage[]): void {
-  if (typeof window === "undefined") return;
-  sessionStorage.setItem(MESSAGES_KEY, JSON.stringify(messages));
-}
-
-export function loadMessages(): StoredMessage[] | null {
-  if (typeof window === "undefined") return null;
+function readJson<T>(key: string, which: "local" | "session"): T | null {
+  const raw = readStored(key, which);
   try {
-    const raw = sessionStorage.getItem(MESSAGES_KEY);
-    return raw ? (JSON.parse(raw) as StoredMessage[]) : null;
+    return raw ? (JSON.parse(raw) as T) : null;
   } catch {
     return null;
   }
 }
 
+export function saveMessages(messages: StoredMessage[]): void {
+  writeStored(MESSAGES_KEY, JSON.stringify(messages), "session");
+}
+
+export function loadMessages(): StoredMessage[] | null {
+  return readJson<StoredMessage[]>(MESSAGES_KEY, "session");
+}
+
 export function clearSession(): void {
-  if (typeof window === "undefined") return;
-  sessionStorage.removeItem(MESSAGES_KEY);
-  sessionStorage.removeItem(MODEL_KEY);
+  writeStored(MESSAGES_KEY, null, "session");
+  writeStored(MODEL_KEY, null, "session");
 }
 
 // Last user questions — localStorage so they survive across sessions
 const LAST_QUESTIONS_KEY = "jsr_last_questions";
 
 export function saveLastQuestions(questions: string[]): void {
-  if (typeof window === "undefined") return;
-  localStorage.setItem(LAST_QUESTIONS_KEY, JSON.stringify(questions.slice(0, 3)));
+  writeStored(LAST_QUESTIONS_KEY, JSON.stringify(questions.slice(0, 3)));
 }
 
 export function loadLastQuestions(): string[] | null {
-  if (typeof window === "undefined") return null;
-  try {
-    const raw = localStorage.getItem(LAST_QUESTIONS_KEY);
-    return raw ? (JSON.parse(raw) as string[]) : null;
-  } catch {
-    return null;
-  }
+  return readJson<string[]>(LAST_QUESTIONS_KEY, "local");
 }

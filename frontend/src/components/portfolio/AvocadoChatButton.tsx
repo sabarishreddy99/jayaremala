@@ -4,15 +4,15 @@ import { useState, useEffect, useRef, useCallback } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import SparkleIcon from "@/components/ui/SparkleIcon";
-import { useMounted } from "@/lib/hooks";
+import { readStored, useMounted, writeStored } from "@/lib/hooks";
 
 const SESSION_KEY = "avocado_popup_shown";
 const SNOOZE_KEY  = "avocado_popup_snoozed";
 
 function shouldAutoShow() {
   if (typeof window === "undefined") return false;
-  if (sessionStorage.getItem(SESSION_KEY)) return false;
-  const ts = localStorage.getItem(SNOOZE_KEY);
+  if (readStored(SESSION_KEY, "session")) return false;
+  const ts = readStored(SNOOZE_KEY);
   if (ts && Date.now() - Number(ts) < 7 * 24 * 60 * 60 * 1000) return false;
   return true;
 }
@@ -57,7 +57,7 @@ export default function AvocadoChatButton() {
     e.preventDefault();
     e.stopPropagation();
     closeCard();
-    localStorage.setItem(SNOOZE_KEY, String(Date.now()));
+    writeStored(SNOOZE_KEY, String(Date.now()));
   };
 
   // Auto-show once per session, 5 s after mount
@@ -66,7 +66,7 @@ export default function AvocadoChatButton() {
     if (!shouldAutoShow()) return;
     autoTimer.current = setTimeout(() => {
       openCard();
-      sessionStorage.setItem(SESSION_KEY, "1");
+      writeStored(SESSION_KEY, "1", "session");
       // Auto-hide after 9 s
       autoTimer.current = setTimeout(closeCard, 9000);
     }, 5000);

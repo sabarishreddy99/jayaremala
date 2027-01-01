@@ -30,34 +30,10 @@ export interface LabEntry extends LabMeta {
   content: string;
 }
 
-export function getAllLabEntries(): LabMeta[] {
-  if (!fs.existsSync(CONTENT_DIR)) return [];
-  return sortLabEntries(fs
-    .readdirSync(CONTENT_DIR)
-    .filter((f) => f.endsWith(".mdx"))
-    .map((file) => {
-      const slug = file.replace(/\.mdx$/, "");
-      const raw = fs.readFileSync(path.join(CONTENT_DIR, file), "utf8");
-      const { data } = matter(raw);
-      return {
-        slug,
-        title: data.title ?? slug,
-        status: (data.status ?? "active") as LabStatus,
-        description: data.description ?? "",
-        startedAt: data.startedAt ?? "",
-        updatedAt: data.updatedAt ?? "",
-        tech: data.tech ?? [],
-        links: data.links ?? undefined,
-      } as LabMeta;
-    }));
-}
-
-export function getLabEntryBySlug(slug: string): LabEntry | null {
-  const filePath = path.join(CONTENT_DIR, `${slug}.mdx`);
-  if (!fs.existsSync(filePath)) return null;
-  const raw = fs.readFileSync(filePath, "utf8");
+function readLabEntry(slug: string): { meta: LabMeta; content: string } {
+  const raw = fs.readFileSync(path.join(CONTENT_DIR, `${slug}.mdx`), "utf8");
   const { data, content } = matter(raw);
-  return {
+  const meta: LabMeta = {
     slug,
     title: data.title ?? slug,
     status: (data.status ?? "active") as LabStatus,
@@ -66,8 +42,18 @@ export function getLabEntryBySlug(slug: string): LabEntry | null {
     updatedAt: data.updatedAt ?? "",
     tech: data.tech ?? [],
     links: data.links ?? undefined,
-    content,
   };
+  return { meta, content };
+}
+
+export function getAllLabEntries(): LabMeta[] {
+  return sortLabEntries(getAllLabSlugs().map((slug) => readLabEntry(slug).meta));
+}
+
+export function getLabEntryBySlug(slug: string): LabEntry | null {
+  if (!fs.existsSync(path.join(CONTENT_DIR, `${slug}.mdx`))) return null;
+  const { meta, content } = readLabEntry(slug);
+  return { ...meta, content };
 }
 
 export function getAllLabSlugs(): string[] {

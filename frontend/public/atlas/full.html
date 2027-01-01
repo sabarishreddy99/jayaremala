@@ -455,7 +455,7 @@ footer{border-top:1px solid var(--rule);padding:28px 0 44px;color:var(--muted);f
 <thead><tr><th>File</th><th>Responsibility</th><th class="n">Lines</th></tr></thead>
 <tbody>
 <tr><td class="k">rag/ingest.py</td><td>Builds the vector store from the knowledge JSON. Has a <code>_build_*_documents</code> function per content type (blog, testimonials, quotes, gallery, lab, apps, FAQ, system FAQ, inbox signals, Drive résumé). Hash-gated: re-ingests only when the JSON SHA-256 changed, cached at <code>chroma_db/.ingest_hash</code>.</td><td class="n">954</td></tr>
-<tr><td class="k">rag/store.py</td><td>The retrieval engine. ChromaDB client, fastembed ONNX embeddings (<code>BAAI/bge-base-en-v1.5</code> — no PyTorch), a BM25 index, RRF merge of dense + sparse results, an optional cross-encoder rerank, an LRU query cache and a warmup path.</td><td class="n">289</td></tr>
+<tr><td class="k">rag/store.py</td><td>The retrieval engine. ChromaDB client, fastembed ONNX embeddings (<code>BAAI/bge-base-en-v1.5</code> — no PyTorch), a BM25 index, RRF merge of dense + sparse results, an LRU query cache and a warmup path.</td><td class="n">293</td></tr>
 <tr><td class="k">rag/graph.py</td><td>A lightweight static knowledge graph. Given retrieved chunks, pulls in related skill and experience documents so an answer about a project also knows the stack and the role it came from.</td><td class="n">192</td></tr>
 <tr><td class="k">rag/gv_rulebook.py</td><td>Completely separate retrieval over the VIT regulations — its own tokenizer and index, isolated from the portfolio corpus so a student question never retrieves Jaya's résumé.</td><td class="n">80</td></tr>
 </tbody>
@@ -465,7 +465,7 @@ footer{border-top:1px solid var(--rule);padding:28px 0 44px;color:var(--muted);f
 <div class="pipe">
   <div class="step"><span class="num">1</span><span class="ttl">Expand</span><span class="sub">Optional HyDE; builds several query variants from the message + history.</span></div>
   <div class="step"><span class="num">2</span><span class="ttl">Retrieve</span><span class="sub">Dense Chroma query + BM25, batched across variants.</span></div>
-  <div class="step"><span class="num">3</span><span class="ttl">Merge</span><span class="sub">RRF fusion, then rerank, then top 5.</span></div>
+  <div class="step"><span class="num">3</span><span class="ttl">Merge</span><span class="sub">RRF fusion, then the top 4 by score.</span></div>
   <div class="step"><span class="num">4</span><span class="ttl">Expand graph</span><span class="sub">Pull adjacent skill/experience docs.</span></div>
   <div class="step"><span class="num">5</span><span class="ttl">Generate</span><span class="sub">Inject as context; walk the provider fallback chain on 429/503.</span></div>
 </div>
@@ -570,11 +570,12 @@ footer{border-top:1px solid var(--rule);padding:28px 0 44px;color:var(--muted);f
 <div class="tbl-wrap"><table>
 <thead><tr><th>File</th><th>What it does</th><th class="n">Lines</th></tr></thead>
 <tbody>
-<tr><td class="k">layout.tsx</td><td>The root HTML shell. Loads nine Google fonts (Geist, Geist Mono, Source Serif 4, Playfair, EB Garamond, Roboto, Cormorant, Inter, Caveat), mounts <code>ThemeProvider</code>, <code>SiteTracker</code> and <code>PWARegister</code>.</td><td class="n">151</td></tr>
+<tr><td class="k">layout.tsx · fonts.ts</td><td>The root HTML shell. Loads nine Google fonts from <code>fonts.ts</code> (Geist, Geist Mono, Source Serif 4, Playfair, EB Garamond, Roboto, Cormorant, Inter, Instrument Sans), mounts <code>ThemeProvider</code>, <code>SiteTracker</code> and <code>PWARegister</code>.</td><td class="n">97 · 59</td></tr>
 <tr><td class="k">globals.css</td><td>The design system. Tailwind 4's <code>@theme inline</code> block plus every custom animation and prose rule — 1,689 lines, and the single largest non-generated source file in the repo.</td><td class="n">1689</td></tr>
 <tr><td class="k">icon.png</td><td>The favicon. App Router auto-detects it; no <code>&lt;link&gt;</code> needed.</td><td class="n">—</td></tr>
 <tr><td class="k">not-found.tsx</td><td>The portfolio 404 — an interactive page, not a stub.</td><td class="n">252</td></tr>
 <tr><td class="k">loading.tsx</td><td>Full-screen <code>AvocadoLoader</code>.</td><td class="n">5</td></tr>
+<tr><td class="k">global-error.tsx</td><td>The last-resort error page, for a throw in the root layout or in a route with no boundary of its own (<code>/chat</code>). It replaces the whole document, so it brings its own <code>&lt;html&gt;</code>, fonts and theme.</td><td class="n">31</td></tr>
 <tr><td class="k">sitemap.ts / robots.ts</td><td>Metadata routes for the apex domain. The subdomains get their own static files instead.</td><td class="n">125 / 23</td></tr>
 <tr><td class="k">feed.xml/route.ts</td><td>RSS for the blog, revalidated hourly so admin-published posts appear without a rebuild.</td><td class="n">112</td></tr>
 <tr><td class="k">llms.txt/route.ts</td><td>A machine-readable site summary for LLM crawlers — profile, page list, blog and lab entries. Same hourly cadence as the sitemap and feed.</td><td class="n">153</td></tr>
@@ -586,14 +587,14 @@ footer{border-top:1px solid var(--rule);padding:28px 0 44px;color:var(--muted);f
 <div class="tbl-wrap"><table>
 <thead><tr><th>Route</th><th>Page</th><th class="n">Lines</th></tr></thead>
 <tbody>
-<tr><td class="k">/</td><td>The homepage — a long-scroll editorial narrative composing ~25 components: hero name, doodle field, dot grid, origin story, spotlights, featured work, skills constellation, opinions, RAG pipeline card, site vitals, testimonials, contact form, signature.</td><td class="n">803</td></tr>
+<tr><td class="k">/</td><td>The homepage — a long-scroll editorial narrative composing ~20 components: dot grid, origin story, featured work, skills constellation, opinions, RAG pipeline card, site vitals, testimonials, contact form.</td><td class="n">680</td></tr>
 <tr><td class="k">/experience /education<br>/projects /apps</td><td>Career and work surfaces, rendered from the knowledge JSON.</td><td class="n">—</td></tr>
 <tr><td class="k">/blog · /blog/[slug]<br>/blog/tag/[tag]</td><td>Index, post and tag index. The <code>[slug]</code> folder also holds <code>opengraph-image.tsx</code>, which generates a per-post social card at build time.</td><td class="n">—</td></tr>
 <tr><td class="k">/lab · /lab/[slug]</td><td>Living build logs. Same loader shape and OG-image pattern as the blog, different voice.</td><td class="n">—</td></tr>
 <tr><td class="k">/gallery /quotes /now</td><td>Supporting pages.</td><td class="n">—</td></tr>
 <tr><td class="k">/system</td><td>The public observability dashboard — latency percentiles, cost, quality, reliability, trace waterfalls.</td><td class="n">—</td></tr>
 <tr><td class="k">/mcp</td><td>An explorer for the public MCP server: lists the tools and lets you invoke them live.</td><td class="n">—</td></tr>
-<tr><td class="k">layout.tsx / loading.tsx</td><td>The shared portfolio chrome and its loading state.</td><td class="n">—</td></tr>
+<tr><td class="k">layout.tsx / loading.tsx<br>error.tsx</td><td>The shared portfolio chrome, its loading state, and the error notice a page shows if it throws (nav and footer stay).</td><td class="n">—</td></tr>
 </tbody>
 </table></div>
 
@@ -641,10 +642,11 @@ footer{border-top:1px solid var(--rule);padding:28px 0 44px;color:var(--muted);f
 <div class="tbl-wrap"><table>
 <thead><tr><th>File</th><th>Responsibility</th><th class="n">Lines</th></tr></thead>
 <tbody>
-<tr><td class="k">api/client.ts</td><td>The backend fetch wrapper (<code>apiPost</code> and friends) — base URL, headers, error shape.</td><td class="n">79</td></tr>
+<tr><td class="k">api/client.ts</td><td>The backend fetch wrapper (<code>apiGet</code>, <code>apiRequest</code>) — base URL, headers, error shape.</td><td class="n">81</td></tr>
 <tr><td class="k">api/content.ts</td><td>Typed calls against <code>/content/*</code>. Used by SWR hooks in client components <em>and</em> by <code>generateStaticParams</code> at build time.</td><td class="n">138</td></tr>
-<tr><td class="k">content/blog.ts</td><td>The MDX loader — reads the files, parses frontmatter with gray-matter, sorts by <code>publishedAt</code>.</td><td class="n">86</td></tr>
-<tr><td class="k">content/lab.ts</td><td>Same shape for lab entries.</td><td class="n">81</td></tr>
+<tr><td class="k">content/blog.ts</td><td>The MDX loader — reads the files, parses frontmatter with gray-matter, sorts by <code>publishedAt</code> with <code>sort.ts</code>, the same order the merged list uses.</td><td class="n">62</td></tr>
+<tr><td class="k">content/lab.ts</td><td>Same shape for lab entries.</td><td class="n">65</td></tr>
+<tr><td class="k">content/headings.ts</td><td>The h2/h3 outline of a post or lab entry, for the table of contents. One copy for both detail pages.</td><td class="n">10</td></tr>
 <tr><td class="k">portfolio/site-nav.tsx</td><td>Single source of truth for the site's navigable pages. Nav, footer, search and sitemap all derive from it.</td><td class="n">93</td></tr>
 <tr><td class="k">portfolio/searchIndex.ts</td><td>Builds the ⌘K search index across pages, posts, projects and lab entries, with scoring.</td><td class="n">233</td></tr>
 <tr><td class="k">portfolio/seo.ts</td><td>Canonical URLs plus the sitewide WebSite JSON-LD entity and per-section breadcrumbs.</td><td class="n">42</td></tr>
@@ -663,9 +665,11 @@ footer{border-top:1px solid var(--rule);padding:28px 0 44px;color:var(--muted);f
 <tr><td class="k">vrfbricks/seo.ts</td><td>Canonicals, metadata and JSON-LD — including the LocalBusiness entity.</td><td class="n">213</td></tr>
 <tr><td class="k">vrfbricks/nav.tsx</td><td>Single source of truth for VRF navigation.</td><td class="n">96</td></tr>
 <tr><td class="k">vrfbricks/useVrfBase.ts</td><td>The VRF mount-point hook.</td><td class="n">35</td></tr>
-<tr><td class="k">session.ts</td><td>Chat session persistence — messages survive a reload via a JSON round-trip.</td><td class="n">74</td></tr>
+<tr><td class="k">hooks.ts</td><td>Browser-only state without a setState-in-effect (<code>useMounted</code>, <code>useClientValue</code>, <code>useNow</code>), and the guarded storage helpers. Every storage read and write on the portfolio goes through <code>readStored</code> / <code>writeStored</code>, which survive blocked storage; ESLint rejects raw <code>localStorage</code> there.</td><td class="n">115</td></tr>
+<tr><td class="k">session.ts</td><td>Chat session persistence — messages survive a reload via a JSON round-trip.</td><td class="n">47</td></tr>
 <tr><td class="k">sound.ts</td><td>UI sound effects with a user-toggleable mute.</td><td class="n">77</td></tr>
-<tr><td class="k">visitor.ts</td><td>A stable per-device UUID in localStorage (<code>jaya_vid</code>), so stats count devices rather than shared-IP networks.</td><td class="n">20</td></tr>
+<tr><td class="k">visitor.ts</td><td>A stable per-device UUID in localStorage (<code>jaya_vid</code>), so stats count devices rather than shared-IP networks.</td><td class="n">21</td></tr>
+<tr><td class="k">greeting.ts</td><td>"Good morning / afternoon / evening" by the visitor's clock, for the intro and the chat landing.</td><td class="n">8</td></tr>
 </tbody>
 </table></div>
 </section>
@@ -677,57 +681,66 @@ footer{border-top:1px solid var(--rule);padding:28px 0 44px;color:var(--muted);f
 <tbody>
 <tr><td class="k">ThemeProvider · ThemeToggle</td><td><code>next-themes</code> wrapper and the light/dark control.</td></tr>
 <tr><td class="k">ScrollReveal · ScrollProgress<br>ScrollToTop · ScrollAtmosphere</td><td>The scroll toolkit: reveal-on-enter, a progress bar, a back-to-top control, and an ambient background that responds to scroll position.</td></tr>
-<tr><td class="k">Parallax · ParallaxImage</td><td>Apple-style vertical parallax; the image variant pre-scales so no gap appears at the edges.</td></tr>
+<tr><td class="k">Parallax</td><td>Apple-style vertical parallax.</td></tr>
 <tr><td class="k">StackSection</td><td>Sticky card-stacking scroll with content scrubbing — the homepage's signature scroll mechanic.</td></tr>
 <tr><td class="k">SectionIndicator · PageTransition</td><td>A scroll-position indicator, and page transitions using the native View Transitions API when available.</td></tr>
 <tr><td class="k">HeroDotGrid · LiquidWave · SparkleIcon</td><td>Decorative primitives. The sparkle is the site's AI glyph — a four-point star with a small companion.</td></tr>
 <tr><td class="k">PWARegister · InstallPWA</td><td>Registers the portfolio service worker at root scope; <code>InstallPWA</code> is the install prompt UI.</td></tr>
 <tr><td class="k">JsonLd</td><td>16 lines. Emits a structured-data script tag server-side so crawlers see it without running JS.</td></tr>
 <tr><td class="k">SoundToggle · MobileNoBg</td><td>The mute control, and a helper that drops heavy backgrounds on phones.</td></tr>
+<tr><td class="k">GoogleIdentityButton</td><td>Google's own "Sign in with Google" button. It hands the caller the ID token; gradeVITian trades it for a student session, the admin desk for an admin session.</td></tr>
 </tbody>
 </table></div>
 </section>
 
 <section id="fe-portfolio" class="stripe portfolio">
-<h3>components/portfolio/ — the main site <span class="path">33 files, ~6,300 lines</span></h3>
+<h3>components/portfolio/ — the main site <span class="path">37 files, ~6,800 lines</span></h3>
 <div class="tbl-wrap"><table>
 <thead><tr><th>Component</th><th>What it does</th><th class="n">Lines</th></tr></thead>
 <tbody>
-<tr><td class="k">Nav.tsx</td><td>The site header — dropdowns, mobile drawer, search trigger, theme toggle.</td><td class="n">449</td></tr>
-<tr><td class="k">HeroDoodleField.tsx</td><td>The hero's margin: hand-written stances you can pick up and throw. The most physical piece of interaction on the site.</td><td class="n">533</td></tr>
-<tr><td class="k">IntroScreen.tsx</td><td>The first-visit opening sequence.</td><td class="n">343</td></tr>
-<tr><td class="k">RagPipelineModal.tsx</td><td>An explainer of how Avocado retrieves — opened from <code>RagPipelineCard</code> on the homepage.</td><td class="n">321</td></tr>
-<tr><td class="k">QuotesClient.tsx</td><td>The interactive <code>/quotes</code> surface: filtering, categories, layout. <code>QuotesFeed</code> is its 30-line server shell.</td><td class="n">303</td></tr>
-<tr><td class="k">SearchModal.tsx</td><td>⌘K search over the index built in <code>lib/portfolio/searchIndex.ts</code>.</td><td class="n">301</td></tr>
-<tr><td class="k">ContactForm.tsx</td><td>The contact form, sent via EmailJS from the browser (no server needed).</td><td class="n">292</td></tr>
+<tr><td class="k">Nav.tsx</td><td>The site header — dropdowns, mobile drawer, search trigger, theme toggle.</td><td class="n">451</td></tr>
+<tr><td class="k">IntroScreen.tsx</td><td>The first-visit opening sequence.</td><td class="n">348</td></tr>
+<tr><td class="k">RagPipelineModal · RagPipelineCard</td><td>An explainer of how Avocado retrieves, and the homepage card that opens it.</td><td class="n">323 · 81</td></tr>
+<tr><td class="k">QuotesClient · QuotesFeed</td><td>The interactive <code>/quotes</code> surface: filtering, categories, layout. <code>QuotesFeed</code> fetches the quotes from the content API, falling back to the ones bundled at build.</td><td class="n">301 · 30</td></tr>
+<tr><td class="k">SearchModal.tsx</td><td>⌘K search over the index built in <code>lib/portfolio/searchIndex.ts</code>.</td><td class="n">302</td></tr>
+<tr><td class="k">ContactForm.tsx</td><td>The contact form, sent via EmailJS from the browser (no server needed).</td><td class="n">302</td></tr>
 <tr><td class="k">HopeMolecules.tsx</td><td>An ambient node field with per-axis drift parameters.</td><td class="n">280</td></tr>
-<tr><td class="k">AvocadoChatButton.tsx</td><td>The mobile FAB that opens <code>/chat</code>.</td><td class="n">270</td></tr>
-<tr><td class="k">ProjectsGrid · GalleryGrid<br>TestimonialsCarousel</td><td>The three content grids, each driven by its knowledge JSON.</td><td class="n">231 · 229 · 223</td></tr>
-<tr><td class="k">SkillsSection · SkillsConstellation</td><td>Two views of the same skills data — a structured list and a constellation graph.</td><td class="n">203 · 184</td></tr>
+<tr><td class="k">AvocadoChatButton.tsx</td><td>The mobile FAB that opens <code>/chat</code>.</td><td class="n">281</td></tr>
+<tr><td class="k">ProjectsGrid · GalleryGrid</td><td>The two content grids, each driven by its knowledge JSON.</td><td class="n">267 · 228</td></tr>
+<tr><td class="k">SkillsSection · SkillsConstellation</td><td>Two views of the same skills data — a structured list and a constellation graph.</td><td class="n">203 · 190</td></tr>
 <tr><td class="k">McpExplorer.tsx</td><td>Powers <code>/mcp</code> — lists the public MCP tools and invokes them live against <code>/tools</code>.</td><td class="n">206</td></tr>
-<tr><td class="k">StillRunning · SpotlightSection<br>Chapter · Breadcrumbs · HeroName</td><td>Homepage narrative sections and the shared content-width constraint.</td><td class="n">186 · 161 · 183 · 121 · 120</td></tr>
-<tr><td class="k">HeroStats · SiteVitals · SiteTracker</td><td>Live numbers from <code>/stats</code>; <code>SiteTracker</code> is the invisible component that <em>records</em> the visit.</td><td class="n">124 · 68 · 27</td></tr>
-<tr><td class="k">OriginStory · Opinions</td><td>Two editorial chapters — why he builds, and what the work refuses to do.</td><td class="n">98 · 77</td></tr>
-<tr><td class="k">AvocadoMark · AvocadoLoader<br>Signature</td><td>Brand marks. The avocado is an emerald body with an amber pit; the signature draws its own rule.</td><td class="n">22 · 52 · 30</td></tr>
+<tr><td class="k">StillRunning · Chapter<br>Breadcrumbs · PageShell</td><td>Homepage narrative sections, the breadcrumb trail, and the title block and content width every index page shares.</td><td class="n">181 · 216 · 122 · 50</td></tr>
+<tr><td class="k">SiteVitals · SiteTracker</td><td>Live numbers from <code>/stats</code>; <code>SiteTracker</code> is the invisible component that <em>records</em> the visit.</td><td class="n">68 · 27</td></tr>
+<tr><td class="k">AvocadoPreview.tsx</td><td>The hero's right column on desktop: a card that types out pre-written answers to recruiter questions, labelled "Preview", with "Ask this" handing the question to <code>/chat</code>.</td><td class="n">162</td></tr>
+<tr><td class="k">HireImpact · BookingRail</td><td>The recruiter's chapter (pick a need, see the shipped evidence), and the contact chapter's list of real open 30-minute slots from <code>/ai/booking</code>.</td><td class="n">212 · 169</td></tr>
+<tr><td class="k">NoteStack · NoteStackLive<br>NoteTile</td><td>Writing as a pile of note cards on the home page, kept current from the content API, and the flat tiles <code>/blog</code> and <code>/lab</code> lay out.</td><td class="n">263 · 52 · 83</td></tr>
+<tr><td class="k">TestimonialDeck.tsx</td><td>"Kind words": a featured pull line over testimonials dealt as tilted, overlapping cards that drift slowly.</td><td class="n">276</td></tr>
+<tr><td class="k">Footer · SiteBubbles</td><td>The footer band (closing ask, signature sign-off, site index, build date, Dallas clock), and the site map drawn as grouped bubbles.</td><td class="n">223 · 129</td></tr>
+<tr><td class="k">CodebaseAtlas · ErrorNotice</td><td>The <code>/atlas</code> page body, and the notice a page shows when it throws (used by both error boundaries).</td><td class="n">511 · 35</td></tr>
+<tr><td class="k">OriginStory · Opinions</td><td>Two editorial chapters — why he builds, and what the work refuses to do.</td><td class="n">98 · 79</td></tr>
+<tr><td class="k">AvocadoMark · AvocadoLoader<br>SeedRing</td><td>Brand marks: the avocado (a Skin rind around a Pit stone), the loading state, and the seed with a sentence turning around it.</td><td class="n">21 · 52 · 25</td></tr>
 </tbody>
 </table></div>
 </section>
 
 <section id="fe-chat" class="stripe portfolio">
-<h3>components/chat/ — Avocado <span class="path">15 files, ~2,700 lines</span></h3>
+<h3>components/chat/ — Avocado <span class="path">22 files, ~2,800 lines</span></h3>
 <div class="tbl-wrap"><table>
 <thead><tr><th>Component</th><th>What it does</th><th class="n">Lines</th></tr></thead>
 <tbody>
-<tr><td class="k">ChatInterface.tsx</td><td>The orchestrator: SSE stream consumption, message state, session persistence, model-badge updates when a fallback fires, analytics pings, agent-mode switching.</td><td class="n">838</td></tr>
-<tr><td class="k">ChatMessage.tsx</td><td>One message — markdown rendering, source citations, feedback controls.</td><td class="n">270</td></tr>
+<tr><td class="k">ChatInterface.tsx</td><td>The composition root: persona and agent mode, scroll following, and the layout that wires the two hooks below to the landing, transcript and input.</td><td class="n">205</td></tr>
+<tr><td class="k">useChatStream.ts</td><td>The transport. Builds each turn's request, reads the SSE stream through <code>lib/sse.ts</code>, owns the <code>AbortController</code> that Clear aborts, and the one <code>sendBlocked</code> guard the input and both Book buttons obey. Also rate limit, retry, follow-ups and the model badge that updates when a fallback fires.</td><td class="n">275</td></tr>
+<tr><td class="k">useChatSession.ts · conversation.ts</td><td>What the page opens with (the restored conversation, the welcome-back line, then <code>?q=</code>), and the conversation as data: the message shape, the request builder and the stream-event reducer, pure and unit-tested.</td><td class="n">59 · 145</td></tr>
+<tr><td class="k">ChatTranscript · ChatBanners<br>ExperienceRating</td><td>The conversation once it starts, the status lines above it (warming, restored, welcome back, rate limit), and the rating prompt.</td><td class="n">152 · 116 · 67</td></tr>
+<tr><td class="k">ChatMessage.tsx</td><td>One message — markdown rendering, source citations, feedback controls.</td><td class="n">269</td></tr>
 <tr><td class="k">NavSuggestions.tsx</td><td>Turns a reply into "go here next" links, so the chatbot routes people into the site.</td><td class="n">239</td></tr>
-<tr><td class="k">ChatLanding.tsx</td><td>The empty state — suggested openers before the first message.</td><td class="n">198</td></tr>
-<tr><td class="k">ChatCloseButton · ChatInput<br>ChatToolbar</td><td>The chrome: exit control, composer, and mode/settings bar.</td><td class="n">172 · 166 · 133</td></tr>
+<tr><td class="k">ChatLanding.tsx</td><td>The empty state — suggested openers before the first message.</td><td class="n">163</td></tr>
+<tr><td class="k">AvocadoCutClose · ChatInput<br>ChatToolbar · ChatModeToggle</td><td>The chrome: the exit control (an avocado that cuts itself in half), the composer, the persona/book/links tray, and the Normal/Agent switch.</td><td class="n">116 · 164 · 135 · 41</td></tr>
 <tr><td class="k">LeadCaptureCard.tsx</td><td>The recruiter capture card — posts to <code>/ai/lead-capture</code>, which emails an intro.</td><td class="n">156</td></tr>
-<tr><td class="k">Tile.tsx · RichCards.tsx</td><td>The card canon as a reusable primitive, and the rich results that render inside replies.</td><td class="n">107 · 96</td></tr>
-<tr><td class="k">LoadingGame.tsx</td><td>A small game to play while a slow reply generates.</td><td class="n">103</td></tr>
-<tr><td class="k">AnswerTrace · AgentSteps</td><td>The transparency layer: which chunks were retrieved, and which tools the agent called.</td><td class="n">100 · 78</td></tr>
-<tr><td class="k">BookingCard · AvocadoBg</td><td>Real calendar slots from <code>/admin/calendar</code>, and a single barely-there gradient wash.</td><td class="n">87 · 16</td></tr>
+<tr><td class="k">RichCards.tsx</td><td>The rich results that render inside replies.</td><td class="n">96</td></tr>
+<tr><td class="k">LoadingGame.tsx</td><td>A small game to play while a slow reply generates.</td><td class="n">102</td></tr>
+<tr><td class="k">AnswerTrace · AgentSteps</td><td>The transparency layer: which chunks were retrieved, and which tools the agent called.</td><td class="n">101 · 88</td></tr>
+<tr><td class="k">BookingCard · SeedAvatar<br>AvocadoBg</td><td>Real calendar slots from <code>/admin/calendar</code>, Avocado's seed avatar, and a single barely-there gradient wash.</td><td class="n">97 · 18 · 16</td></tr>
 </tbody>
 </table></div>
 </section>
@@ -737,15 +750,14 @@ footer{border-top:1px solid var(--rule);padding:28px 0 44px;color:var(--muted);f
 <div class="tbl-wrap"><table>
 <thead><tr><th>Component</th><th>What it does</th><th class="n">Lines</th></tr></thead>
 <tbody>
-<tr><td class="k">BlogGuideDrawer.tsx</td><td>An in-app authoring guide surfaced beside the editor.</td><td class="n">659</td></tr>
-<tr><td class="k">BlogIndexStats.tsx</td><td>Aggregate views and claps on the blog index, from <code>/blog/stats/summary</code>.</td><td class="n">624</td></tr>
-<tr><td class="k">BlogEngagement.tsx</td><td>The per-post view/clap widget. Claps are debounced 1.5 s before sending, so holding the button costs one request, not fifty.</td><td class="n">238</td></tr>
-<tr><td class="k">BlogImage.tsx</td><td>Auto-injected MDX image with captions and lightbox.</td><td class="n">196</td></tr>
-<tr><td class="k">MDXComponents.tsx</td><td>The MDX component map — where <code>Callout</code>, <code>BlogImage</code> and <code>Divider</code> get auto-injected.</td><td class="n">109</td></tr>
-<tr><td class="k">BlogSwitcher · TableOfContents<br>ReadingProgress · ReadingMode<br>FontSizeControl · ProseReveal</td><td>The reading experience: post switcher, sticky TOC, progress bar, distraction-free mode, type-size control, paragraph reveal.</td><td class="n">96 · 74 · 64 · 64 · 74 · 62</td></tr>
+<tr><td class="k">BlogIndexStats.tsx</td><td>Aggregate views and claps on the blog index, from <code>/blog/stats/summary</code>.</td><td class="n">397</td></tr>
+<tr><td class="k">BlogEngagement.tsx</td><td>The per-post view/clap widget. Claps are debounced 1.5 s before sending, so holding the button costs one request, not fifty.</td><td class="n">250</td></tr>
+<tr><td class="k">BlogImage.tsx</td><td>Auto-injected MDX image with captions and lightbox.</td><td class="n">197</td></tr>
+<tr><td class="k">MDXComponents.tsx</td><td>The MDX component map — where <code>Callout</code>, <code>BlogImage</code> and <code>Divider</code> get auto-injected.</td><td class="n">111</td></tr>
+<tr><td class="k">BlogSwitcher · TableOfContents<br>ReadingProgress · ReadingMode<br>FontSizeControl · ProseReveal</td><td>The reading experience: post switcher, sticky TOC, progress bar, distraction-free mode, type-size control, paragraph reveal.</td><td class="n">96 · 74 · 64 · 92 · 70 · 62</td></tr>
 <tr><td class="k">CodeBlock · ShareButtons<br>BlogViewCount</td><td>Shiki-highlighted code, share links, and the small view counter.</td><td class="n">61 · 70 · 28</td></tr>
-<tr><td class="k">BlogSectionDynamic<br>BlogPostMarkdown</td><td>The path for <em>admin-published</em> posts, which live in <code>content.db</code> as plain Markdown rather than as MDX files.</td><td class="n">67 · 20</td></tr>
-<tr><td class="k">lab/LabList · LabMDXComponents<br>lab/LabSectionDynamic</td><td>The lab's three components, mirroring the blog's shape with its own MDX map.</td><td class="n">187 · 156 · 35</td></tr>
+<tr><td class="k">BlogSectionDynamic<br>BlogPostMarkdown · LivePost</td><td>The path for <em>admin-published</em> posts, which live in <code>content.db</code> as plain Markdown rather than as MDX files. <code>LivePost</code> renders the built text, then swaps in the current version from the content API.</td><td class="n">69 · 20 · 37</td></tr>
+<tr><td class="k">lab/LabList · LabMDXComponents<br>lab/LabSectionDynamic</td><td>The lab's three components, mirroring the blog's shape with its own MDX map.</td><td class="n">161 · 156 · 43</td></tr>
 </tbody>
 </table></div>
 </section>
@@ -873,7 +885,6 @@ footer{border-top:1px solid var(--rule);padding:28px 0 44px;color:var(--muted);f
 <tr><td class="k">sync-knowledge.mjs</td><td>The important one. Converts blog and lab MDX into <code>backend/data/knowledge/blog.json</code> and <code>lab.json</code>, then copies all knowledge JSON into <code>frontend/src/data/knowledge/</code>. Also copies the gradeVITian regulations across — which is why that file counts as a frontend CI input.</td><td class="n">137</td></tr>
 <tr><td class="k">gen-gv-sitemap.mjs</td><td>Builds <code>public/gradevitian/sitemap.xml</code> from <code>data/gradevitian/pages.json</code>. <code>&lt;lastmod&gt;</code> comes from the last commit touching each route's page file; if git can't answer, the entry ships <em>without</em> a lastmod rather than claiming "modified today" — the signal Google learns to distrust.</td><td class="n">91</td></tr>
 <tr><td class="k">gen-vrf-sitemap.mjs</td><td>Same discipline for VRF Bricks.</td><td class="n">72</td></tr>
-<tr><td class="k">sync-blog.mjs</td><td>The earlier, blog-only version of the sync. Superseded by <code>sync-knowledge.mjs</code>, which handles blog and lab together.</td><td class="n">66</td></tr>
 </tbody>
 </table></div>
 </section>

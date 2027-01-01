@@ -413,10 +413,11 @@ export default function CodebaseAtlas() {
             read one.
           </Row>
           <Row k="components/chat/">
-            Avocado&apos;s client. <Mono>ChatInterface</Mono> orchestrates SSE consumption, session
-            persistence, agent-mode switching, and the model badge that updates when a fallback
-            fires. <Mono>AnswerTrace</Mono> and <Mono>AgentSteps</Mono> are the transparency layer:
-            which chunks were retrieved, which tools ran.
+            Avocado&apos;s client. <Mono>useChatStream</Mono> is the transport: the SSE stream, the
+            abort on Clear, the one send guard, and the model badge that updates when a fallback
+            fires. <Mono>useChatSession</Mono> restores the conversation, and <Mono>ChatInterface</Mono>{" "}
+            composes them. <Mono>AnswerTrace</Mono> and <Mono>AgentSteps</Mono> are the transparency
+            layer: which chunks were retrieved, which tools ran.
           </Row>
           <Row k="components/gradevitian/">
             Forty-plus components, and none of them hold arithmetic — every formula is a pure

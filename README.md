@@ -260,7 +260,7 @@ OPENROUTER_MODELS       openrouter:…   (deepseek-chat-v3, llama-3.3-70b-instru
 
 The chain is built once in `settings.model_chain` as ordered `provider:model` entries (bare Gemini
 names auto-prefixed `gemini:`). Groq and OpenRouter both speak the OpenAI API, so a single client
-type covers both in `_generate()` / `_stream_tokens()`.
+type covers both in `llm.chain.generate()` / `stream_tokens()`.
 
 ---
 

@@ -72,7 +72,8 @@ Everything crawler-facing is generated, not hand-maintained:
 | `robots.txt` | `public/gradevitian/robots.txt` (hand-written) |
 
 Adding a page? Add it to `pages.json` and it lands in the sitemap and the search
-palette automatically. Give the page `gvMetadata({ path, title, description })` so it
+palette automatically. To put it in the nav, footer or explore-more block, give it a
+`menu` entry there and list its href (with an icon) in `src/lib/gradevitian/nav.tsx`. Give the page `gvMetadata({ path, title, description })` so it
 gets a canonical — the canonical is what stops `jayaremala.com/gradevitian/<page>` from
 competing with the subdomain copy for the same ranking.
 

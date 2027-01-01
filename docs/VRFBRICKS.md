@@ -54,18 +54,18 @@ components/vrfbricks/
   VRFFaq / VRFTestimonials              reusable trust blocks
   BrickDiagram / BrickCalculator        the product primitives
   QuoteComposer                         the WhatsApp message composer
-  VRFLang / VRFLink /                   plumbing
-    VRFCanonicalRedirect / VRFJsonLd
+  VRFLang / VRFLink / VRFJsonLd         plumbing (VRFLink binds lib/subsite.tsx,
+                                        which also holds the canonical redirect)
   whatsapp.ts                           wa.me + tel + directions link builders
 
 lib/vrfbricks/
-  nav.tsx                   the one nav list, used by nav, drawer and footer
+  nav.tsx                   the page registry plus icons, used by nav, drawer, footer, 404
   seo.ts                    canonical URLs, metadata, all JSON-LD
-  useVrfBase.ts             mount-point prefix hook
 
 data/vrfbricks/
   business.ts               facts. Single source of truth.
   copy.ts                   every rendered string, en + te, plus FAQ
+  pages.json                the page registry: href, nav label + line, sitemap priority
   testimonials.ts           empty by design, see below
 ```
 
@@ -151,7 +151,7 @@ the dimension drawing, the calculator, the JSON-LD and the social card all follo
 | Titles, descriptions, structured data | `src/lib/vrfbricks/seo.ts` |
 | Colours, the brick-bond motif | the `.vrf` block at the end of `src/app/globals.css` |
 | Photographs | `public/vrfbricks/photos/` |
-| Sitemap page list | `scripts/gen-vrf-sitemap.mjs` |
+| Page list (nav, footer, 404, sitemap) | `src/data/vrfbricks/pages.json` |
 | Customer testimonials | `src/data/vrfbricks/testimonials.ts` |
 | FAQ (visible **and** schema) | the `FAQ` array in `copy.ts` |
 
@@ -266,6 +266,13 @@ Ask him for these, fill in the value, flip the flag:
 | `projects` | Named completed jobs, with the owners' permission. |
 | `googleBusinessProfile` | **The biggest single local-SEO win available.** See below. |
 | `geo` | Exact yard coordinates. Until confirmed, the map and the JSON-LD both fall back to the postal address. |
+
+The block also holds **claims**: promises and practices the copy states that
+neither `business.ts` nor the original site records. `copy.ts` writes each as a
+`needs` part, so the sentence stays in the repo but is skipped, not reworded,
+until the owner confirms it. Each entry's comment is the question to ask:
+`districtWideDelivery`, `sameDayPrice`, `deliveredPrice`, `makeItRight`,
+`breakageSortedAtLoading`, `loadingHelp`, `gypsumInMix`.
 
 ### The address, and why the map is derived
 

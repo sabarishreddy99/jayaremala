@@ -5,8 +5,8 @@ import VRFNav from "@/components/vrfbricks/VRFNav";
 import VRFFooter from "@/components/vrfbricks/VRFFooter";
 import VRFContactFab from "@/components/vrfbricks/VRFContactFab";
 import VRFJsonLd from "@/components/vrfbricks/VRFJsonLd";
-import VRFCanonicalRedirect from "@/components/vrfbricks/VRFCanonicalRedirect";
-import { localBusinessLd, webSiteLd, VRF_URL, VRF_TITLE, VRF_DESC, VRF_OG_CARD } from "@/lib/vrfbricks/seo";
+import { localBusinessLd, webSiteLd, VRF_SITE, VRF_URL, VRF_TITLE, VRF_DESC, VRF_OG_CARD } from "@/lib/vrfbricks/seo";
+import { SubsiteCanonicalRedirect } from "@/lib/subsite";
 
 /**
  * Anek Telugu is loaded because the site's own faces (Geist, Inter, Cormorant)
@@ -72,7 +72,7 @@ export default function VRFLayout({ children }: { children: React.ReactNode }) {
       className={`vrf ${anekTelugu.variable}`}
     >
       <VRFJsonLd data={[localBusinessLd(), webSiteLd()]} />
-      <VRFCanonicalRedirect />
+      <SubsiteCanonicalRedirect site={VRF_SITE} />
       <VRFLangProvider>
         <div className="flex min-h-screen flex-col">
           <VRFNav />

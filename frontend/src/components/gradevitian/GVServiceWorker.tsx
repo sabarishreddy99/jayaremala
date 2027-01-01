@@ -1,6 +1,8 @@
 "use client";
 
 import { useEffect } from "react";
+import { mountPrefix } from "@/lib/subsite";
+import { GV_SITE } from "@/lib/gradevitian/seo";
 
 /**
  * Registers the gradeVITian service worker so the site is installable as a PWA.
@@ -17,11 +19,8 @@ export default function GVServiceWorker() {
     const host = location.hostname;
     if (host === "localhost" || host === "127.0.0.1") return;
 
-    const pathForm = location.pathname.startsWith("/gradevitian");
-    const url = pathForm ? "/gradevitian/sw.js" : "/sw.js";
-    const scope = pathForm ? "/gradevitian/" : "/";
-
-    navigator.serviceWorker.register(url, { scope }).catch(() => {
+    const base = mountPrefix(GV_SITE, location.pathname);
+    navigator.serviceWorker.register(`${base}/sw.js`, { scope: `${base}/` }).catch(() => {
       /* Non-fatal: install prompt simply won't be offered. */
     });
   }, []);

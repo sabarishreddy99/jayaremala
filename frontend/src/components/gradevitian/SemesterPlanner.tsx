@@ -6,17 +6,7 @@ import { Button, Card, Input, Select } from "@/components/gradevitian/ui";
 import GVLink from "@/components/gradevitian/GVLink";
 import SaveCalcButton from "@/components/gradevitian/SaveCalcButton";
 import { usePersistentCalc } from "@/lib/gradevitian/usePersistentCalc";
-
-export interface PlanCourse {
-  name: string;
-  credits: number | "";
-  grade: GpaCourse["grade"];
-  attended: number | "";
-  total: number | "";
-}
-
-const emptyRow = (): PlanCourse => ({ name: "", credits: "", grade: "", attended: "", total: "" });
-const initialPlan = (): PlanCourse[] => Array.from({ length: 5 }, emptyRow);
+import { emptyPlanRow, planForm, type PlanCourse } from "@/lib/gradevitian/calcInput";
 
 const ATT_MIN = regulations.attendance.minimum_percent;
 // Shared column template — keeps the desktop header and every row in lockstep.
@@ -36,14 +26,14 @@ const DeleteIcon = () => (
 );
 
 export default function SemesterPlanner() {
-  const [courses, setCourses] = usePersistentCalc<PlanCourse[]>("semester-plan", initialPlan());
+  const [courses, setCourses] = usePersistentCalc("semester-plan", planForm);
 
   function update(i: number, patch: Partial<PlanCourse>) {
     setCourses((prev) => prev.map((c, idx) => (idx === i ? { ...c, ...patch } : c)));
   }
-  function addRow() { setCourses((prev) => [...prev, emptyRow()]); }
+  function addRow() { setCourses((prev) => [...prev, emptyPlanRow()]); }
   function removeRow(i: number) { setCourses((prev) => (prev.length > 1 ? prev.filter((_, idx) => idx !== i) : prev)); }
-  function reset() { setCourses(initialPlan()); }
+  function reset() { setCourses(planForm.empty()); }
 
   // Live GPA from the filled rows
   const gpaRows: GpaCourse[] = courses.map((c) => ({ grade: c.grade, credits: c.credits }));

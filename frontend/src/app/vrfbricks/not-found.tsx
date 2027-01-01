@@ -1,7 +1,8 @@
 "use client";
 
 import VRFLink from "@/components/vrfbricks/VRFLink";
-import { NAV, COPY } from "@/data/vrfbricks/copy";
+import { COPY } from "@/data/vrfbricks/copy";
+import { VRF_NAV } from "@/lib/vrfbricks/nav";
 import { BUSINESS } from "@/data/vrfbricks/business";
 import { useLang } from "@/components/vrfbricks/VRFLang";
 import { Section, Eyebrow, CallButton, WhatsAppButton, SERIF } from "@/components/vrfbricks/VRFUi";
@@ -33,7 +34,7 @@ export default function VRFNotFound() {
         </p>
 
         <nav className="mt-8 grid gap-px bg-border-subtle sm:grid-cols-2">
-          {NAV.map((item) => (
+          {VRF_NAV.map((item) => (
             <VRFLink
               key={item.href}
               href={item.href}

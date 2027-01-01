@@ -2,7 +2,8 @@
 
 import VRFLink from "./VRFLink";
 import { BUSINESS, FOUNDED_YEAR, BUILD_YEAR, yearsInBusiness, fmtHours } from "@/data/vrfbricks/business";
-import { NAV, COPY } from "@/data/vrfbricks/copy";
+import { COPY } from "@/data/vrfbricks/copy";
+import { VRF_NAV } from "@/lib/vrfbricks/nav";
 import { useLang } from "./VRFLang";
 import { PhoneIcon, PinIcon, ClockIcon, WhatsAppIcon, SERIF } from "./VRFUi";
 import { telLink, waSimple, directionsLink } from "./whatsapp";
@@ -94,7 +95,7 @@ export default function VRFFooter() {
               {BUSINESS.shortName}
             </h2>
             <ul className="space-y-2.5 text-[0.87rem]">
-              {NAV.map((item) => (
+              {VRF_NAV.map((item) => (
                 <li key={item.href}>
                   <VRFLink
                     href={item.href}

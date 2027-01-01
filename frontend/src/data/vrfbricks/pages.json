@@ -1,0 +1,77 @@
+[
+  {
+    "href": "/",
+    "label": {
+      "en": "Home",
+      "te": "హోమ్"
+    },
+    "desc": {
+      "en": "The yard, and how we make a brick",
+      "te": "ప్రాంగణం, ఇటుక తయారీ విధానం"
+    },
+    "sitemap": {
+      "priority": 1.0,
+      "changefreq": "monthly"
+    }
+  },
+  {
+    "href": "/bricks/",
+    "label": {
+      "en": "Our Bricks",
+      "te": "మా ఇటుకలు"
+    },
+    "desc": {
+      "en": "Sizes, specs and a quantity calculator",
+      "te": "కొలతలు, వివరాలు, కాలిక్యులేటర్"
+    },
+    "sitemap": {
+      "priority": 0.9,
+      "changefreq": "monthly"
+    }
+  },
+  {
+    "href": "/why-fly-ash/",
+    "label": {
+      "en": "Why Fly Ash",
+      "te": "ఫ్లై యాష్ ఎందుకు"
+    },
+    "desc": {
+      "en": "The honest comparison with red clay",
+      "te": "ఎర్ర ఇటుకతో నిజాయితీ పోలిక"
+    },
+    "sitemap": {
+      "priority": 0.8,
+      "changefreq": "yearly"
+    }
+  },
+  {
+    "href": "/delivery/",
+    "label": {
+      "en": "Delivery",
+      "te": "డెలివరీ"
+    },
+    "desc": {
+      "en": "Truck loads, lead time and charges",
+      "te": "ట్రక్కు లోడ్లు, సమయం, ఛార్జీలు"
+    },
+    "sitemap": {
+      "priority": 0.8,
+      "changefreq": "yearly"
+    }
+  },
+  {
+    "href": "/visit/",
+    "label": {
+      "en": "Visit Us",
+      "te": "సందర్శించండి"
+    },
+    "desc": {
+      "en": "Address, hours and how to reach us",
+      "te": "చిరునామా, సమయాలు, సంప్రదింపు"
+    },
+    "sitemap": {
+      "priority": 0.8,
+      "changefreq": "yearly"
+    }
+  }
+]

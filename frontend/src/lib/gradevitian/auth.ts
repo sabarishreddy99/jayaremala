@@ -38,6 +38,19 @@ export interface GVNotification {
   is_read: boolean;
 }
 
+/**
+ * Parse a timestamp from the gradeVITian API.
+ *
+ * SQLite's CURRENT_TIMESTAMP is UTC written without a zone ("2026-10-01 12:00:00"),
+ * and `new Date()` reads a zoneless date-time as LOCAL time, so in IST every time
+ * showed 5h30m early. A zoneless value is read as UTC; one that carries a zone is
+ * parsed as given.
+ */
+export function parseServerTime(value: string): Date {
+  const zoneless = /^\d{4}-\d{2}-\d{2}[ T]\d{2}:\d{2}(:\d{2}(\.\d+)?)?$/.test(value);
+  return new Date(zoneless ? `${value.replace(" ", "T")}Z` : value);
+}
+
 const TOKEN_KEY = "gv_token";
 
 export function getToken(): string | null {
@@ -161,7 +174,8 @@ export async function apiReadNotification(token: string, id: number): Promise<{ 
 
 // ── Live calculator form state (autosave) ────────────────────────────────────
 
-export async function apiGetCalcState<T>(token: string, calcType: string): Promise<{ payload: T | null }> {
+/** The saved form state. Unknown until a calculator's parser (lib/gradevitian/calcInput) reads it. */
+export async function apiGetCalcState(token: string, calcType: string): Promise<{ payload: unknown }> {
   return apiGet(`/gv/calc-state/${calcType}`, token);
 }
 

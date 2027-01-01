@@ -170,10 +170,7 @@ export default function VRFHome() {
           photo={PHOTOS.curing}
           className="mt-16"
           alt="Rows of newly made bricks stacked in the open air to cure at a brickworks in India."
-          caption={{
-            en: "Curing in the open air. Illustrative photograph of an Indian brickworks, not our yard.",
-            te: "బహిరంగ ప్రదేశంలో క్యూరింగ్. భారతీయ ఇటుక తయారీ కేంద్రం యొక్క ఉదాహరణ చిత్రం, మా ప్రాంగణం కాదు.",
-          }}
+          caption={COPY.photos.curing}
         />
       </ScrollReveal>
 
@@ -330,10 +327,7 @@ export default function VRFHome() {
         <VRFPhoto
           photo={PHOTOS.mason}
           alt="A mason in a hard hat holding a trowel, bedding bricks into mortar along a string line on a sunlit site in India."
-          caption={{
-            en: "Illustrative photograph of masonry work in India, not our yard.",
-            te: "భారతదేశంలో ఇటుక పని యొక్క ఉదాహరణ చిత్రం, మా ప్రాంగణం కాదు.",
-          }}
+          caption={COPY.photos.mason}
         />
       </ScrollReveal>
 

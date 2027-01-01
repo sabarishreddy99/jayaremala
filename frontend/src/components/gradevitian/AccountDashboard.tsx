@@ -4,12 +4,14 @@ import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
 import GVLink from "@/components/gradevitian/GVLink";
 import { useGVAuth } from "@/components/gradevitian/GVAuthProvider";
-import { useGvBase } from "@/lib/gradevitian/useGvBase";
+import { useSubsiteBase } from "@/lib/subsite";
+import { GV_SITE } from "@/lib/gradevitian/seo";
 import {
   apiDeleteCalc,
   apiListCalcs,
   apiListNotifications,
   apiReadNotification,
+  parseServerTime,
   type GVNotification,
   type SavedCalc,
 } from "@/lib/gradevitian/auth";
@@ -26,7 +28,7 @@ const CALC_LABELS: Record<string, string> = {
 export default function AccountDashboard() {
   const { user, token, loading, logout } = useGVAuth();
   const router = useRouter();
-  const base = useGvBase();
+  const base = useSubsiteBase(GV_SITE);
   const [calcs, setCalcs] = useState<SavedCalc[]>([]);
   const [notes, setNotes] = useState<GVNotification[]>([]);
   const [ready, setReady] = useState(false);
@@ -76,7 +78,7 @@ export default function AccountDashboard() {
 
   const initials = (user.name[0] ?? user.username[0] ?? "?").toUpperCase();
   const unread = notes.filter((n) => !n.is_read).length;
-  const memberSince = new Date(user.created_at).toLocaleDateString(undefined, { month: "short", year: "2-digit" });
+  const memberSince = parseServerTime(user.created_at).toLocaleDateString(undefined, { month: "short", year: "2-digit" });
 
   return (
     <section className="relative mx-auto max-w-4xl px-4 py-12">
@@ -154,7 +156,7 @@ export default function AccountDashboard() {
               <div>
                 <p className="font-semibold text-fg">{n.title}</p>
                 {n.body ? <p className="mt-1 text-sm text-fg-muted">{n.body}</p> : null}
-                <p className="mt-1 text-xs text-fg-subtle">{new Date(n.created_at).toLocaleString()}</p>
+                <p className="mt-1 text-xs text-fg-subtle">{parseServerTime(n.created_at).toLocaleString()}</p>
               </div>
               {!n.is_read && (
                 <button onClick={() => markRead(n.id)} className="shrink-0 text-xs font-medium text-accent hover:underline">
@@ -183,7 +185,7 @@ export default function AccountDashboard() {
                   {CALC_LABELS[c.calc_type] ?? c.calc_type}
                 </span>
                 <p className="mt-2 text-fg">{c.result}</p>
-                <p className="mt-1 text-xs text-fg-subtle">{new Date(c.created_at).toLocaleString()}</p>
+                <p className="mt-1 text-xs text-fg-subtle">{parseServerTime(c.created_at).toLocaleString()}</p>
               </div>
               <button onClick={() => remove(c.id)} className="shrink-0 text-xs font-medium text-rose-600 hover:underline dark:text-rose-400">
                 Delete

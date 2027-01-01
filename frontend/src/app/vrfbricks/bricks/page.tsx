@@ -2,6 +2,7 @@ import VRFBricksPage from "@/components/vrfbricks/VRFBricksPage";
 import VRFJsonLd from "@/components/vrfbricks/VRFJsonLd";
 import { vrfMetadata, breadcrumbLd, vrfUrl, faqLdFor } from "@/lib/vrfbricks/seo";
 import { BRICKS } from "@/data/vrfbricks/business";
+import { MATERIAL } from "@/data/vrfbricks/copy";
 
 export const metadata = vrfMetadata({
   path: "/vrfbricks/bricks",
@@ -24,7 +25,7 @@ const productsLd = BRICKS.map((b) => ({
   name: b.name.en,
   description: b.use.en,
   category: "Fly ash cement brick",
-  material: "Fly ash, cement, stone dust, gypsum",
+  material: MATERIAL,
   url: `${vrfUrl("/bricks")}#${b.id}`,
   width: { "@type": "QuantitativeValue", value: b.inches.l, unitCode: "INH" },
   depth: { "@type": "QuantitativeValue", value: b.inches.w, unitCode: "INH" },

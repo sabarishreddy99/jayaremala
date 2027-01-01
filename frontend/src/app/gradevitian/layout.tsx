@@ -5,9 +5,9 @@ import GVFooter from "@/components/gradevitian/GVFooter";
 import GVScrollTop from "@/components/gradevitian/GVScrollTop";
 import GVServiceWorker from "@/components/gradevitian/GVServiceWorker";
 import GVIntroScreen from "@/components/gradevitian/GVIntroScreen";
-import GVCanonicalRedirect from "@/components/gradevitian/GVCanonicalRedirect";
 import GVJsonLd from "@/components/gradevitian/GVJsonLd";
-import { gvSiteLd, GV_OG_CARD, GV_URL, GV_TITLE, GV_DESC } from "@/lib/gradevitian/seo";
+import { gvSiteLd, GV_OG_CARD, GV_SITE, GV_URL, GV_TITLE, GV_DESC } from "@/lib/gradevitian/seo";
+import { SubsiteCanonicalRedirect } from "@/lib/subsite";
 import ScrollProgress from "@/components/ui/ScrollProgress";
 
 export const metadata: Metadata = {
@@ -87,7 +87,7 @@ export default function GradeVITianLayout({ children }: { children: React.ReactN
         </>
       )}
       <GVJsonLd data={gvSiteLd()} />
-      <GVCanonicalRedirect />
+      <SubsiteCanonicalRedirect site={GV_SITE} />
       <GVAuthProvider>
         <GVIntroScreen />
         <ScrollProgress />

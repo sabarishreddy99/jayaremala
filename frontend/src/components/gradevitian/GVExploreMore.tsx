@@ -1,20 +1,11 @@
 import ScrollReveal from "@/components/ui/ScrollReveal";
 import GVLink from "@/components/gradevitian/GVLink";
+import { GV_GROUPS } from "@/lib/gradevitian/nav";
 
-// The five core tools, with a one-line tease that nudges students to the next one.
-// Curiosity loop: every calculator points to the others, so a single visit turns
-// into "let me check that too".
-const TOOLS = [
-  { href: "/gpa", label: "GPA Calculator", tease: "This semester's number, instantly" },
-  { href: "/cgpa", label: "CGPA Calculator", tease: "Your full story, semester by semester" },
-  { href: "/grade-predictor", label: "Grade Predictor", tease: "Know your grade before results drop" },
-  { href: "/cgpa-estimator", label: "CGPA Estimator", tease: "The GPA you'll need to hit your goal" },
-  { href: "/attendance", label: "Attendance", tease: "Stay safely above the 75% line" },
-  { href: "/planner", label: "Semester Planner", tease: "Your whole semester on one screen" },
-  { href: "/cgpa-goal", label: "CGPA Goal Tracker", tease: "Map the path to your dream CGPA" },
-  { href: "/rules", label: "VIT Rules", tease: "The rules that actually matter" },
-  { href: "/ask", label: "Ask the Rulebook", tease: "Any regulation, answered in plain English" },
-];
+// Every tool in the nav, in nav order, with a one-line tease that nudges students to
+// the next one. Curiosity loop: every calculator points to the others, so a single
+// visit turns into "let me check that too".
+const TOOLS = GV_GROUPS.flatMap((g) => g.items);
 
 const norm = (p: string) => p.replace(/\/+$/, "") || "/";
 

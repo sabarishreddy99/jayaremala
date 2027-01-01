@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 /**
- * Generates the gradeVITian subdomain sitemap from the single page list in
- * frontend/src/data/gradevitian/pages.json (the same source the search modal uses).
+ * Generates the gradeVITian subdomain sitemap from the page registry in
+ * frontend/src/data/gradevitian/pages.json (the same list the search, nav and footer read).
  * Output: frontend/public/gradevitian/sitemap.xml — served at the subdomain root by
  * nginx. Run automatically via the frontend prebuild/predev hooks.
  *

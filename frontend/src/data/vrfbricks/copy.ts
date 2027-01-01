@@ -17,7 +17,13 @@
  *    a comma when it is an aside, and parentheses when it is genuinely a nested
  *    remark. Do not swap one dash for another: pick the punctuation the
  *    sentence actually wants.
+ *
+ * 3. FACTS COME FROM business.ts. Hours and the founding year are read from it,
+ *    never typed into a sentence. A promise or practice business.ts does not
+ *    record is written as a `needs` part: it stays here, but is skipped until its
+ *    NEEDS_CONFIRMATION entry is confirmed, rather than reworded or guessed.
  */
+import { BUSINESS, FOUNDED_YEAR, confirmed, fmtHour, fmtHours, type Gate } from "./business";
 
 export type Lang = "en" | "te";
 
@@ -32,13 +38,83 @@ export interface T {
   te: string;
 }
 
-export const NAV: { href: string; label: T }[] = [
-  { href: "/", label: { en: "Home", te: "హోమ్" } },
-  { href: "/bricks/", label: { en: "Our Bricks", te: "మా ఇటుకలు" } },
-  { href: "/why-fly-ash/", label: { en: "Why Fly Ash", te: "ఫ్లై యాష్ ఎందుకు" } },
-  { href: "/delivery/", label: { en: "Delivery", te: "డెలివరీ" } },
-  { href: "/visit/", label: { en: "Visit Us", te: "మమ్మల్ని సందర్శించండి" } },
-];
+/** Copy stating something only the owner can confirm; it renders once every gate it `needs` is confirmed. */
+type Claimed<X> = X & { needs: Gate | Gate[] };
+
+const shown = (item: object) => !("needs" in item) || confirmed(...[item.needs as Gate | Gate[]].flat());
+
+/** A string assembled from parts, each carrying its own leading space or punctuation. An unconfirmed part is skipped. */
+function says(...parts: (T | Claimed<T>)[]): T {
+  const kept = parts.filter(shown);
+  return { en: kept.map((p) => p.en).join(""), te: kept.map((p) => p.te).join("") };
+}
+
+/** The items of a list whose claims are confirmed. */
+function confirmedItems<I extends object>(items: (I | Claimed<I>)[]): I[] {
+  return items.filter(shown);
+}
+
+/** "Fly ash, cement and stone dust": a list joined the way each language joins one. */
+function listOf(items: T[]): T {
+  const join = (words: string[], and: string) =>
+    words.length < 2 ? words.join("") : `${words.slice(0, -1).join(", ")}${and}${words[words.length - 1]}`;
+  return { en: join(items.map((i) => i.en), " and "), te: join(items.map((i) => i.te), " మరియు ") };
+}
+
+const COUNT_WORDS: Record<number, T> = {
+  1: { en: "one", te: "ఒక" },
+  2: { en: "two", te: "రెండు" },
+  3: { en: "three", te: "మూడు" },
+  4: { en: "four", te: "నాలుగు" },
+};
+
+const OPENS = { en: fmtHour(BUSINESS.hours.opens), te: fmtHour(BUSINESS.hours.opens, "te") };
+const CLOSES = { en: fmtHour(BUSINESS.hours.closes), te: fmtHour(BUSINESS.hours.closes, "te") };
+
+/** What goes into the brick, in the order the copy names it. */
+const MIX = confirmedItems<T>([
+  { en: "Fly ash", te: "ఫ్లై యాష్" },
+  { en: "cement", te: "సిమెంట్" },
+  { en: "stone dust", te: "రాతి పొడి" },
+  { needs: "gypsumInMix", en: "gypsum", te: "జిప్సం" },
+]);
+const MIX_LIST = listOf(MIX);
+
+/** The mix as the Product JSON-LD `material`, e.g. "Fly ash, cement, stone dust". */
+export const MATERIAL = MIX.map((m) => m.en).join(", ");
+
+/** The quality section's points. The lede counts them, so a skipped point never leaves it saying "four". */
+const QUALITY_POINTS = confirmedItems<{ title: T; body: T }>([
+  {
+    title: { en: "The proportion never changes", te: "నిష్పత్తి ఎప్పుడూ మారదు" },
+    body: {
+      en: `${MIX_LIST.en} go in by a fixed measure, not by eye. Cutting the cement is the easiest way to make a cheaper brick and the fastest way to lose a customer for good.`,
+      te: `${MIX_LIST.te} కంటికి కాకుండా నిర్ణీత కొలత ప్రకారం వేస్తాము. సిమెంట్ తగ్గించడం చౌక ఇటుక తయారీకి సులభమైన మార్గం, కస్టమర్‌ను శాశ్వతంగా కోల్పోవడానికి వేగవంతమైన మార్గం.`,
+    },
+  },
+  {
+    title: { en: "Curing is not hurried", te: "క్యూరింగ్‌లో తొందర లేదు" },
+    body: {
+      en: "Cement gains strength slowly and it needs water while it does. A brick sold too early looks finished and is not. When stock is short we say so instead of shipping green bricks.",
+      te: "సిమెంట్ నెమ్మదిగా బలం పుంజుకుంటుంది, ఆ సమయంలో నీరు కావాలి. తొందరగా అమ్మిన ఇటుక పైకి పూర్తయినట్టు కనిపిస్తుంది, కానీ కాదు. స్టాక్ తక్కువగా ఉంటే పచ్చి ఇటుకలు పంపడం కంటే లేదని చెబుతాము.",
+    },
+  },
+  {
+    needs: "breakageSortedAtLoading",
+    title: { en: "Broken bricks stay here", te: "పగిలిన ఇటుకలు ఇక్కడే ఉంటాయి" },
+    body: {
+      en: "Bricks chip in handling. Ours get sorted out at loading rather than counted into your load and discovered at your site.",
+      te: "ఎత్తడంలో ఇటుకలు దెబ్బతింటాయి. మావి మీ లోడ్‌లో లెక్కించి మీ స్థలంలో బయటపడే బదులు, లోడింగ్ సమయంలోనే వేరు చేస్తాము.",
+    },
+  },
+  {
+    title: { en: "You can test before you buy", te: "కొనే ముందు మీరు పరీక్షించవచ్చు" },
+    body: {
+      en: "Walk into the yard, pull a brick out of any stack you like, and test it on the spot. We would rather you check than take our word for it.",
+      te: "ప్రాంగణంలోకి వచ్చి, మీకు నచ్చిన ఏ కుప్ప నుండైనా ఇటుక తీసి, అక్కడికక్కడే పరీక్షించండి. మా మాట నమ్మడం కంటే మీరు పరీక్షించడమే మాకు ఇష్టం.",
+    },
+  },
+]);
 
 export const COPY = {
   // ── Global / chrome ───────────────────────────────────────────────────────
@@ -78,8 +154,8 @@ export const COPY = {
     },
     tagline: { en: "Standard for Strength", te: "బలానికి ప్రమాణం" },
     lede: {
-      en: "A brick yard on Thummalapenta Road in Kavali, run by one family since 2014. We press our bricks. We do not burn them.",
-      te: "కావలిలో తుమ్మలపెంట రోడ్డులో ఒక ఇటుక తయారీ కేంద్రం, 2014 నుండి ఒకే కుటుంబం నడుపుతోంది. మేము మా ఇటుకలను ఒత్తిడితో తయారు చేస్తాము. కాల్చము.",
+      en: `A brick yard on Thummalapenta Road in Kavali, run by one family since ${FOUNDED_YEAR}. We press our bricks. We do not burn them.`,
+      te: `కావలిలో తుమ్మలపెంట రోడ్డులో ఒక ఇటుక తయారీ కేంద్రం, ${FOUNDED_YEAR} నుండి ఒకే కుటుంబం నడుపుతోంది. మేము మా ఇటుకలను ఒత్తిడితో తయారు చేస్తాము. కాల్చము.`,
     },
 
     yardCaption: {
@@ -136,8 +212,8 @@ export const COPY = {
 
     trustTitle: { en: "Buying bricks is a matter of trust", te: "ఇటుకలు కొనడం నమ్మకంతో కూడిన విషయం" },
     trustBody: {
-      en: "You are ordering a few thousand of something you will never be able to inspect one by one, and then you are building your house out of it. So come and see the yard. Pick up a brick. Drop it. Ask what goes into the mix. The address and the hours are below, and the same man who started this in 2014 will be the one answering.",
-      te: "మీరు ఒక్కొక్కటిగా పరిశీలించలేని వస్తువును కొన్ని వేలు ఆర్డర్ చేస్తున్నారు, ఆపై దానితో మీ ఇల్లు కడుతున్నారు. కాబట్టి వచ్చి ప్రాంగణాన్ని చూడండి. ఒక ఇటుక తీసుకోండి. కింద పడేయండి. మిశ్రమంలో ఏమి కలుపుతారో అడగండి. చిరునామా మరియు సమయాలు క్రింద ఉన్నాయి, 2014లో దీన్ని ప్రారంభించిన అదే వ్యక్తి మీకు సమాధానం చెబుతారు.",
+      en: `You are ordering a few thousand of something you will never be able to inspect one by one, and then you are building your house out of it. So come and see the yard. Pick up a brick. Drop it. Ask what goes into the mix. The address and the hours are below, and the same man who started this in ${FOUNDED_YEAR} will be the one answering.`,
+      te: `మీరు ఒక్కొక్కటిగా పరిశీలించలేని వస్తువును కొన్ని వేలు ఆర్డర్ చేస్తున్నారు, ఆపై దానితో మీ ఇల్లు కడుతున్నారు. కాబట్టి వచ్చి ప్రాంగణాన్ని చూడండి. ఒక ఇటుక తీసుకోండి. కింద పడేయండి. మిశ్రమంలో ఏమి కలుపుతారో అడగండి. చిరునామా మరియు సమయాలు క్రింద ఉన్నాయి, ${FOUNDED_YEAR}లో దీన్ని ప్రారంభించిన అదే వ్యక్తి మీకు సమాధానం చెబుతారు.`,
     },
   },
 
@@ -145,39 +221,10 @@ export const COPY = {
   quality: {
     title: { en: "How we keep the quality steady", te: "నాణ్యతను ఎలా స్థిరంగా ఉంచుతాము" },
     lede: {
-      en: "A brick is only as good as the batch it came from. These are the four things that decide whether a batch is worth selling.",
-      te: "ఇటుక నాణ్యత అది వచ్చిన బ్యాచ్‌పై ఆధారపడి ఉంటుంది. ఒక బ్యాచ్ అమ్మదగినదా కాదా అని నిర్ణయించే నాలుగు విషయాలు ఇవి.",
+      en: `A brick is only as good as the batch it came from. These are the ${COUNT_WORDS[QUALITY_POINTS.length].en} things that decide whether a batch is worth selling.`,
+      te: `ఇటుక నాణ్యత అది వచ్చిన బ్యాచ్‌పై ఆధారపడి ఉంటుంది. ఒక బ్యాచ్ అమ్మదగినదా కాదా అని నిర్ణయించే ${COUNT_WORDS[QUALITY_POINTS.length].te} విషయాలు ఇవి.`,
     },
-    points: [
-      {
-        title: { en: "The proportion never changes", te: "నిష్పత్తి ఎప్పుడూ మారదు" },
-        body: {
-          en: "Fly ash, cement, stone dust and gypsum go in by a fixed measure, not by eye. Cutting the cement is the easiest way to make a cheaper brick and the fastest way to lose a customer for good.",
-          te: "ఫ్లై యాష్, సిమెంట్, రాతి పొడి మరియు జిప్సం కంటికి కాకుండా నిర్ణీత కొలత ప్రకారం వేస్తాము. సిమెంట్ తగ్గించడం చౌక ఇటుక తయారీకి సులభమైన మార్గం, కస్టమర్‌ను శాశ్వతంగా కోల్పోవడానికి వేగవంతమైన మార్గం.",
-        },
-      },
-      {
-        title: { en: "Curing is not hurried", te: "క్యూరింగ్‌లో తొందర లేదు" },
-        body: {
-          en: "Cement gains strength slowly and it needs water while it does. A brick sold too early looks finished and is not. When stock is short we say so instead of shipping green bricks.",
-          te: "సిమెంట్ నెమ్మదిగా బలం పుంజుకుంటుంది, ఆ సమయంలో నీరు కావాలి. తొందరగా అమ్మిన ఇటుక పైకి పూర్తయినట్టు కనిపిస్తుంది, కానీ కాదు. స్టాక్ తక్కువగా ఉంటే పచ్చి ఇటుకలు పంపడం కంటే లేదని చెబుతాము.",
-        },
-      },
-      {
-        title: { en: "Broken bricks stay here", te: "పగిలిన ఇటుకలు ఇక్కడే ఉంటాయి" },
-        body: {
-          en: "Bricks chip in handling. Ours get sorted out at loading rather than counted into your load and discovered at your site.",
-          te: "ఎత్తడంలో ఇటుకలు దెబ్బతింటాయి. మావి మీ లోడ్‌లో లెక్కించి మీ స్థలంలో బయటపడే బదులు, లోడింగ్ సమయంలోనే వేరు చేస్తాము.",
-        },
-      },
-      {
-        title: { en: "You can test before you buy", te: "కొనే ముందు మీరు పరీక్షించవచ్చు" },
-        body: {
-          en: "Walk into the yard, pull a brick out of any stack you like, and test it on the spot. We would rather you check than take our word for it.",
-          te: "ప్రాంగణంలోకి వచ్చి, మీకు నచ్చిన ఏ కుప్ప నుండైనా ఇటుక తీసి, అక్కడికక్కడే పరీక్షించండి. మా మాట నమ్మడం కంటే మీరు పరీక్షించడమే మాకు ఇష్టం.",
-        },
-      },
-    ],
+    points: QUALITY_POINTS,
   },
 
   // ── Trust and safety ──────────────────────────────────────────────────────
@@ -189,7 +236,7 @@ export const COPY = {
     },
     doTitle: { en: "What you can hold us to", te: "మీరు మమ్మల్ని దేనికి నిలదీయవచ్చు" },
     dont: { en: "What we will not pretend", te: "మేము నటించని విషయాలు" },
-    promises: [
+    promises: confirmedItems<T>([
       {
         en: "The size you are quoted is the size that arrives. Measure a brick off the truck.",
         te: "మీకు చెప్పిన కొలతే వచ్చే కొలత. ట్రక్కు దిగిన ఇటుకను కొలవండి.",
@@ -199,14 +246,16 @@ export const COPY = {
         te: "మీరు చెల్లించిన లెక్కే మీకు వస్తుంది. మా దగ్గర కాదు, మీ గేటు దగ్గర మళ్ళీ లెక్కించండి.",
       },
       {
+        needs: "deliveredPrice",
         en: "One delivered price, freight included, before the truck leaves. No additions afterwards.",
         te: "ట్రక్కు బయలుదేరే ముందే రవాణాతో కలిపి ఒకే ధర. తర్వాత అదనపు ఖర్చులు ఉండవు.",
       },
       {
+        needs: "makeItRight",
         en: "If a load turns up under-cured or badly broken, tell us and we will make it right.",
         te: "లోడ్ సరిగా క్యూర్ కాకుండా లేదా ఎక్కువగా పగిలి వస్తే, చెప్పండి, సరిచేస్తాము.",
       },
-    ],
+    ]),
     disclaimers: [
       {
         en: "We are a yard, not a laboratory. Where we have not had a batch tested, we say so rather than print a strength figure we cannot back.",
@@ -298,10 +347,14 @@ export const COPY = {
       en: "Not kept in stock. Tell us how many and when, and we will press them for you.",
       te: "స్టాక్‌లో ఉంచము. ఎన్ని, ఎప్పుడు కావాలో చెప్పండి, మీ కోసం తయారు చేస్తాము.",
     },
-    priceNote: {
-      en: "Prices move with cement and freight, so we quote them fresh rather than print a number that goes stale. Send the size, the quantity and your village, and you will get a price the same day.",
-      te: "సిమెంట్ మరియు రవాణా ఖర్చులతో ధరలు మారుతుంటాయి, కాబట్టి పాతబడిపోయే సంఖ్యను ముద్రించడం కంటే తాజా ధర చెబుతాము. కొలత, పరిమాణం మరియు మీ ఊరు పంపండి, అదే రోజు ధర తెలుస్తుంది.",
-    },
+    priceNote: says(
+      {
+        en: "Prices move with cement and freight, so we quote them fresh rather than print a number that goes stale. Send the size, the quantity and your village",
+        te: "సిమెంట్ మరియు రవాణా ఖర్చులతో ధరలు మారుతుంటాయి, కాబట్టి పాతబడిపోయే సంఖ్యను ముద్రించడం కంటే తాజా ధర చెబుతాము. కొలత, పరిమాణం మరియు మీ ఊరు పంపండి",
+      },
+      { needs: "sameDayPrice", en: ", and you will get a price the same day", te: ", అదే రోజు ధర తెలుస్తుంది" },
+      { en: ".", te: "." },
+    ),
     calcTitle: { en: "How many bricks do I need?", te: "నాకు ఎన్ని ఇటుకలు కావాలి?" },
     calcLede: {
       en: "Enter the wall area and we will work out the count, including a 5 percent allowance for breakage and cutting.",
@@ -372,15 +425,22 @@ export const COPY = {
     days: { en: "days", te: "రోజులు" },
     everyDay: { en: "every day", te: "ప్రతిరోజూ" },
     chargesTitle: { en: "Delivery charges", te: "డెలివరీ ఛార్జీలు" },
-    chargesBody: {
-      en: "Charged by distance from the yard. Ask for the delivered price rather than the yard price so there is no surprise at the end. Tell us your village and we will give you one number that includes the freight.",
-      te: "ప్రాంగణం నుండి దూరాన్ని బట్టి ఛార్జీ. చివర్లో ఆశ్చర్యం లేకుండా ఉండాలంటే ప్రాంగణం ధర కాదు, డెలివరీ ధర అడగండి. మీ ఊరు చెప్పండి, రవాణాతో కలిపి ఒకే సంఖ్య చెబుతాము.",
-    },
+    chargesBody: says(
+      { en: "Charged by distance from the yard.", te: "ప్రాంగణం నుండి దూరాన్ని బట్టి ఛార్జీ." },
+      {
+        needs: "deliveredPrice",
+        en: " Ask for the delivered price rather than the yard price so there is no surprise at the end. Tell us your village and we will give you one number that includes the freight.",
+        te: " చివర్లో ఆశ్చర్యం లేకుండా ఉండాలంటే ప్రాంగణం ధర కాదు, డెలివరీ ధర అడగండి. మీ ఊరు చెప్పండి, రవాణాతో కలిపి ఒకే సంఖ్య చెబుతాము.",
+      },
+    ),
     pickupTitle: { en: "Self pick-up", te: "మీరే తీసుకెళ్ళడం" },
-    pickupBody: {
-      en: "Bring your own vehicle any day between 6 AM and 9 PM. Loading help is available at the yard.",
-      te: "ఏ రోజైనా ఉదయం 6 నుండి రాత్రి 9 మధ్య మీ వాహనం తీసుకురండి. ప్రాంగణంలో లోడింగ్ సహాయం ఉంటుంది.",
-    },
+    pickupBody: says(
+      {
+        en: `Bring your own vehicle any day between ${OPENS.en} and ${CLOSES.en}.`,
+        te: `ఏ రోజైనా ${fmtHours("te", "నుండి")} మధ్య మీ వాహనం తీసుకురండి.`,
+      },
+      { needs: "loadingHelp", en: " Loading help is available at the yard.", te: " ప్రాంగణంలో లోడింగ్ సహాయం ఉంటుంది." },
+    ),
   },
 
   // ── Visit ─────────────────────────────────────────────────────────────────
@@ -448,6 +508,27 @@ export const COPY = {
     },
   },
 
+  // Captions for the sourced photographs. Each one says it is illustrative, and
+  // none may read as if it shows this yard (docs/VRFBRICKS.md, "Photographs").
+  photos: {
+    curing: {
+      en: "Curing in the open air. Illustrative photograph of an Indian brickworks, not our yard.",
+      te: "బహిరంగ ప్రదేశంలో క్యూరింగ్. భారతీయ ఇటుక తయారీ కేంద్రం యొక్క ఉదాహరణ చిత్రం, మా ప్రాంగణం కాదు.",
+    },
+    mason: {
+      en: "Illustrative photograph of masonry work in India, not our yard.",
+      te: "భారతదేశంలో ఇటుక పని యొక్క ఉదాహరణ చిత్రం, మా ప్రాంగణం కాదు.",
+    },
+    stacks: {
+      en: "Solid cement bricks stood in rows. Illustrative photograph.",
+      te: "వరుసలుగా నిలబెట్టిన సాలిడ్ సిమెంట్ ఇటుకలు. ఉదాహరణ చిత్రం.",
+    },
+    clay: {
+      en: "Red clay brickwork. Illustrative photograph, not our product.",
+      te: "ఎర్ర మట్టి ఇటుక పని. ఉదాహరణ చిత్రం, మా ఉత్పత్తి కాదు.",
+    },
+  },
+
   footer: {
     builtBy: { en: "Site by", te: "సైట్ రూపకల్పన" },
     rights: { en: "All rights reserved.", te: "అన్ని హక్కులు రిజర్వ్ చేయబడ్డాయి." },
@@ -460,8 +541,8 @@ export const PROCESS: { n: string; title: T; body: T }[] = [
     n: "01",
     title: { en: "The mix", te: "మిశ్రమం" },
     body: {
-      en: "Fly ash, cement, stone dust and gypsum go into the pan mixer in a fixed proportion with water. Get the proportion wrong and the brick is worthless, so this is the step nobody rushes.",
-      te: "ఫ్లై యాష్, సిమెంట్, రాతి పొడి మరియు జిప్సం నీటితో కలిపి నిర్ణీత నిష్పత్తిలో పాన్ మిక్సర్‌లోకి వెళ్తాయి. నిష్పత్తి తప్పితే ఇటుక పనికిరాదు, కాబట్టి ఈ దశలో ఎవరూ తొందరపడరు.",
+      en: `${MIX_LIST.en} go into the pan mixer in a fixed proportion with water. Get the proportion wrong and the brick is worthless, so this is the step nobody rushes.`,
+      te: `${MIX_LIST.te} నీటితో కలిపి నిర్ణీత నిష్పత్తిలో పాన్ మిక్సర్‌లోకి వెళ్తాయి. నిష్పత్తి తప్పితే ఇటుక పనికిరాదు, కాబట్టి ఈ దశలో ఎవరూ తొందరపడరు.`,
     },
   },
   {
@@ -586,17 +667,25 @@ export const FAQ: { q: T; a: T; pages: ("home" | "bricks" | "why" | "delivery")[
   {
     q: { en: "Where can I buy fly ash bricks in Kavali?", te: "కావలిలో ఫ్లై యాష్ ఇటుకలు ఎక్కడ కొనాలి?" },
     a: {
-      en: "At our yard on Thummalapenta Road, Kavali, Andhra Pradesh 524203, in SPSR Nellore district. We have been pressing bricks there since 2014 and the yard is open every day from 6 AM to 9 PM.",
-      te: "కావలిలో తుమ్మలపెంట రోడ్డులోని మా ప్రాంగణంలో, ఆంధ్రప్రదేశ్ 524203. 2014 నుండి అక్కడ ఇటుకలు తయారు చేస్తున్నాము, ప్రతిరోజూ ఉదయం 6 నుండి రాత్రి 9 వరకు తెరిచి ఉంటుంది.",
+      en: `At our yard on Thummalapenta Road, Kavali, Andhra Pradesh 524203, in SPSR Nellore district. We have been pressing bricks there since ${FOUNDED_YEAR} and the yard is open every day from ${fmtHours("en", "to")}.`,
+      te: `కావలిలో తుమ్మలపెంట రోడ్డులోని మా ప్రాంగణంలో, ఆంధ్రప్రదేశ్ 524203. ${FOUNDED_YEAR} నుండి అక్కడ ఇటుకలు తయారు చేస్తున్నాము, ప్రతిరోజూ ${fmtHours("te", "నుండి")} వరకు తెరిచి ఉంటుంది.`,
     },
     pages: ["home"],
   },
   {
     q: { en: "How much do fly ash bricks cost?", te: "ఫ్లై యాష్ ఇటుకల ధర ఎంత?" },
-    a: {
-      en: "Prices move with cement and diesel, so we quote fresh instead of publishing a number that goes stale. Send the brick size, the quantity and your village on WhatsApp and you will get a delivered price the same day.",
-      te: "సిమెంట్ మరియు డీజిల్‌తో ధరలు మారుతాయి, కాబట్టి పాతబడే సంఖ్యను ప్రచురించే బదులు తాజా ధర చెబుతాము. ఇటుక కొలత, పరిమాణం మరియు మీ ఊరు వాట్సాప్‌లో పంపండి, అదే రోజు డెలివరీ ధర తెలుస్తుంది.",
-    },
+    a: says(
+      {
+        en: "Prices move with cement and diesel, so we quote fresh instead of publishing a number that goes stale. Send the brick size, the quantity and your village on WhatsApp",
+        te: "సిమెంట్ మరియు డీజిల్‌తో ధరలు మారుతాయి, కాబట్టి పాతబడే సంఖ్యను ప్రచురించే బదులు తాజా ధర చెబుతాము. ఇటుక కొలత, పరిమాణం మరియు మీ ఊరు వాట్సాప్‌లో పంపండి",
+      },
+      {
+        needs: ["sameDayPrice", "deliveredPrice"],
+        en: " and you will get a delivered price the same day",
+        te: ", అదే రోజు డెలివరీ ధర తెలుస్తుంది",
+      },
+      { en: ".", te: "." },
+    ),
     pages: ["home", "bricks"],
   },
   {
@@ -618,8 +707,8 @@ export const FAQ: { q: T; a: T; pages: ("home" | "bricks" | "why" | "delivery")[
   {
     q: { en: "Do you deliver, and how long does it take?", te: "మీరు డెలివరీ చేస్తారా, ఎంత సమయం పడుతుంది?" },
     a: {
-      en: "Yes. Delivery is usually within one to two days of the request. Charges depend on distance from the yard. Self pick-up is welcome any day between 6 AM and 9 PM.",
-      te: "అవును. సాధారణంగా అడిగిన ఒకటి రెండు రోజుల్లో డెలివరీ. ప్రాంగణం నుండి దూరాన్ని బట్టి ఛార్జీలు. ఏ రోజైనా ఉదయం 6 నుండి రాత్రి 9 మధ్య మీరే వచ్చి తీసుకెళ్ళవచ్చు.",
+      en: `Yes. Delivery is usually within one to two days of the request. Charges depend on distance from the yard. Self pick-up is welcome any day between ${OPENS.en} and ${CLOSES.en}.`,
+      te: `అవును. సాధారణంగా అడిగిన ఒకటి రెండు రోజుల్లో డెలివరీ. ప్రాంగణం నుండి దూరాన్ని బట్టి ఛార్జీలు. ఏ రోజైనా ${fmtHours("te", "నుండి")} మధ్య మీరే వచ్చి తీసుకెళ్ళవచ్చు.`,
     },
     pages: ["home", "delivery"],
   },
@@ -642,8 +731,8 @@ export const FAQ: { q: T; a: T; pages: ("home" | "bricks" | "why" | "delivery")[
   {
     q: { en: "Can I see the bricks before I order?", te: "ఆర్డర్ ముందు ఇటుకలు చూడవచ్చా?" },
     a: {
-      en: "Please do. Come to the yard any day between 6 AM and 9 PM, pull a brick out of any stack, and test it on the spot. We would rather you check than take our word for it.",
-      te: "తప్పకుండా. ఏ రోజైనా ఉదయం 6 నుండి రాత్రి 9 మధ్య ప్రాంగణానికి రండి, ఏ కుప్ప నుండైనా ఇటుక తీసి అక్కడికక్కడే పరీక్షించండి. మా మాట నమ్మడం కంటే మీరు పరీక్షించడమే మాకు ఇష్టం.",
+      en: `Please do. Come to the yard any day between ${OPENS.en} and ${CLOSES.en}, pull a brick out of any stack, and test it on the spot. We would rather you check than take our word for it.`,
+      te: `తప్పకుండా. ఏ రోజైనా ${fmtHours("te", "నుండి")} మధ్య ప్రాంగణానికి రండి, ఏ కుప్ప నుండైనా ఇటుక తీసి అక్కడికక్కడే పరీక్షించండి. మా మాట నమ్మడం కంటే మీరు పరీక్షించడమే మాకు ఇష్టం.`,
     },
     pages: ["home"],
   },

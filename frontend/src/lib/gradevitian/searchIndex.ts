@@ -1,27 +1,8 @@
-/**
- * Search/index types + scoring. The actual page list is the single source of truth in
- * `src/data/gradevitian/pages.json`, consumed BOTH here (search) and by
- * `scripts/gen-gv-sitemap.mjs` (subdomain sitemap). Add a page there once and it's
- * searchable AND in the sitemap — no second list to maintain.
- */
-import pagesData from "@/data/gradevitian/pages.json";
-
-export type GVCategory = "Calculator" | "Account" | "Info" | "Page";
-
-export interface GVSearchItem {
-  title: string;
-  description: string;
-  href: string; // clean path (the mount-aware prefix is applied at navigation time)
-  category: GVCategory;
-  keywords?: string[];
-  /** Only show when logged in / logged out, respectively. */
-  auth?: "in" | "out";
-}
-
-export const GV_PAGES: GVSearchItem[] = pagesData as GVSearchItem[];
+/** Search scoring over the page registry (lib/gradevitian/pages.ts). */
+import type { GVPage } from "@/lib/gradevitian/pages";
 
 /** Token-AND scoring: all query words must match somewhere; title/keyword hits rank higher. */
-export function searchGV(query: string, items: GVSearchItem[]): GVSearchItem[] {
+export function searchGV(query: string, items: GVPage[]): GVPage[] {
   const q = query.trim().toLowerCase();
   if (!q) return items;
   const tokens = q.split(/\s+/);

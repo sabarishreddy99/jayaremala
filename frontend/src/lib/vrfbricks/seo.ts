@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
-import { BUSINESS, BRICKS, FOUNDED_YEAR, IS_STANDARD, NEEDS_CONFIRMATION } from "@/data/vrfbricks/business";
-import { FAQ } from "@/data/vrfbricks/copy";
+import type { Subsite } from "@/lib/subsite";
+import { BUSINESS, BRICKS, FOUNDED_YEAR, IS_STANDARD, NEEDS_CONFIRMATION, confirmed } from "@/data/vrfbricks/business";
+import { FAQ, MATERIAL } from "@/data/vrfbricks/copy";
 
 /**
  * VRF Bricks SEO — canonical URLs, per-page metadata and JSON-LD.
@@ -17,12 +18,19 @@ import { FAQ } from "@/data/vrfbricks/copy";
  */
 
 export const VRF_URL = "https://vrfbricks.jayaremala.com";
+/** Where the site is mounted in the export, and the subdomain that serves it at the root. */
+export const VRF_SITE: Subsite = { prefix: "/vrfbricks", origin: VRF_URL };
 
 /** Under ~60 chars so Google shows it whole. Brand, then the head keywords. */
 export const VRF_TITLE = "VRF Bricks, Fly Ash Cement Bricks in Kavali, Nellore";
-/** Under ~155 chars so the SERP snippet is not cut mid-sentence. */
+/**
+ * Under ~155 chars so the SERP snippet is not cut mid-sentence. The district-wide
+ * delivery clause waits for NEEDS_CONFIRMATION.districtWideDelivery.
+ */
 export const VRF_DESC =
-  `Solid fly ash cement bricks pressed and cured in Kavali, Nellore district since ${FOUNDED_YEAR}. Three sizes, delivery across the district. Ask for a price on WhatsApp.`;
+  `Solid fly ash cement bricks pressed and cured in Kavali, Nellore district since ${FOUNDED_YEAR}. Three sizes${
+    confirmed("districtWideDelivery") ? ", delivery across the district" : ""
+  }. Ask for a price on WhatsApp.`;
 
 export const VRF_OG_CARD = {
   url: `${VRF_URL}/vrfbricks/opengraph-image`,
@@ -119,10 +127,13 @@ export function localBusinessLd() {
         closes: hours.closes,
       },
     ],
-    areaServed: {
-      "@type": "AdministrativeArea",
-      name: `${BUSINESS.district} District, ${address.region}`,
-    },
+    // The whole district is a delivery-area claim, so it waits for the owner.
+    ...(confirmed("districtWideDelivery") && {
+      areaServed: {
+        "@type": "AdministrativeArea",
+        name: `${BUSINESS.district} District, ${address.region}`,
+      },
+    }),
     knowsLanguage: ["te", "en"],
     ...(NEEDS_CONFIRMATION.googleBusinessProfile.confirmed &&
       NEEDS_CONFIRMATION.googleBusinessProfile.value && {
@@ -134,7 +145,7 @@ export function localBusinessLd() {
         "@type": "Product",
         name: b.name.en,
         category: "Fly ash cement brick",
-        material: "Fly ash, cement, stone dust, gypsum",
+        material: MATERIAL,
         depth: { "@type": "QuantitativeValue", value: b.inches.w, unitCode: "INH" },
         width: { "@type": "QuantitativeValue", value: b.inches.l, unitCode: "INH" },
         height: { "@type": "QuantitativeValue", value: b.inches.h, unitCode: "INH" },

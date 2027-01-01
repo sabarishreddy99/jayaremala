@@ -3,15 +3,17 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { useRouter } from "next/navigation";
-import { useGvBase } from "@/lib/gradevitian/useGvBase";
+import { useSubsiteBase } from "@/lib/subsite";
+import { GV_SITE } from "@/lib/gradevitian/seo";
 import { useGVAuth } from "@/components/gradevitian/GVAuthProvider";
-import { GV_PAGES, searchGV } from "@/lib/gradevitian/searchIndex";
+import { GV_PAGES } from "@/lib/gradevitian/pages";
+import { searchGV } from "@/lib/gradevitian/searchIndex";
 
 /** Site-wide command/search palette. Rendered only while open (parent unmounts it on
  *  close), so it always starts clean — no open-reset effects, no setState-in-effect. */
 export default function GVSearchModal({ onClose, initialQuery = "" }: { onClose: () => void; initialQuery?: string }) {
   const router = useRouter();
-  const base = useGvBase();
+  const base = useSubsiteBase(GV_SITE);
   const { user } = useGVAuth();
   const [query, setQuery] = useState(initialQuery);
   const [selected, setSelected] = useState(0);

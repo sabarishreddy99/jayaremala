@@ -20,7 +20,11 @@
       "grade point average",
       "semester",
       "credits"
-    ]
+    ],
+    "menu": {
+      "label": "GPA Calculator",
+      "desc": "This semester's number, instantly"
+    }
   },
   {
     "title": "CGPA Calculator",
@@ -32,7 +36,11 @@
       "cumulative",
       "instant",
       "overall"
-    ]
+    ],
+    "menu": {
+      "label": "CGPA Calculator",
+      "desc": "Your full story, semester by semester"
+    }
   },
   {
     "title": "Grade Predictor",
@@ -49,7 +57,11 @@
       "lab",
       "jcomp",
       "j-component"
-    ]
+    ],
+    "menu": {
+      "label": "Grade Predictor",
+      "desc": "Know your grade before results drop"
+    }
   },
   {
     "title": "Weightage Converter",
@@ -75,7 +87,12 @@
       "need",
       "next sem",
       "goal"
-    ]
+    ],
+    "menu": {
+      "label": "CGPA Estimator",
+      "desc": "The GPA you'll need next semester",
+      "tease": "The GPA you'll need to hit your goal"
+    }
   },
   {
     "title": "Attendance Calculator",
@@ -89,7 +106,11 @@
       "absent",
       "percentage",
       "bunk"
-    ]
+    ],
+    "menu": {
+      "label": "Attendance",
+      "desc": "Stay safely above the 75% line"
+    }
   },
   {
     "title": "Your Account",
@@ -102,7 +123,10 @@
       "profile",
       "notifications"
     ],
-    "auth": "in"
+    "auth": "in",
+    "menu": {
+      "label": "Your account"
+    }
   },
   {
     "title": "Log in",
@@ -139,7 +163,10 @@
       "bug",
       "comment",
       "support"
-    ]
+    ],
+    "menu": {
+      "label": "Feedback"
+    }
   },
   {
     "title": "Privacy Policy",
@@ -150,7 +177,10 @@
       "privacy",
       "data",
       "gdpr"
-    ]
+    ],
+    "menu": {
+      "label": "Privacy"
+    }
   },
   {
     "title": "Terms & Conditions",
@@ -161,7 +191,10 @@
       "terms",
       "conditions",
       "legal"
-    ]
+    ],
+    "menu": {
+      "label": "Terms"
+    }
   },
   {
     "title": "Ask the Rulebook",
@@ -178,7 +211,12 @@
       "cgpa rules",
       "help",
       "doubt"
-    ]
+    ],
+    "menu": {
+      "label": "Ask the Rulebook",
+      "desc": "Any regulation, answered in plain English",
+      "isNew": true
+    }
   },
   {
     "title": "VIT Rules at a glance",
@@ -195,7 +233,12 @@
       "grading",
       "ffcs",
       "honours"
-    ]
+    ],
+    "menu": {
+      "label": "VIT Rules",
+      "desc": "The rules that actually matter",
+      "isNew": true
+    }
   },
   {
     "title": "Semester Planner",
@@ -211,7 +254,12 @@
       "organize",
       "credits",
       "gpa"
-    ]
+    ],
+    "menu": {
+      "label": "Semester Planner",
+      "desc": "Your whole semester on one screen",
+      "isNew": true
+    }
   },
   {
     "title": "CGPA Goal Tracker",
@@ -226,6 +274,11 @@
       "milestone",
       "plan cgpa",
       "on track"
-    ]
+    ],
+    "menu": {
+      "label": "CGPA Goal Tracker",
+      "desc": "Map the path to your dream CGPA",
+      "isNew": true
+    }
   }
 ]

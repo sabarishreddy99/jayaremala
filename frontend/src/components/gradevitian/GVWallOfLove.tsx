@@ -3,10 +3,10 @@
 import { useEffect, useState } from "react";
 import GVLink from "@/components/gradevitian/GVLink";
 import ScrollReveal from "@/components/ui/ScrollReveal";
-import { apiListComments, type GVComment } from "@/lib/gradevitian/auth";
+import { apiListComments, parseServerTime, type GVComment } from "@/lib/gradevitian/auth";
 
 const fmtDate = (iso: string) =>
-  new Date(iso).toLocaleDateString("en-US", { month: "short", year: "numeric" });
+  parseServerTime(iso).toLocaleDateString("en-US", { month: "short", year: "numeric" });
 
 function Quote({ c }: { c: GVComment }) {
   return (

@@ -16,11 +16,11 @@ from __future__ import annotations
 import json
 import logging
 import re
-from pathlib import Path
+
+from app.core.knowledge_files import KNOWLEDGE_DIR
 
 logger = logging.getLogger(__name__)
 
-DATA_DIR = Path(__file__).parents[3] / "data" / "knowledge"
 
 # ── Graph state ────────────────────────────────────────────────────────────────
 
@@ -67,7 +67,7 @@ def build_graph() -> None:
     _skill_to_docs.clear()
 
     # ── Skills: skill_string → skill_category_doc_id ──────────────────────────
-    skills_path = DATA_DIR / "skills.json"
+    skills_path = KNOWLEDGE_DIR / "skills.json"
     if skills_path.exists():
         for group in json.loads(skills_path.read_text()):
             cat = group["category"]
@@ -82,14 +82,14 @@ def build_graph() -> None:
 
 
     # ── Projects → skill tags ─────────────────────────────────────────────────
-    proj_path = DATA_DIR / "projects.json"
+    proj_path = KNOWLEDGE_DIR / "projects.json"
     if proj_path.exists():
         for i, proj in enumerate(json.loads(proj_path.read_text())):
             for suffix in ("_overview", "_tech"):
                 _project_tags[f"proj_{i}{suffix}"] = proj.get("tags", [])
 
     # ── Experience → skills (from tech field) ─────────────────────────────────
-    exp_path = DATA_DIR / "experience.json"
+    exp_path = KNOWLEDGE_DIR / "experience.json"
     if exp_path.exists():
         for i, exp in enumerate(json.loads(exp_path.read_text())):
             tech = [t.strip() for t in exp.get("tech", "").split(",") if t.strip()]

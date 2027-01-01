@@ -14,9 +14,8 @@ from collections import Counter
 import pytest
 
 from app.agent.tools import TOOLS
+from app.core.knowledge_files import KNOWLEDGE_DIR
 from app.rag import graph, ingest, persona
-
-DATA_DIR = ingest.DATA_DIR
 
 
 @pytest.fixture(scope="module")
@@ -29,7 +28,7 @@ def _ids(docs):
 
 
 def test_every_knowledge_file_is_valid_json():
-    for path in DATA_DIR.glob("*.json"):
+    for path in KNOWLEDGE_DIR.glob("*.json"):
         json.loads(path.read_text())  # raises with the file name in the traceback
 
 
@@ -48,16 +47,16 @@ def test_every_knowledge_file_reaches_the_knowledge_base(docs):
         "case-study-text.json": "case_study_", "apps.json": "app_", "quotes.json": "quote_",
         "gallery.json": "gallery_", "site.json": "site_",
     }
-    for path in DATA_DIR.glob("*.json"):
+    for path in KNOWLEDGE_DIR.glob("*.json"):
         data = json.loads(path.read_text())
-        if not data or path.name in {"inbox_signals.json", "drive_resume.json", "mdx-index.json"}:
-            continue  # empty, or live integration data that may legitimately be absent
+        if not data or path.name == "mdx-index.json":
+            continue  # empty, or bookkeeping rather than content
         prefix = expected_prefix.get(path.name, path.stem.replace("-", "_") + "_")
         assert any(i.startswith(prefix) for i in ids), f"{path.name} produced no documents"
 
 
 def test_every_profile_key_is_ingested(docs):
-    profile = json.loads((DATA_DIR / "profile.json").read_text())
+    profile = json.loads((KNOWLEDGE_DIR / "profile.json").read_text())
     text = " ".join(d[1] for d in docs)
     ids = set(_ids(docs))
     for key, value in profile.items():
@@ -76,7 +75,7 @@ def test_every_profile_key_is_ingested(docs):
 def test_long_bodies_are_chunked_not_truncated(docs, filename):
     """Every paragraph of every post / lab entry lands in some chunk."""
     joined = " ".join(d[1] for d in docs)
-    for entry in json.loads((DATA_DIR / filename).read_text()):
+    for entry in json.loads((KNOWLEDGE_DIR / filename).read_text()):
         paras = [p.strip() for p in re.split(r"\n\n", entry.get("content", "")) if p.strip() and not p.startswith("## ")]
         missing = [p[:60] for p in paras if p[:60] not in joined]
         assert not missing, f"{filename}:{entry['slug']} lost {len(missing)} paragraph(s), e.g. {missing[:2]}"
@@ -99,22 +98,22 @@ def test_chunk_text_keeps_every_character_of_content():
 
 
 def test_experience_project_links_resolve():
-    projects = [p["title"] for p in json.loads((DATA_DIR / "projects.json").read_text())]
-    for i, exp in enumerate(json.loads((DATA_DIR / "experience.json").read_text())):
+    projects = [p["title"] for p in json.loads((KNOWLEDGE_DIR / "projects.json").read_text())]
+    for i, exp in enumerate(json.loads((KNOWLEDGE_DIR / "experience.json").read_text())):
         for name in exp.get("projects", []):
             assert graph._resolve_project(name, projects) is not None, f"experience[{i}] links unknown project {name!r}"
 
 
 def test_avocado_prompt_links_every_page_and_no_dead_ones():
     prompt = persona.system_prompt()
-    site = json.loads((DATA_DIR / "site.json").read_text())
+    site = json.loads((KNOWLEDGE_DIR / "site.json").read_text())
     for page in site["pages"]:
         assert f"→ {page['href']}\n" in prompt + "\n", f"{page['href']} missing from Avocado's page links"
     assert "/portfolio" not in prompt
 
 
 def test_avocado_prompt_comes_from_the_profile():
-    profile = json.loads((DATA_DIR / "profile.json").read_text())
+    profile = json.loads((KNOWLEDGE_DIR / "profile.json").read_text())
     prompt = persona.system_prompt()
     assert profile["name"] in prompt
     assert profile["email"] in prompt
@@ -137,7 +136,7 @@ def test_every_offline_tool_returns_data(tool):
 
 
 def test_full_bodies_are_served_by_mcp():
-    lab = json.loads((DATA_DIR / "lab.json").read_text())
+    lab = json.loads((KNOWLEDGE_DIR / "lab.json").read_text())
     if lab:
         tool = next(t for t in TOOLS if t.name == "get_lab")
         entry = tool.run(slug=lab[0]["slug"])

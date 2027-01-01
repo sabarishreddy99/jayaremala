@@ -12,6 +12,7 @@ from fastapi.testclient import TestClient
 from app.core.limiter import limiter
 from app.core.settings import settings
 from app.db import answer_cache as cache
+from app.llm import chain
 from app.routers import ai
 
 STARTER = "What is Jaya's most impressive project and what makes it technically stand out?"
@@ -48,7 +49,7 @@ def llm(monkeypatch):
     def fake_generate(system, prompt, used=None):
         prompts.append(prompt)
         return replies.get(prompt, "Live answer.")
-    monkeypatch.setattr(ai, "_generate", fake_generate)
+    monkeypatch.setattr(chain, "generate", fake_generate)
     return embeddings, replies, prompts
 
 

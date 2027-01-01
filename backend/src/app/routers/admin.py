@@ -7,11 +7,11 @@ from fastapi import APIRouter, BackgroundTasks, Depends, HTTPException, Request
 from fastapi.security import HTTPAuthorizationCredentials
 from pydantic import BaseModel
 
-from app.core import admin_auth
+from app.core import admin_auth, knowledge_files
 from app.core.admin_auth import bearer, require_admin
 from app.core.limiter import limiter
 from app.core.settings import settings
-from app.rag.ingest import DATA_DIR, run_ingest
+from app.rag.ingest import run_ingest
 
 router = APIRouter(prefix="/admin", tags=["admin"])
 
@@ -102,13 +102,6 @@ def sync_status() -> dict:
     """
     from app.db import content as content_db  # noqa: PLC0415
 
-    def count_json(filename: str) -> int:
-        path = DATA_DIR / filename
-        try:
-            return len(json.loads(path.read_text())) if path.exists() else 0
-        except Exception:
-            return 0
-
     # content.db row counts
     db_blogs  = len(content_db.list_blog_posts(include_drafts=True))
     db_labs   = len(content_db.list_lab_entries())
@@ -118,7 +111,7 @@ def sync_status() -> dict:
     # shows up here without code changes. Lists count entries; site.json counts
     # its pages; other objects count their non-empty top-level blocks.
     json_counts: dict[str, int] = {}
-    for path in sorted(DATA_DIR.glob("*.json")):
+    for path in knowledge_files.all_files():
         try:
             data = json.loads(path.read_text())
         except Exception:
@@ -228,10 +221,7 @@ async def gmail_inbox_digest() -> dict:
         signals = await asyncio.to_thread(fetch_recruiter_signals)
         summary = await asyncio.to_thread(summarize_signals, signals)
 
-        from app.rag.ingest import DATA_DIR
-        import json
-        out_path = DATA_DIR / "inbox_signals.json"
-        out_path.write_text(json.dumps(summary, indent=2, ensure_ascii=False))
+        knowledge_files.write_json("inbox_signals.json", summary)
 
         # Incremental re-ingest in background
         if not _reingest_state["running"]:

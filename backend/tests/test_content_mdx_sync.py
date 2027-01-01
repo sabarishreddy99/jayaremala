@@ -10,13 +10,14 @@ import json
 
 import pytest
 
+from app.core import knowledge_files
 from app.db import content as content_db
 
 
 @pytest.fixture
 def store(tmp_path, monkeypatch):
     monkeypatch.setattr(content_db, "_db_path", lambda: tmp_path / "content.db")
-    monkeypatch.setattr(content_db, "_DATA_DIR", tmp_path)
+    monkeypatch.setattr(knowledge_files, "KNOWLEDGE_DIR", tmp_path)
     (tmp_path / "blog.json").write_text("[]")
     (tmp_path / "lab.json").write_text("[]")
     (tmp_path / "quotes.json").write_text("[]")

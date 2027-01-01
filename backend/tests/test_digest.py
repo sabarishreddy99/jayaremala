@@ -6,11 +6,12 @@ from fastapi.testclient import TestClient
 from app.core.settings import settings
 from app.db import analytics, blog_stats
 from app.integrations.digest import build_digest_html
-from app.routers import admin, ai, stats
+from app.llm import chain
+from app.routers import admin, stats
 
 
 def test_digest_escapes_visitor_questions_and_llm_commentary(monkeypatch):
-    monkeypatch.setattr(ai, "_generate", lambda system, prompt: '<a href="https://evil.example">Nice week</a>')
+    monkeypatch.setattr(chain, "generate", lambda system, prompt: '<a href="https://evil.example">Nice week</a>')
     stats = {
         "conversations": {"week": {"sessions": 9, "unique_visitors": 4, "total_responses": 20}},
         "top_questions": {"week": [
@@ -26,7 +27,7 @@ def test_digest_escapes_visitor_questions_and_llm_commentary(monkeypatch):
 
 
 def test_digest_escapes_the_top_blog_slug(monkeypatch):
-    monkeypatch.setattr(ai, "_generate", lambda system, prompt: "")
+    monkeypatch.setattr(chain, "generate", lambda system, prompt: "")
     stats = {"blog": {"posts": [{"slug": "<img src=x onerror=alert(1)>", "views": 3}]}}
 
     html = build_digest_html(stats)
@@ -38,7 +39,7 @@ def test_digest_escapes_the_top_blog_slug(monkeypatch):
 def test_digest_preview_reports_the_dashboard_numbers(monkeypatch, tmp_path):
     monkeypatch.setattr(settings, "admin_token", "sekret", raising=False)
     monkeypatch.setattr(settings, "analytics_db_path", str(tmp_path / "analytics.db"), raising=False)
-    monkeypatch.setattr(ai, "_generate", lambda system, prompt: "")
+    monkeypatch.setattr(chain, "generate", lambda system, prompt: "")
     analytics.init_db()
     blog_stats.init_db()
     analytics.record_question("What does he build?")

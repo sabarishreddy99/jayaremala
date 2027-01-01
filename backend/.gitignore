@@ -2,3 +2,6 @@
 __pycache__/
 *.pyc
 chroma_db/
+
+# Files the backend writes at runtime (RUNTIME_DATA_DIR, default ./runtime)
+runtime/

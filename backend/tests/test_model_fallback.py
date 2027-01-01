@@ -16,6 +16,7 @@ from google.genai import errors as genai_errors
 
 from app.core.limiter import limiter
 from app.core.settings import settings
+from app.llm import clients
 from app.routers import ai
 
 _REQ = httpx.Request("POST", "https://provider.example/v1/chat/completions")
@@ -88,9 +89,9 @@ def chain(monkeypatch):
     monkeypatch.setattr(settings, "groq_models", "l1")
     monkeypatch.setattr(settings, "openrouter_api_key", "k")
     monkeypatch.setattr(settings, "openrouter_models", "o1")
-    monkeypatch.setattr(ai, "_genai_client", _FakeGemini(outcomes, calls))
+    monkeypatch.setattr(clients, "_genai_client", _FakeGemini(outcomes, calls))
     for provider in ("groq", "openrouter"):
-        monkeypatch.setitem(ai._openai_clients, provider, _FakeOpenAI(provider, outcomes, calls))
+        monkeypatch.setitem(clients._openai_clients, provider, _FakeOpenAI(provider, outcomes, calls))
     return outcomes, calls
 
 

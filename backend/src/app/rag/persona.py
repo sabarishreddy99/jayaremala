@@ -11,12 +11,12 @@ from __future__ import annotations
 
 import json
 import logging
-from pathlib import Path
 from typing import Any
+
+from app.core.knowledge_files import KNOWLEDGE_DIR
 
 logger = logging.getLogger(__name__)
 
-DATA_DIR = Path(__file__).parents[3] / "data" / "knowledge"
 SITE_URL = "https://jayaremala.com"
 _SOURCES = ("profile.json", "experience.json", "education.json", "projects.json", "site.json")
 
@@ -24,12 +24,12 @@ _cache: dict[str, Any] = {"stamp": None}
 
 
 def _stamp() -> tuple:
-    return tuple((DATA_DIR / f).stat().st_mtime if (DATA_DIR / f).exists() else 0 for f in _SOURCES)
+    return tuple((KNOWLEDGE_DIR / f).stat().st_mtime if (KNOWLEDGE_DIR / f).exists() else 0 for f in _SOURCES)
 
 
 def _load(name: str) -> Any:
     try:
-        return json.loads((DATA_DIR / name).read_text())
+        return json.loads((KNOWLEDGE_DIR / name).read_text())
     except Exception:
         return None
 

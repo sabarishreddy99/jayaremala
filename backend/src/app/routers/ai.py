@@ -6,9 +6,8 @@ import re
 import logging
 import threading
 import time
-from typing import Iterator, Literal
+from typing import Literal
 
-import google.genai as genai
 from google.genai import types
 from fastapi import APIRouter, HTTPException
 from app.core.limiter import client_ip, limiter
@@ -17,11 +16,14 @@ from pydantic import BaseModel, Field
 
 from fastapi import Request
 
+from app.core import knowledge_files
 from app.core.settings import settings
 from app.db import analytics
 from app.db import answer_cache
+from app.llm import chain, clients
 from app.obs.trace import Trace
-from app.rag import graph as rag_graph
+from app.rag import doc_types
+from app.rag import pipeline as rag_pipeline
 from app.rag import store as rag_store
 
 logger = logging.getLogger(__name__)
@@ -29,77 +31,9 @@ router = APIRouter(prefix="/ai", tags=["ai"])
 
 from app.rag import persona  # noqa: E402  (after router so import order matches the rest of the module)
 
-_genai_client: genai.Client | None = None
-
 # Avocado's system prompt is built from the knowledge files (rag/persona.py):
 # core facts, contact, page links and the intro proof points all follow what
 # the admin publishes, so nothing here can go stale.
-
-
-
-# SDK clients are built lazily under this lock. Both google-genai and openai
-# close their HTTP connection when a client object is garbage-collected, so two
-# threads racing to build one would leave a loser that closes mid-request
-# ("Cannot send a request, as the client has been closed").
-_client_lock = threading.Lock()
-
-
-def _get_client() -> genai.Client:
-    global _genai_client
-    if _genai_client is None:
-        if not settings.google_api_key:
-            raise HTTPException(status_code=503, detail="GOOGLE_API_KEY is not configured")
-        with _client_lock:
-            if _genai_client is None:
-                _genai_client = genai.Client(api_key=settings.google_api_key)
-    return _genai_client
-
-
-# ── Multi-provider generation (Gemini + OpenAI-compatible free tiers) ─────────
-# Chain entries are "provider:model" (bare names default to gemini). Groq and
-# OpenRouter speak the OpenAI API, so one client type covers both; stacking their
-# free tiers behind Gemini keeps the chatbot answering after Gemini's daily quota.
-
-_openai_clients: dict[str, object] = {}
-
-_OPENAI_PROVIDERS = {
-    "groq":       ("https://api.groq.com/openai/v1", "groq_api_key"),
-    "openrouter": ("https://openrouter.ai/api/v1",   "openrouter_api_key"),
-}
-
-
-def _split(entry: str) -> tuple[str, str]:
-    """'provider:model' → (provider, model); a bare name defaults to gemini."""
-    if ":" in entry:
-        provider, _, model = entry.partition(":")
-        return provider, model
-    return "gemini", entry
-
-
-def _openai_client(provider: str):
-    client = _openai_clients.get(provider)
-    if client is None:
-        import openai
-        base_url, key_attr = _OPENAI_PROVIDERS[provider]
-        api_key = getattr(settings, key_attr, "")
-        if not api_key:
-            raise HTTPException(status_code=503, detail=f"{provider} API key is not configured")
-        with _client_lock:
-            client = _openai_clients.get(provider)
-            if client is None:
-                client = openai.OpenAI(base_url=base_url, api_key=api_key)
-                _openai_clients[provider] = client
-    return client
-
-
-def _gemini_models() -> list[str]:
-    """Bare Gemini model names from the chain — for Gemini-only paths (agent mode)."""
-    out: list[str] = []
-    for entry in settings.model_chain:
-        provider, model = _split(entry)
-        if provider == "gemini":
-            out.append(model)
-    return out
 
 
 _GREETINGS = frozenset({
@@ -156,7 +90,7 @@ async def _hyde_query(user_message: str) -> str | None:
     try:
         loop = asyncio.get_running_loop()
         doc = await asyncio.wait_for(
-            loop.run_in_executor(None, lambda: _generate("", prompt)),
+            loop.run_in_executor(None, lambda: chain.generate("", prompt)),
             timeout=2.5,
         )
         result = doc.strip() or None
@@ -235,27 +169,6 @@ def _build_rag_queries(req: ChatRequest) -> list[str]:
     return queries[:4]
 
 
-# Section label per document type, in the order sections appear in the prompt.
-# A type missing here (a new knowledge file) still renders, after these, under
-# its own name.
-_CONTEXT_SECTIONS = {
-    "faq":         "Key Facts",
-    "profile":     "Profile",
-    "experience":  "Work Experience",
-    "project":     "Projects",
-    "case_study":  "Case Studies",
-    "education":   "Education",
-    "skills":      "Skills",
-    "testimonial": "Testimonials",
-    "app":         "Hosted Apps",
-    "blog":        "Blog Posts",
-    "lab":         "Lab / System Design",
-    "site":        "Site Pages",
-    "quote":       "Quotes",
-    "gallery":     "Gallery",
-}
-
-
 def _build_context(chunks: list[dict]) -> str:
     """Format retrieved chunks into a clean, structured context block.
     Returns empty string when nothing is retrieved — the system prompt's ABOUT
@@ -269,13 +182,13 @@ def _build_context(chunks: list[dict]) -> str:
     for c in chunks:
         by_type.setdefault(c["type"], []).append(c["text"])
 
-    known = [t for t in _CONTEXT_SECTIONS if t in by_type]
-    unknown = [t for t in by_type if t not in _CONTEXT_SECTIONS]
+    # Registered types in registry order, then any not registered yet.
+    registered = [t for t in doc_types.DocType if t in by_type]
+    ordered = registered + [t for t in by_type if t not in registered]
     sections = []
-    for t in known + unknown:
-        label = _CONTEXT_SECTIONS.get(t) or t.replace("_", " ").title()
+    for t in ordered:
         content = "\n".join(f"• {text}" for text in by_type[t])
-        sections.append(f"[{label}]\n{content}")
+        sections.append(f"[{doc_types.label(t)}]\n{content}")
 
     return "\n\n".join(sections)
 
@@ -343,131 +256,6 @@ def _build_chat_prompt(req: ChatRequest, context: str, extra_blocks: dict[str, s
         f"Conversation history:\n{history_text}"
         f"User: {req.message}\nAvocado:"
     )
-
-
-def _is_capacity_error(exc: Exception) -> bool:
-    # OpenAI-compatible providers (Groq / OpenRouter) raise typed rate/5xx errors.
-    try:
-        import openai
-        if isinstance(exc, openai.RateLimitError):
-            return True
-        if isinstance(exc, openai.APIStatusError) and getattr(exc, "status_code", None) in (429, 500, 502, 503):
-            return True
-    except Exception:
-        pass
-    msg = str(exc)
-    return (
-        "503" in msg or "429" in msg
-        or "UNAVAILABLE" in msg or "RESOURCE_EXHAUSTED" in msg
-        or "exhausted" in msg.lower()
-        # 404 means this model name is deprecated/removed — skip to next, not a code bug
-        or ("404" in msg and "NOT_FOUND" in msg)
-    )
-
-
-def _is_transient_error(exc: Exception) -> bool:
-    """Whether the chain should try the next model: capacity errors, plus
-    provider-side failures (5xx, timeouts, dropped connections) the next
-    provider is unlikely to share. A request error (4xx other than 429) stays
-    fatal, since every model would reject the same prompt. Kept apart from
-    _is_capacity_error, which also decides whether the visitor is told the
-    daily quota ran out."""
-    import httpx
-    import openai
-    from google.genai import errors as genai_errors
-
-    return (
-        _is_capacity_error(exc)
-        or isinstance(exc, (genai_errors.ServerError, httpx.TransportError, openai.APIConnectionError))
-        or (isinstance(exc, openai.APIStatusError) and exc.status_code >= 500)
-    )
-
-
-def _generate(system: str, prompt: str, used: list[str] | None = None) -> str:
-    """One-shot generation down the model chain. When `used` is given, the
-    serving `provider:model` entry is appended to it."""
-    chain = settings.model_chain
-    last_exc: Exception | None = None
-    for entry in chain:
-        provider, model = _split(entry)
-        try:
-            if provider == "gemini":
-                contents = f"{system}\n\n{prompt}" if system else prompt
-                response = _get_client().models.generate_content(model=model, contents=contents)
-                text = response.text or ""
-            else:
-                messages = ([{"role": "system", "content": system}] if system else [])
-                messages.append({"role": "user", "content": prompt})
-                resp = _openai_client(provider).chat.completions.create(model=model, messages=messages)
-                text = resp.choices[0].message.content or ""
-            if entry != chain[0]:
-                logger.info("Generated via fallback: %s", entry)
-            if used is not None:
-                used.append(entry)
-            return text
-        except Exception as exc:
-            if _is_transient_error(exc):
-                logger.warning("%s unavailable (%s), trying next...", entry, exc)
-                last_exc = exc
-            else:
-                raise
-    raise last_exc or RuntimeError("All models exhausted")
-
-
-_RESET_SENTINEL = object()  # yielded to signal "discard partial output, retrying next model"
-
-
-def _stream_tokens(full_prompt: str, used_model: list[str], usage: dict | None = None) -> Iterator:
-    """Yields str tokens, or _RESET_SENTINEL when switching models mid-stream.
-    Dispatches per chain entry: Gemini via google-genai, Groq/OpenRouter via the
-    OpenAI-compatible streaming API. Appends the served `provider:model` to used_model.
-    When `usage` is provided, populates it with prompt/completion token counts from the
-    serving provider (best-effort — left at 0 when a provider omits usage)."""
-    chain = settings.model_chain
-    last_exc: Exception | None = None
-    for entry in chain:
-        provider, model = _split(entry)
-        yielded_any = False
-        try:
-            if provider == "gemini":
-                for chunk in _get_client().models.generate_content_stream(model=model, contents=full_prompt):
-                    if chunk.text:
-                        yield chunk.text
-                        yielded_any = True
-                    meta = getattr(chunk, "usage_metadata", None)
-                    if usage is not None and meta:
-                        usage["prompt_tokens"] = getattr(meta, "prompt_token_count", 0) or 0
-                        usage["completion_tokens"] = getattr(meta, "candidates_token_count", 0) or 0
-            else:
-                stream = _openai_client(provider).chat.completions.create(
-                    model=model,
-                    messages=[{"role": "user", "content": full_prompt}],
-                    stream=True,
-                    stream_options={"include_usage": True},
-                )
-                for chunk in stream:
-                    delta = chunk.choices[0].delta.content if chunk.choices else None
-                    if delta:
-                        yield delta
-                        yielded_any = True
-                    u = getattr(chunk, "usage", None)
-                    if usage is not None and u:
-                        usage["prompt_tokens"] = getattr(u, "prompt_tokens", 0) or 0
-                        usage["completion_tokens"] = getattr(u, "completion_tokens", 0) or 0
-            used_model.append(entry)
-            if entry != chain[0]:
-                logger.info("Streamed via fallback: %s", entry)
-            return
-        except Exception as exc:
-            if _is_transient_error(exc):
-                logger.warning("%s unavailable (%s), trying next...", entry, exc)
-                if yielded_any:
-                    # Partial tokens already sent — tell the frontend to discard them
-                    yield _RESET_SENTINEL
-                last_exc = exc
-            else:
-                raise
-    raise last_exc or RuntimeError("All models exhausted")
 
 
 # ── Models ────────────────────────────────────────────────────────────────────
@@ -588,21 +376,15 @@ def _cache_store(req: ChatRequest, embedding, reply: str, sources: list[str], mo
         logger.warning("Answer cache store failed (non-fatal): %s", exc)
 
 
+# Chunks each answer keeps before the graph hop (fewer context tokens = faster
+# first token).
+_TOP_CHUNKS = 4
+
+
 def _simple_rag(req: ChatRequest) -> tuple[str, list[str]]:
     """Synchronous retrieval + prompt build (no HyDE, no live blocks) — the
     /ai/chat path, also used to pre-warm the starter answers. → (prompt, sources)"""
-    queries = _build_rag_queries(req)
-    dense = rag_store.query_batch(queries, n_per_query=6)
-    bm25 = rag_store.bm25_query(req.message, n_results=15)
-    merged = rag_store.rrf_merge(dense, bm25, k=60, top_n=20)
-    top_chunks = merged[:4]
-    graph_extras = rag_graph.expand_context(
-        retrieved_ids=[c["id"] for c in top_chunks],
-        rrf_pool=merged,
-        max_expansion=1,
-    )
-    if graph_extras:
-        top_chunks = top_chunks + graph_extras
+    top_chunks = rag_pipeline.retrieve(_build_rag_queries(req), req.message, _TOP_CHUNKS)
     context = _build_context(top_chunks)
     sources = [f"{c['type']}:{c['id']}" for c in top_chunks]
     return _build_chat_prompt(req, context), sources
@@ -617,8 +399,7 @@ _prewarm_lock = threading.Lock()
 def _starter_prompts() -> list[tuple[str | None, str]]:
     """(persona, question) for every card on the /chat landing. The list lives in
     backend/data/chat/starter_prompts.json; the frontend gets a synced copy."""
-    from app.rag.ingest import DATA_DIR
-    path = DATA_DIR.parent / "chat" / "starter_prompts.json"
+    path = knowledge_files.KNOWLEDGE_DIR.parent / "chat" / "starter_prompts.json"
     try:
         data = json.loads(path.read_text())
     except (FileNotFoundError, json.JSONDecodeError) as exc:
@@ -651,9 +432,9 @@ def prewarm_starter_answers() -> dict:
             try:
                 prompt, sources = _simple_rag(req)
                 used: list[str] = []
-                reply = _generate("", prompt, used).strip()
+                reply = chain.generate("", prompt, used).strip()
             except Exception as exc:
-                if _is_capacity_error(exc):
+                if chain.is_capacity_error(exc):
                     logger.warning("Pre-warm stopped at quota after %d answers: %s", generated, exc)
                     break
                 logger.warning("Pre-warm failed for %r: %s", question[:60], exc)
@@ -679,7 +460,7 @@ def ai_chat(req: ChatRequest, request: Request) -> ChatResponse:
             return ChatResponse(reply=hit.reply, sources=hit.sources)
     prompt, sources = _simple_rag(req)
     used: list[str] = []
-    reply = _generate("", prompt, used).strip()
+    reply = chain.generate("", prompt, used).strip()
     if cacheable:
         _cache_store(req, embedding, reply, sources, used[0] if used else "")
     return ChatResponse(reply=reply, sources=sources)
@@ -755,9 +536,11 @@ async def ai_chat_stream(req: ChatRequest, request: Request) -> StreamingRespons
         #    similarity to real KB chunks than the raw question (Gao et al. 2022).
         with trace.span("retrieve"):
             hyde_task = asyncio.create_task(_hyde_query(req.message))
-            dense_task = asyncio.create_task(rag_store.query_batch_async(queries, n_per_query=6))
+            dense_task = asyncio.create_task(
+                rag_store.query_batch_async(queries, n_per_query=rag_pipeline.DENSE_PER_QUERY)
+            )
             # 2. BM25 is sync and fast (~2ms) — run while async tasks are in flight
-            bm25 = rag_store.bm25_query(req.message, n_results=15)
+            bm25 = rag_store.bm25_query(req.message, n_results=rag_pipeline.LEXICAL_HITS)
             hyde_doc, dense_result = await asyncio.gather(hyde_task, dense_task, return_exceptions=True)
             if isinstance(dense_result, BaseException):
                 raise dense_result
@@ -771,21 +554,8 @@ async def ai_chat_stream(req: ChatRequest, request: Request) -> StreamingRespons
                     logger.debug("HyDE retrieved %d additional chunks", len(hyde_chunks))
                 except Exception as exc:
                     logger.debug("HyDE embedding step failed (non-fatal): %s", exc)
-        # 4. Hybrid merge via Reciprocal Rank Fusion
-        with trace.span("rrf"):
-            merged = rag_store.rrf_merge(dense, bm25, k=60, top_n=20)
-        # 5. Top 4 by RRF score (fewer context tokens = faster first token)
-        with trace.span("rerank"):
-            top_chunks = merged[:4]
-        # 6. Graph expansion — pull in 1 related doc from the merged pool
-        with trace.span("graph"):
-            graph_extras = rag_graph.expand_context(
-                retrieved_ids=[c["id"] for c in top_chunks],
-                rrf_pool=merged,
-                max_expansion=1,
-            )
-            if graph_extras:
-                top_chunks = top_chunks + graph_extras
+        # 4. RRF merge, the top chunks, one graph hop
+        top_chunks = rag_pipeline.fuse(dense, bm25, _TOP_CHUNKS, trace)
     except Exception as exc:
         logger.warning("Hybrid RAG pipeline failed, falling back to simple retrieval: %s", exc)
         top_chunks = await rag_store.query_multi_async(queries)
@@ -854,11 +624,9 @@ async def ai_chat_stream(req: ChatRequest, request: Request) -> StreamingRespons
     # Inject Drive resume context for resume-intent queries
     if _is_resume_query(req.message):
         try:
-            import json as _json
-            from app.rag.ingest import DATA_DIR as _DATA_DIR
-            resume_path = _DATA_DIR / "drive_resume.json"
+            resume_path = knowledge_files.path("drive_resume.json")
             if resume_path.exists():
-                rdata = _json.loads(resume_path.read_text())
+                rdata = json.loads(resume_path.read_text())
                 modified = rdata.get("modified_time", "")[:10]
                 link = rdata.get("web_view_link", "")
                 if link:
@@ -881,8 +649,8 @@ async def ai_chat_stream(req: ChatRequest, request: Request) -> StreamingRespons
         try:
             llm_start = time.perf_counter()
             first_token_seen = False
-            for item in _stream_tokens(full_prompt, used_model, usage):
-                if item is _RESET_SENTINEL:
+            for item in chain.stream_tokens(full_prompt, used_model, usage):
+                if item is chain.RESET:
                     reply_parts.clear()
                     yield f"data: {json.dumps({'reset': True})}\n\n"
                 else:
@@ -932,7 +700,7 @@ async def ai_chat_stream(req: ChatRequest, request: Request) -> StreamingRespons
                 ).start()
         except Exception as exc:
             logger.error("Streaming error: %s", exc)
-            error_code = "quota_exhausted" if _is_capacity_error(exc) else "stream_error"
+            error_code = "quota_exhausted" if chain.is_capacity_error(exc) else "stream_error"
             model_attempted = used_model[0] if used_model else settings.gemini_model
             analytics.record_error(identifier, model_attempted, error_code, int(trace.total_ms()))
             yield f"data: {json.dumps({'error': error_code})}\n\n"
@@ -1109,8 +877,8 @@ async def ai_chat_agentic(req: ChatRequest, request: Request) -> StreamingRespon
     blocked: set[str] = set()
 
     def _ordered_chain() -> list[str]:
-        chain = _gemini_models()
-        ordered = ([preferred[0]] + [m for m in chain if m != preferred[0]]) if preferred[0] else list(chain)
+        models = clients.gemini_models()
+        ordered = ([preferred[0]] + [m for m in models if m != preferred[0]]) if preferred[0] else list(models)
         return [m for m in ordered if m not in blocked]
 
     def _should_fall_through(model: str, exc: Exception) -> bool:
@@ -1118,7 +886,7 @@ async def ai_chat_agentic(req: ChatRequest, request: Request) -> StreamingRespon
             logger.warning("Agentic: blocking %s for this request (%s)", model, str(exc)[:120])
             blocked.add(model)
             return True
-        if _is_transient_error(exc):
+        if chain.is_transient_error(exc):
             logger.warning("Agentic: %s unavailable (%s); trying next", model, str(exc)[:80])
             return True
         return False
@@ -1127,7 +895,7 @@ async def ai_chat_agentic(req: ChatRequest, request: Request) -> StreamingRespon
         last_exc: Exception | None = None
         for model in _ordered_chain():
             try:
-                resp = _get_client().models.generate_content(
+                resp = clients.gemini_client().models.generate_content(
                     model=model, contents=contents, config=_agent_config(model, with_tools=True)
                 )
                 used.append(model)
@@ -1162,7 +930,7 @@ async def ai_chat_agentic(req: ChatRequest, request: Request) -> StreamingRespon
         final_model = preferred[0] or settings.gemini_model
         for model in _ordered_chain():
             try:
-                for chunk in _get_client().models.generate_content_stream(
+                for chunk in clients.gemini_client().models.generate_content_stream(
                     model=model, contents=contents, config=_agent_config(model, with_tools=False)
                 ):
                     if chunk.text:
@@ -1186,7 +954,7 @@ async def ai_chat_agentic(req: ChatRequest, request: Request) -> StreamingRespon
 
     # ── OpenAI-compatible agent (Groq / OpenRouter) ─────────────────────────
     def _openai_agent(provider: str, model: str):
-        oclient = _openai_client(provider)
+        oclient = clients.openai_client(provider)
         messages: list = [{"role": "system", "content": _agent_system_prompt()}]
         for m in req.messages[-8:]:
             messages.append({"role": "user" if m.role == "user" else "assistant", "content": m.content})
@@ -1236,7 +1004,7 @@ async def ai_chat_agentic(req: ChatRequest, request: Request) -> StreamingRespon
             #    failure — quota, thought_signature, all-models-exhausted — falls over
             #    to the OpenAI providers rather than erroring out. (step_reset clears
             #    any tool chips emitted by a partial attempt before the next one.)
-            if settings.google_api_key and _gemini_models():
+            if settings.google_api_key and clients.gemini_models():
                 yield f"data: {json.dumps({'step_reset': True})}\n\n"
                 try:
                     model_used = yield from _gemini_agent()
@@ -1247,7 +1015,7 @@ async def ai_chat_agentic(req: ChatRequest, request: Request) -> StreamingRespon
             if model_used is None:
                 last_exc: Exception | None = gemini_exc
                 for entry in settings.model_chain:
-                    provider, model = _split(entry)
+                    provider, model = clients.split_entry(entry)
                     if provider == "gemini":
                         continue
                     yield f"data: {json.dumps({'step_reset': True})}\n\n"
@@ -1278,7 +1046,7 @@ async def ai_chat_agentic(req: ChatRequest, request: Request) -> StreamingRespon
                 threading.Thread(target=analytics.geo_update_sync, args=("interactions", row_id, ip), daemon=True).start()
         except Exception as exc:
             logger.error("Agentic streaming error: %s", exc)
-            code = "quota_exhausted" if _is_capacity_error(exc) else "stream_error"
+            code = "quota_exhausted" if chain.is_capacity_error(exc) else "stream_error"
             yield f"data: {json.dumps({'error': code})}\n\n"
 
     return StreamingResponse(
@@ -1373,7 +1141,7 @@ def ai_lead_capture(req: LeadCaptureRequest, request: Request) -> dict:
     ) or "(no conversation history)"
 
     try:
-        summary = _generate(
+        summary = chain.generate(
             "You are a concise assistant. Summarize in 2-3 sentences.",
             f"Summarize this recruiter conversation with Jaya's AI:\n\n{history}",
         ).strip()
@@ -1428,7 +1196,7 @@ def ai_followups(req: FollowUpsRequest, request: Request) -> FollowUpsResponse:
         "- Make them feel like natural curiosity, not generic questions"
     )
     try:
-        text = _generate("", prompt)
+        text = chain.generate("", prompt)
         followups = [
             q.strip().lstrip("•-–—0123456789.) ").strip()
             for q in text.strip().splitlines()

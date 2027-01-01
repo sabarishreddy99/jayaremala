@@ -28,6 +28,7 @@ from app.core.gv_moderation import moderate
 from app.core.limiter import limiter
 from app.db import gradevitian as gv
 from app.integrations.gmail import render_email
+from app.llm import chain
 
 logger = logging.getLogger(__name__)
 
@@ -384,9 +385,8 @@ def ask_rulebook(body: AskRequest, user: dict = Depends(current_user)) -> dict:
         from app.core.settings import settings
         if not settings.google_api_key:
             return {"answer": _extractive(), "sources": sources, "grounded": False, "remaining": remaining}
-        from app.routers.ai import _generate
         prompt = f"Regulation excerpts:\n{excerpts}\n\nStudent question: {body.question}\n\nAnswer:"
-        answer = _generate(_RULEBOOK_SYSTEM, prompt).strip()
+        answer = chain.generate(_RULEBOOK_SYSTEM, prompt).strip()
         if not answer:
             answer = _extractive()
         return {"answer": answer, "sources": sources, "grounded": True, "remaining": remaining}

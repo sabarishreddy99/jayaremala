@@ -5,17 +5,19 @@ Retrieval returns hand-picked chunks from the real knowledge files, and the LLM
 is a fake client that records the prompt, so nothing loads a model or touches
 the network.
 """
-import json
-import shutil
+import re
 from datetime import datetime, timedelta, timezone
 
 import pytest
 from fastapi import FastAPI
 from fastapi.testclient import TestClient
 
+from app.core import knowledge_files
 from app.core.limiter import limiter
 from app.core.settings import settings
+from app.llm import clients
 from app.rag import ingest
+from app.rag.doc_types import DocType
 from app.routers import ai
 
 
@@ -47,7 +49,7 @@ class _FakeGemini:
 def prompts(monkeypatch) -> list[str]:
     """Every prompt sent to the model, in order. The chain is one Gemini model."""
     sent: list[str] = []
-    monkeypatch.setattr(ai, "_genai_client", _FakeGemini(sent))
+    monkeypatch.setattr(clients, "_genai_client", _FakeGemini(sent))
     monkeypatch.setattr(settings, "gemini_model", "g1")
     monkeypatch.setattr(settings, "gemini_fallback_models", "")
     monkeypatch.setattr(settings, "groq_api_key", "")
@@ -99,31 +101,47 @@ def test_every_ingested_document_type_reaches_the_prompt(client, prompts, monkey
     assert not dropped, f"retrieved but never shown to the model: {dropped}"
 
 
+def test_every_ingested_document_type_is_registered(client, prompts, monkeypatch):
+    """Each type ingest produces has a row in rag/doc_types.py, and its chunks
+    reach the model under that row's label, sections in registry order. A new
+    knowledge file is ingested under its file stem, so it fails here until it
+    is registered with the heading Avocado should see."""
+    first_of_type: dict[str, dict] = {}
+    for doc_id, text, doc_type in ingest._build_documents():
+        first_of_type.setdefault(doc_type, {"id": doc_id, "text": text, "type": doc_type, "score": 0.9})
+    unregistered = sorted(set(first_of_type) - set(DocType))
+    assert not unregistered, f"add these to DocType in rag/doc_types.py: {unregistered}"
+
+    for doc_type, chunk in first_of_type.items():
+        _retrieve(monkeypatch, [chunk])
+        client.post("/ai/chat", json={"message": "Tell me something"})
+        assert f"[{DocType(doc_type).label}]\n• {chunk['text']}" in prompts[-1]
+
+    # /ai/chat keeps four chunks; hand them over last-registered first.
+    last_four = [t for t in DocType if t in first_of_type][-4:]
+    _retrieve(monkeypatch, [first_of_type[t] for t in reversed(last_four)])
+    client.post("/ai/chat", json={"message": "Tell me something"})
+    shown = re.findall(r"^\[(.+)\]$", prompts[-1], re.M)
+    assert shown == [t.label for t in last_four]
+
+
 # ── B4: the inbox digest is judged by its own date, not the file mtime ─────
 
-@pytest.fixture()
-def knowledge_dir(tmp_path, monkeypatch):
-    """A copy of the real knowledge files. Every copy gets a brand-new mtime,
-    which is exactly what a CI checkout or an image build does."""
-    d = tmp_path / "knowledge"
-    shutil.copytree(ingest.DATA_DIR, d, copy_function=shutil.copy)
-    monkeypatch.setattr(ingest, "DATA_DIR", d)
-    return d
-
-
-def _write_signals(d, days_old: float) -> None:
+def _write_signals(days_old: float) -> None:
+    """Write the digest the way the admin does. The file is brand new, the way
+    a deploy or a restore leaves it, so only the digest's own date tells its age."""
     updated = datetime.now(timezone.utc) - timedelta(days=days_old)
-    (d / "inbox_signals.json").write_text(json.dumps({
+    knowledge_files.write_json("inbox_signals.json", {
         "companies": ["Acme"],
         "role_types": ["Software Engineer"],
         "summary_text": "SIGNALS-SUMMARY",
         "updated_at": updated.isoformat(),
-    }))
+    })
 
 
 @pytest.mark.parametrize("days_old, fresh", [(30, False), (1, True)])
-def test_inbox_signals_are_ingested_only_while_the_digest_is_a_week_old(knowledge_dir, days_old, fresh):
-    _write_signals(knowledge_dir, days_old)
+def test_inbox_signals_are_ingested_only_while_the_digest_is_a_week_old(days_old, fresh):
+    _write_signals(days_old)
     docs = {d[0]: d[1] for d in ingest._build_documents()}
     assert ("profile_signals" in docs) is fresh
     if fresh:
@@ -132,10 +150,20 @@ def test_inbox_signals_are_ingested_only_while_the_digest_is_a_week_old(knowledg
 
 @pytest.mark.parametrize("days_old, fresh", [(30, False), (1, True)])
 def test_recruiter_chat_gets_market_signals_only_from_a_fresh_digest(
-    client, prompts, knowledge_dir, monkeypatch, days_old, fresh,
+    client, prompts, monkeypatch, days_old, fresh,
 ):
-    _write_signals(knowledge_dir, days_old)
+    _write_signals(days_old)
     _retrieve(monkeypatch, [])
     r = client.post("/ai/chat/stream", json={"message": "What roles suit him?", "persona": "recruiter"})
     assert r.status_code == 200 and '"done": true' in r.text
     assert ("SIGNALS-SUMMARY" in prompts[-1]) is fresh
+
+
+def test_a_resume_question_gets_the_synced_resume_link(client, prompts, monkeypatch):
+    knowledge_files.write_json("drive_resume.json", {
+        "modified_time": "2026-12-01T09:00:00Z", "web_view_link": "https://drive.example/resume", "text": "CV",
+    })
+    _retrieve(monkeypatch, [])
+    r = client.post("/ai/chat/stream", json={"message": "Can I see his latest resume?"})
+    assert r.status_code == 200 and '"done": true' in r.text
+    assert "Jaya's latest resume (updated 2026-12-01): https://drive.example/resume" in prompts[-1]

@@ -103,6 +103,7 @@ docker run -d \
   --restart unless-stopped \
   --stop-timeout 30 \
   --env-file "$ENV_FILE" \
+  -e RUNTIME_DATA_DIR=/data/runtime \
   -v "${DATA_DIR}:/data" \
   -p "127.0.0.1:${NEW_PORT}:8000" \
   --log-driver json-file \

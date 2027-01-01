@@ -7,6 +7,8 @@ import logging
 from datetime import datetime, timezone
 from html import escape
 
+from app.llm import chain
+
 logger = logging.getLogger(__name__)
 
 
@@ -171,8 +173,6 @@ def summarize_signals(signals: list[dict]) -> dict:
             "summary_text": "",
         }
 
-    from app.routers.ai import _generate
-
     snippets_text = "\n".join(
         f"- From: {s['sender']} | Subject: {s['subject']} | Snippet: {s['snippet'][:150]}"
         for s in signals[:15]
@@ -189,7 +189,7 @@ def summarize_signals(signals: list[dict]) -> dict:
     )
 
     try:
-        raw = _generate("", prompt)
+        raw = chain.generate("", prompt)
         import json
         import re
         # Extract JSON from response (Gemini sometimes wraps in ```json)

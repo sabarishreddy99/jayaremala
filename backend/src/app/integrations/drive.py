@@ -3,7 +3,8 @@ from __future__ import annotations
 
 import logging
 from datetime import datetime, timezone
-from pathlib import Path
+
+from app.core import knowledge_files
 
 logger = logging.getLogger(__name__)
 
@@ -16,11 +17,6 @@ def _drive_service():
     if creds is None:
         raise RuntimeError("Google account not connected. Complete OAuth setup in admin panel.")
     return build("drive", "v3", credentials=creds)
-
-
-def _data_dir() -> Path:
-    from app.rag.ingest import DATA_DIR
-    return DATA_DIR
 
 
 # ── Resume sync ───────────────────────────────────────────────────────────────
@@ -123,22 +119,20 @@ def sync_resume() -> dict:
     if not text:
         return {"ok": False, "error": "Could not extract text from PDF"}
 
-    import json
     payload = {
         **meta,
         "text": text,
         "synced_at": datetime.now(timezone.utc).isoformat(),
         "word_count": len(text.split()),
     }
-    out_path = _data_dir() / "drive_resume.json"
-    out_path.write_text(json.dumps(payload, indent=2, ensure_ascii=False))
+    knowledge_files.write_json("drive_resume.json", payload)
     logger.info("drive_resume.json written: %d words", payload["word_count"])
     return {"ok": True, "word_count": payload["word_count"], "name": meta["name"], "modified_time": meta["modified_time"]}
 
 
 def get_resume_status() -> dict:
     """Read cached drive_resume.json if it exists."""
-    path = _data_dir() / "drive_resume.json"
+    path = knowledge_files.path("drive_resume.json")
     if not path.exists():
         return {"synced": False}
     try:

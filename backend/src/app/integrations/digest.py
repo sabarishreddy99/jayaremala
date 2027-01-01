@@ -6,6 +6,7 @@ import email.mime.text
 import logging
 
 from app.integrations.gmail import render_email
+from app.llm import chain
 
 logger = logging.getLogger(__name__)
 
@@ -38,7 +39,6 @@ def build_digest_html(stats: dict) -> str:
     # AI commentary on the week
     ai_commentary = ""
     try:
-        from app.routers.ai import _generate
         prompt = (
             f"Write exactly 2 sentences of friendly commentary for a portfolio owner about their week:\n"
             f"- Chat sessions: {sessions}\n"
@@ -48,7 +48,7 @@ def build_digest_html(stats: dict) -> str:
             f"- Recruiter leads: {leads}\n"
             "Be encouraging and specific. No fluff."
         )
-        ai_commentary = _generate("", prompt).strip()
+        ai_commentary = chain.generate("", prompt).strip()
     except Exception:
         pass
 

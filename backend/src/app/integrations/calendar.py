@@ -7,6 +7,9 @@ from concurrent.futures import Future, ThreadPoolExecutor
 from concurrent.futures import TimeoutError as _FutureTimeout
 from datetime import datetime, timedelta
 
+from app.core.knowledge_files import KNOWLEDGE_DIR
+from app.llm import chain
+
 logger = logging.getLogger(__name__)
 
 # Availability summary is expensive (Freebusy API + a Gemini phrasing call) but
@@ -146,11 +149,9 @@ def get_booking_card() -> dict:
     """
     import json
 
-    from app.rag.ingest import DATA_DIR
-
     profile: dict = {}
     try:
-        profile = json.loads((DATA_DIR / "profile.json").read_text())
+        profile = json.loads((KNOWLEDGE_DIR / "profile.json").read_text())
     except Exception as exc:  # noqa: BLE001
         logger.debug("booking card profile read failed: %s", exc)
 
@@ -174,7 +175,6 @@ def _compute_availability_summary() -> str:
     if not slots:
         return ""
 
-    from app.routers.ai import _generate
     slots_text = "\n".join(
         f"- {s['date']}: {s['start']} – {s['end']} {s['tz']}"
         for s in slots[:5]
@@ -185,7 +185,7 @@ def _compute_availability_summary() -> str:
         "Format: 'Jaya has openings [natural description]. You can book at [booking_url].' "
         "Use the placeholder [booking_url] literally — do not invent a URL."
     )
-    return _generate("", prompt).strip()
+    return chain.generate("", prompt).strip()
 
 
 def _store_summary(fut: Future) -> None:

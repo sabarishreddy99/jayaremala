@@ -12,6 +12,7 @@ import pytest
 from fastapi import FastAPI
 from fastapi.testclient import TestClient
 
+from app.core import knowledge_files
 from app.db import content as content_db
 from app.routers import content as content_router
 
@@ -19,7 +20,7 @@ from app.routers import content as content_router
 @pytest.fixture
 def store(tmp_path, monkeypatch):
     monkeypatch.setattr(content_db, "_db_path", lambda: tmp_path / "content.db")
-    monkeypatch.setattr(content_db, "_DATA_DIR", tmp_path)
+    monkeypatch.setattr(knowledge_files, "KNOWLEDGE_DIR", tmp_path)
     for name in ("blog", "lab", "quotes"):
         (tmp_path / f"{name}.json").write_text("[]")
     content_db.init_db()
